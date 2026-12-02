@@ -764,3 +764,6 @@ Initial release.
 
 ## 0.54.3
 - update gems
+
+## 0.54.4
+- fix acknowledgement registration race
