@@ -761,3 +761,6 @@ Initial release.
 
 ## 0.54.2
 - ensure active subscriptioned are buffered until handshake is complete when reconnecting
+
+## 0.54.3
+- update gems
