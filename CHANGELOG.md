@@ -767,3 +767,6 @@ Initial release.
 
 ## 0.54.4
 - fix acknowledgement registration race
+
+## 0.55.0
+- Add an optional per-node observer for plain RSMP message types and frame sizes.

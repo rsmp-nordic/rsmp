@@ -59,7 +59,7 @@ module RSMP
       timeout = @site_settings.dig('timeouts', 'connect') || 1.1
       task.with_timeout(timeout) { @socket = endpoint.connect }
       @stream = IO::Stream::Buffered.new(@socket)
-      @protocol = RSMP::Protocol.new(@stream)
+      @protocol = @node.build_protocol(@stream)
       Result.success(self)
     rescue SystemCallError, SocketError, IOError, Async::TimeoutError => e
       Result.failure(

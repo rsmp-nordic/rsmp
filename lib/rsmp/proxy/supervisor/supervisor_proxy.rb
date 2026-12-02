@@ -100,7 +100,7 @@ module RSMP
       task.sleep delay if delay
 
       @stream = IO::Stream::Buffered.new(@socket)
-      @protocol = RSMP::Protocol.new(@stream) # rsmp messages are json terminated with a form-feed
+      @protocol = @node.build_protocol(@stream)
       Result.success(self)
     rescue Errno::ECONNREFUSED => e # rescue to avoid log output
       log 'Connection refused', level: :warning

@@ -21,7 +21,7 @@ module RSMP
 
         def run_reader(id)
           @stream ||= IO::Stream::Buffered.new(@socket)
-          @protocol ||= RSMP::Protocol.new(@stream)
+          @protocol ||= @node.build_protocol(@stream)
           while session_active?(id)
             line = read_protocol_line
             return line if line.failure?
