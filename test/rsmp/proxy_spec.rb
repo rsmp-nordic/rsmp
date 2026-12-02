@@ -997,6 +997,26 @@ describe RSMP::Proxy do
     end
   end
 
+  with 'acknowledgement tracking during writes' do
+    it 'recognizes a Watchdog ACK received before the write returns' do
+      site = build_site(core_version: '3.3.0')
+      connection = build_supervisor_proxy(site, core_version: '3.3.0')
+      acknowledgement = nil
+      protocol = ProxyHelper::CapturingProtocol.new do |line|
+        ack = RSMP::MessageAck.new('oMId' => JSON.parse(line).fetch('mId'))
+        acknowledgement = connection.process_packet(JSON.generate(ack.attributes)).value!
+      end
+      configure_proxy(connection, core_version: '3.3.0', protocol: protocol)
+      watchdog = RSMP::Watchdog.new('wTs' => connection.clock.to_s)
+
+      connection.send_message!(watchdog)
+
+      expect(acknowledgement.original).to be == watchdog
+      deadline = watchdog.timestamp + connection.site_settings['timeouts']['acknowledgement']
+      expect(connection.check_ack_timeout(deadline + 1).success?).to be == true
+    end
+  end
+
   with 'write failures' do
     let(:site) { build_site(core_version: '3.2.2') }
     let(:connection) { build_supervisor_proxy(site, core_version: '3.2.2', session_closed: false) }
@@ -1016,20 +1036,34 @@ describe RSMP::Proxy do
       writer&.close
     end
 
+    it 'removes the pending acknowledgement when a write fails' do
+      protocol = ProxyHelper::CapturingProtocol.new { raise Errno::EPIPE }
+      configure_proxy(connection, core_version: '3.2.2', protocol: protocol)
+      watchdog = RSMP::Watchdog.new('wTs' => connection.clock.to_s)
+
+      result = connection.send_message(watchdog)
+
+      expect(result.failure.code).to be == :disconnected
+      expect(connection.find_original_for_message(RSMP::MessageAck.build_from(watchdog))).to be_nil
+    end
+
     it 'attributes a delayed write error to the old session and keeps the replacement connected' do
       session = connection.session_id
+      watchdog = RSMP::Watchdog.new('wTs' => connection.clock.to_s)
       protocol = ProxyHelper::CapturingProtocol.new do
         connection.disconnect
         connection.begin_session
         configure_proxy(connection, core_version: '3.2.2')
+        connection.send_message!(watchdog)
         raise Errno::EPIPE
       end
       configure_proxy(connection, core_version: '3.2.2', protocol: protocol)
-      result = connection.send_message(RSMP::Watchdog.new('wTs' => connection.clock.to_s))
+      result = connection.send_message(watchdog)
 
       expect(result.failure.context[:session_id]).to be == session
       expect(connection.session_active?).to be == true
       expect(connection.ready?).to be == true
+      expect(connection.find_original_for_message(RSMP::MessageAck.build_from(watchdog))).to be == watchdog
     end
   end
 
