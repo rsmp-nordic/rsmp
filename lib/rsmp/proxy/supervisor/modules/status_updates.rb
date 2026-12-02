@@ -64,7 +64,7 @@ module RSMP
         end
 
         def status_update_timer(now)
-          return if core_3_3_0_or_newer? && connected? && !ready?
+          return if state == :connected
 
           send_status_updates status_updates_due(now)
         end

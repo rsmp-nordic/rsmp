@@ -1051,6 +1051,35 @@ describe RSMP::Proxy do
                                    protocol: nil, version_determined: false)
     end
 
+    it 'status updates wait for handshake to complete' do
+      core_version = '3.1.4'
+      site = build_site(core_version: core_version, 'sxls' => { 'tlc' => '1.0.14' },
+                        'message_buffer' => { 'statuses' => true })
+      proxy = build_supervisor_proxy(site, core_version: '3.1.4', session_closed: false)
+      site.find_component('C1').define_singleton_method(:get_status) { |_code, _name| %w[1 recent] }
+      subscription = RSMP::StatusSubscribe.new(
+        'cId' => 'C1',
+        'sS' => [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '1' }]
+      )
+      proxy.process_status_subcribe(subscription)
+      due_at = proxy.get_status_subscribe_interval('C1', 'S0001', 'signalgroupstatus')[:last_sent_at] + 1
+
+      proxy.disconnect!
+      proxy.status_update_timer(due_at)
+      expect(proxy.message_buffer.map(&:type)).to be == ['StatusUpdate']
+
+      proxy.begin_session
+      configure_proxy(proxy, core_version: core_version, state: :connected, version_determined: false)
+      proxy.start_handshake
+      proxy.status_update_timer(due_at + 1)
+      expect(messages(proxy).map { |message| message['type'] }).to be == ['Version']
+
+      proxy.handshake_complete
+      proxy.status_update_timer(due_at + 1)
+      updates = messages(proxy).select { |message| message['type'] == 'StatusUpdate' }
+      expect(updates.map { |message| message['cId'] }).to be == %w[C1 C1]
+    end
+
     it 'buffers site-originated aggregated status while disconnected' do
       proxy = build_buffering_proxy
       message = RSMP::AggregatedStatus.new(
