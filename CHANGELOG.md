@@ -758,3 +758,6 @@ Initial release.
 
 ## 0.54.1
 - check that sxl version match in version request/response for core < 3.3.0
+
+## 0.54.2
+- ensure active subscriptioned are buffered until handshake is complete when reconnecting
