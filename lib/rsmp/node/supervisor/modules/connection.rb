@@ -73,7 +73,7 @@ module RSMP
 
         def build_proxy_settings(socket, info)
           stream = IO::Stream::Buffered.new(socket)
-          protocol = RSMP::Protocol.new stream
+          protocol = build_protocol(stream)
           site_id = retrieve_site_id(protocol)
           site_settings = site_id_to_site_setting site_id
 

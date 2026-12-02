@@ -67,7 +67,7 @@ module RSMP
       supervisor_proxy_options('ip' => remote_ip, 'port' => remote_port).merge(
         socket: socket,
         stream: stream,
-        protocol: RSMP::Protocol.new(stream),
+        protocol: build_protocol(stream),
         info: { ip: remote_ip, port: remote_port, hostname: remote_ip, now: Clock.now }
       )
     end
