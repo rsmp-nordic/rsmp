@@ -1536,26 +1536,24 @@ describe RSMP::Proxy do
       ]
     end
 
-    it 'marks buffered status updates as old when flushing with core 3.2 or newer' do
-      proxy = build_buffering_proxy(
-        message_buffer: { 'statuses' => true },
-        core_version: '3.1.5'
-      )
-      proxy.send_message RSMP::StatusUpdate.new(
-        'cId' => 'C1',
-        'sTs' => '2024-01-01T10:00:00.000Z',
-        'sS' => [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 's' => '1', 'q' => 'recent' }]
-      )
+    %w[3.1.2 3.1.3 3.2.2].each do |version|
+      it "replays available and unavailable readings together on Core #{version}" do
+        proxy = build_buffering_proxy(core_version: '3.1.2')
+        readings = [['1', 'recent'], ['2', 'old'], ['', 'unknown'], [nil, 'undefined']]
+        items = readings.map { |value, quality| { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 's' => value, 'q' => quality } }
+        proxy.send_message!(RSMP::StatusUpdate.new('cId' => 'C1', 'ntsOId' => '', 'xNId' => '',
+                                                   'sTs' => '2024-01-01T10:00:00.000Z', 'sS' => items))
 
-      protocol = ProxyHelper::CapturingProtocol.new
-      proxy.instance_variable_set(:@protocol, protocol)
-      proxy.instance_variable_set(:@state, :connected)
-      proxy.instance_variable_set(:@core_version, '3.2.2')
-      proxy.flush_message_buffer
+        protocol = ProxyHelper::CapturingProtocol.new
+        configure_proxy(proxy, core_version: version, protocol: protocol)
+        proxy.flush_message_buffer
 
-      sent = JSON.parse(protocol.lines.last)
-      expect(sent['sS']).to be == [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 's' => '1', 'q' => 'old' }]
-      expect(proxy.message_buffer).to be == []
+        recent = version == '3.2.2' ? 'old' : 'recent'
+        unavailable = version == '3.1.2' ? [['', 'unknown'], ['', 'unknown']] : [[nil, 'unknown'], [nil, 'undefined']]
+        sent = JSON.parse(protocol.lines.fetch(0))
+        expect(sent.fetch('sS').map { |item| item.values_at('s', 'q') }).to be == [['1', recent], %w[2 old], *unavailable]
+        expect(proxy.message_buffer).to be == []
+      end
     end
 
     it 'preserves buffered status update timestamps when flushing' do

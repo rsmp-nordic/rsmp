@@ -80,10 +80,20 @@ module RSMP
           attributes['sS'] = attributes['sS'].select { |status| status_buffer_selector?(component_id, status) }
           return if attributes['sS'].empty?
 
-          if for_send && core_version && version_meets_requirement?(core_version, '>=3.2.0')
-            attributes['sS'].each { |status| status['q'] = 'old' }
-          end
+          prepare_replayed_statuses(attributes['sS'], core_version) if for_send && core_version
           clone_message message, attributes
+        end
+
+        def prepare_replayed_statuses(items, core_version)
+          age_readings = version_meets_requirement?(core_version, '>=3.2.0')
+          items.each do |status|
+            case status['q']
+            when 'recent'
+              status['q'] = 'old' if age_readings
+            when 'unknown', 'undefined'
+              status['s'] = nil unless core_version == '3.1.2'
+            end
+          end
         end
 
         def normalize_aggregated_status_buffer(states, core_version)
