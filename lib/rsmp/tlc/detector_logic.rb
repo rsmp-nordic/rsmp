@@ -4,12 +4,26 @@ module RSMP
     class DetectorLogic < Component
       include Modules::CommandValidation
 
-      attr_reader :forced, :value
+      attr_writer :value
 
       def initialize(node:, id:, type: nil, name: nil)
         super(node: node, id: id, type: type, name: name, grouped: false)
-        @forced = 0
-        @value = 0
+        @value = false
+        @forced_value = nil
+        @release_at = nil
+      end
+
+      def forced?
+        if @release_at && Async::Clock.now >= @release_at
+          @forced_value = nil
+          @release_at = nil
+        end
+        !@forced_value.nil?
+      end
+      alias forced forced?
+
+      def value
+        forced? ? @forced_value : @value
       end
 
       def get_status(code, name = nil, _options = {})
@@ -68,20 +82,14 @@ module RSMP
 
       def handle_m0008(arg, _options = {})
         @node.verify_security_code 2, arg['securityCode']
-        status = arg['status']
-        mode = arg['mode']
-        force_detector_logic status, mode
+        force_detector_logic(arg['status'], arg['mode'], duration: arg['duration'].to_i)
         arg
       end
 
-      def force_detector_logic(forced, value)
-        @forced = forced
-        @value = value
-        if @forced
-          log "Forcing to #{value}", level: :info
-        else
-          log 'Releasing', level: :info
-        end
+      def force_detector_logic(forced, value, duration: 0)
+        @forced_value = forced ? value : nil
+        @release_at = forced && duration.positive? ? Async::Clock.now + (duration / 1000.0) : nil
+        log(forced ? "Forcing to #{value}" : 'Releasing', level: :info)
       end
     end
   end

@@ -439,10 +439,12 @@
     "M0008" : {
       "component" : "Detector logic",
       "required" : {
-        "duration" : "integer_as_string",
         "mode" : "boolean_as_string",
         "securityCode" : "string",
         "status" : "boolean_as_string"
+      },
+      "optional" : {
+        "duration" : "integer_as_string"
       }
     },
     "M0010" : {
