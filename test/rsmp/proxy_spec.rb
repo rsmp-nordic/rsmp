@@ -952,6 +952,52 @@ describe RSMP::Proxy do
     end
   end
 
+  with 'incoming wire attributes' do
+    RSMP::Schema.core_versions.each do |version|
+      it "uses the Core #{version} schema verdict for a watchdog without a usable ID" do
+        proxy = build_site_proxy(core_version: version)
+        watchdog = RSMP::Watchdog.new('wTs' => '2024-01-01T10:00:00.000Z').attributes
+        [watchdog.except('mId'), watchdog.merge('mId' => nil), watchdog.merge('mId' => 'bad')].each do |packet|
+          validation = RSMP::Schema.validate(packet, proxy.schemas)
+          expect(validation.invalid?).to be == true
+          result = proxy.process_packet(JSON.generate(packet))
+          expect(result.failure&.code).to be == :invalid_peer_message
+          expect(result.failure.context.fetch(:message).attributes).to be == packet
+        end
+        expect(messages(proxy)).to be == []
+        expect(proxy.instance_variable_get(:@latest_watchdog_received)).to be_nil
+      end
+    end
+
+    it 'rejects an alarm with a missing required field using its original wire ID' do
+      proxy = build_site_proxy(core_version: '3.2.2')
+      packet = RSMP::AlarmSuspended.new(
+        'cId' => 'C1', 'aCId' => 'A0301', 'aTs' => '2024-01-01T10:00:00.000Z',
+        'ack' => 'notAcknowledged', 'aS' => 'inActive', 'cat' => 'D', 'pri' => '2', 'rvs' => []
+      ).attributes
+      expect(RSMP::Schema.validate(packet, proxy.schemas).valid?).to be == true
+      packet.delete('xACId')
+      expect(RSMP::Schema.validate(packet, proxy.schemas).invalid?).to be == true
+      result = proxy.process_packet(JSON.generate(packet))
+      expect(result.failure.code).to be == :invalid_peer_message
+      expect(result.failure.context[:message].attributes).to be == packet
+      expect(messages(proxy).map { |reply| reply.values_at('type', 'oMId') }).to be == [['MessageNotAck', packet['mId']]]
+    end
+
+    it 'handles a correlated negative acknowledgement without the optional reason' do
+      proxy = build_site_proxy(core_version: '3.3.0')
+      id = RSMP::Message.make_m_id
+      collector = RSMP::AckCollector.new(proxy, m_id: id, timeout: 1)
+      collector.start
+      packet = { 'type' => 'MessageNotAck', 'mType' => 'rSMsg', 'oMId' => id }
+      result = proxy.process_packet(JSON.generate(packet))
+
+      expect(result.value!.attributes).to be == packet
+      expect(collector.wait.failure.code).to be == :message_rejected
+      expect(messages(proxy)).to be == []
+    end
+  end
+
   with 'finite request operations' do
     def ready_site_proxy(protocol)
       build_site_proxy(core_version: '3.3.0', protocol: protocol,

@@ -115,7 +115,7 @@ module RSMP
       finish_failure(
         Failure.new(
           code: :message_rejected,
-          message: "#{@title} #{m_id_short} was rejected with '#{message.attribute('rea')}'",
+          message: "#{@title} #{m_id_short} was rejected with '#{message.attributes.fetch('rea', 'Unknown reason')}'",
           source: :peer,
           context: { message: message, original_message_id: @m_id }
         )

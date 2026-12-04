@@ -26,7 +26,6 @@ module RSMP
         def process_packet(json)
           attributes = Message.parse_attributes(json)
           message = Message.build(attributes, json)
-          message.attributes['mId'] = attributes['mId'] if message.is_a?(Version)
           process_incoming_message(message)
         rescue InvalidPacket => e
           reject_invalid_packet(json, e)
@@ -42,8 +41,8 @@ module RSMP
 
         def reject_malformed_version_or_packet(json, attributes, error)
           if attributes.is_a?(Hash) && attributes['type'] == 'Version' && core_3_3_0_or_newer?
-            message = Version.new(attributes)
-            message.attributes['mId'] = attributes['mId']
+            message = Version.new(attributes, :in)
+            message.json = json
             reject_fatal_message(message, error)
           else
             reject_malformed_packet(json, attributes, error)
@@ -107,7 +106,7 @@ module RSMP
           )
           publish_peer_failure(failure, message: message)
           log(text, message: message, level: :warning)
-          dont_acknowledge(message, text, reason)
+          reject_received_message(message, text, reason)
           complete_initial_status(message) if respond_to?(:complete_initial_status)
           Result.failure(failure: failure)
         end
@@ -124,7 +123,7 @@ module RSMP
           text = "Received invalid #{message.type}: #{error.message}"
           failure = peer_failure(code, text, message: message)
           publish_peer_failure(failure, message: message)
-          dont_acknowledge(message, "Received invalid #{message.type}", error.message.to_s)
+          reject_received_message(message, "Received invalid #{message.type}", error.message.to_s)
           Result.failure(failure: failure)
         end
 
@@ -132,11 +131,15 @@ module RSMP
           text = "Rejected #{message&.type || 'message'}: #{error.message}"
           failure = peer_failure(:protocol_failure, text, message: message)
           publish_peer_failure(failure, message: message)
-          if message && (!message.is_a?(Version) || valid_received_message_id?(message))
-            dont_acknowledge(message, "Rejected #{message.type}", error.message.to_s)
-          end
+          reject_received_message(message, "Rejected #{message.type}", error.message.to_s) if message
           close(reason: :protocol_failure, failure: failure)
           Result.failure(failure: failure)
+        end
+
+        def reject_received_message(message, text, reason)
+          return if message.is_a?(MessageAcking) || !valid_received_message_id?(message)
+
+          dont_acknowledge(message, text, reason)
         end
 
         def valid_received_message_id?(message)

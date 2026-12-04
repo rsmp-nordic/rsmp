@@ -1,8 +1,12 @@
+# frozen_string_literal: true
+
 # rsmp messages
 module RSMP
   # Base RSMP message class used to represent parsed and built messages.
   class Message
     include MessageSxlCodec
+
+    DEFAULT_ATTRIBUTES = { 'mType' => 'rSMsg' }.freeze
 
     attr_reader :now, :attributes, :out, :timestamp # this is an internal timestamp recording when we receive/send
     attr_accessor :json, :direction
@@ -21,10 +25,7 @@ module RSMP
 
     def self.build(attributes, json)
       validate_message_type attributes
-      message = create_message_instance(attributes)
-      message.json = json
-      message.direction = :in
-      message
+      create_message_instance(attributes, :in).tap { |message| message.json = json }
     end
 
     def self.message_types
@@ -46,38 +47,38 @@ module RSMP
       }
     end
 
-    def self.create_message_instance(attributes)
+    def self.create_message_instance(attributes, direction = nil)
       type = attributes['type']
-      return build_alarm(attributes) if type == 'Alarm'
+      return build_alarm(attributes, direction) if type == 'Alarm'
 
       klass = message_types[type] || Unknown
-      klass.new(attributes)
+      klass.new(attributes, direction)
     end
 
-    def self.build_alarm(attributes)
+    def self.build_alarm(attributes, direction = nil)
       case attributes['aSp']
       when /^Issue$/i
-        AlarmIssue.new attributes
+        AlarmIssue.new(attributes, direction)
       when /^Request$/i
-        AlarmRequest.new attributes
+        AlarmRequest.new(attributes, direction)
       when /^Acknowledge$/i
         if attributes['ack'] =~ /^acknowledged$/i
-          AlarmAcknowledged.new attributes
+          AlarmAcknowledged.new(attributes, direction)
         else
-          AlarmAcknowledge.new attributes
+          AlarmAcknowledge.new(attributes, direction)
         end
       when /^Suspend$/i
         if attributes['sS'] =~ /^suspended$/i
-          AlarmSuspended.new attributes
+          AlarmSuspended.new(attributes, direction)
         elsif attributes['sS'] =~ /^notSuspended$/i
-          AlarmResumed.new attributes
+          AlarmResumed.new(attributes, direction)
         else
-          AlarmSuspend.new attributes
+          AlarmSuspend.new(attributes, direction)
         end
       when /^Resume$/i
-        AlarmResume.new attributes
+        AlarmResume.new(attributes, direction)
       else
-        Alarm.new attributes
+        Alarm.new(attributes, direction)
       end
     end
 
@@ -149,13 +150,15 @@ module RSMP
       raise MalformedMessage, "'type' must be a String, got #{type.class}" unless type.is_a?(String)
     end
 
-    def initialize(attributes = {})
-      @timestamp = Time.now # this timestamp is for internal use, and does not use the clock
-      # in the node, which can be set by an rsmp supervisor
-
-      @attributes = { 'mType' => 'rSMsg' }.merge attributes
-
-      ensure_message_id
+    def initialize(attributes = {}, direction = nil)
+      @timestamp = Time.now
+      @direction = direction
+      if direction == :in
+        @attributes = attributes.dup
+      else
+        @attributes = self.class::DEFAULT_ATTRIBUTES.transform_values(&:dup).merge!(attributes)
+        ensure_message_id
+      end
     end
 
     def ensure_message_id
@@ -211,11 +214,7 @@ module RSMP
 
   # Version message, lists supported versions and SXL information.
   class Version < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'Version'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'Version').freeze
 
     def versions
       attribute('RSMP').map { |item| item['vers'] }
@@ -246,11 +245,7 @@ module RSMP
 
   # ComponentList message, lists site components and their component types.
   class ComponentList < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'ComponentList'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'ComponentList').freeze
   end
 
   # Unknown message type wrapper.
@@ -259,33 +254,19 @@ module RSMP
 
   # AggregatedStatus message type.
   class AggregatedStatus < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'AggregatedStatus'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'AggregatedStatus').freeze
   end
 
   # AggregatedStatusRequest message type.
   class AggregatedStatusRequest < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'AggregatedStatusRequest'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'AggregatedStatusRequest').freeze
   end
 
   # Alarm base message type.
   class Alarm < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'Alarm',
-        'ntsOId' => '',
-        'xNId' => '',
-        'xACId' => '',
-        'xNACId' => ''
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge(
+      'type' => 'Alarm', 'ntsOId' => '', 'xNId' => '', 'xACId' => '', 'xNACId' => ''
+    ).freeze
 
     def differ?(from)
       %w[aSp aCId ack aS sS aTs cat pri].each do |key|
@@ -299,86 +280,47 @@ module RSMP
 
   # Alarm issue specialization.
   class AlarmIssue < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Issue'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Issue').freeze
   end
 
   # Alarm request specialization.
   class AlarmRequest < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Request'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Request').freeze
   end
 
   # Alarm acknowledge message.
   class AlarmAcknowledge < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Acknowledge'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Acknowledge').freeze
   end
 
   # Alarm acknowledged (acknowledged state) message.
   class AlarmAcknowledged < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Acknowledge',
-        'ack' => 'Acknowledged'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Acknowledge', 'ack' => 'Acknowledged').freeze
   end
 
   # Alarm suspend message.
   class AlarmSuspend < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Suspend'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Suspend').freeze
   end
 
   # Alarm suspended (suspended state) message.
   class AlarmSuspended < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Suspend',
-        'sS' => 'Suspended'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Suspend', 'sS' => 'Suspended').freeze
   end
 
   # Alarm resume message.
   class AlarmResume < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Resume'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Resume').freeze
   end
 
   # Alarm resumed (not suspended) message.
   class AlarmResumed < Alarm
-    def initialize(attributes = {})
-      super({
-        'aSp' => 'Suspend',
-        'sS' => 'notSuspended'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Alarm::DEFAULT_ATTRIBUTES.merge('aSp' => 'Suspend', 'sS' => 'notSuspended').freeze
   end
 
   # Watchdog message type.
   class Watchdog < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'Watchdog'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'Watchdog').freeze
   end
 
   # Base class for acking messages (MessageAck / MessageNotAck).
@@ -404,11 +346,7 @@ module RSMP
 
   # Acknowledgement for a received message.
   class MessageAck < MessageAcking
-    def initialize(attributes = {})
-      super({
-        'type' => 'MessageAck'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = MessageAcking::DEFAULT_ATTRIBUTES.merge('type' => 'MessageAck').freeze
 
     def ensure_message_id
       # Ack and NotAck does not have a mId
@@ -417,75 +355,47 @@ module RSMP
 
   # Negative acknowledgement for a received message.
   class MessageNotAck < MessageAcking
-    def initialize(attributes = {})
-      super({
-        'type' => 'MessageNotAck',
-        'rea' => 'Unknown reason'
-      }.merge attributes)
-      @attributes.delete 'mId'
+    DEFAULT_ATTRIBUTES = MessageAcking::DEFAULT_ATTRIBUTES.merge(
+      'type' => 'MessageNotAck', 'rea' => 'Unknown reason'
+    ).freeze
+
+    def ensure_message_id
+      @attributes.delete('mId')
     end
   end
 
   # Command request message type.
   class CommandRequest < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'CommandRequest'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'CommandRequest').freeze
   end
 
   # Command response message type.
   class CommandResponse < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'CommandResponse'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'CommandResponse').freeze
   end
 
   # Status request message type.
   class StatusRequest < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'StatusRequest'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'StatusRequest').freeze
   end
 
   # Status response message type.
   class StatusResponse < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'StatusResponse'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'StatusResponse').freeze
   end
 
   # Status subscribe message type.
   class StatusSubscribe < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'StatusSubscribe'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'StatusSubscribe').freeze
   end
 
   # Status unsubscribe message type.
   class StatusUnsubscribe < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'StatusUnsubscribe'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'StatusUnsubscribe').freeze
   end
 
   # Status update message type.
   class StatusUpdate < Message
-    def initialize(attributes = {})
-      super({
-        'type' => 'StatusUpdate'
-      }.merge attributes)
-    end
+    DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'StatusUpdate').freeze
   end
 end

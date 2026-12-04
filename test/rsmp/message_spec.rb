@@ -95,6 +95,24 @@ describe RSMP::Message do
       }
     end
 
+    it 'keeps the original wire attributes for specialised messages' do
+      alarm = JSON.parse(message_config[:alarm_suspended]).except('ntsOId', 'xACId')
+      rejection = JSON.parse(message_config[:not_ack_str]).except('rea').merge('mId' => RSMP::Message.make_m_id)
+      [alarm, rejection].each do |packet|
+        json = JSON.generate(packet)
+        message = RSMP::Message.build(packet, json)
+        expect(message.attributes).to be == packet
+        expect(message.direction).to be == :in
+        expect(message.json).to be == json
+      end
+    end
+
+    it 'keeps outbound alarm defaults independent between messages' do
+      first = RSMP::AlarmIssue.new
+      first.attributes.fetch('xACId') << 'local'
+      expect(RSMP::AlarmIssue.new.attributes.fetch('xACId')).to be == ''
+    end
+
     it 'builds Version when parsing JSON' do
       expect(build(message_config[:version_str])).to be_a(RSMP::Version)
     end
