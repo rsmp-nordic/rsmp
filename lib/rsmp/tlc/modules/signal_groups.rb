@@ -29,29 +29,38 @@ module RSMP
         def handle_m0022(arg, _options = {})
           id = arg['requestId']
           type = arg['type']
-          priority = find_signal_priority(id)
+          priority = validate_priority_request(arg)
 
           case type
           when 'new'
-            create_priority_request(id, priority, arg)
+            create_priority_request(id, arg)
           when 'update'
-            update_priority_request(id, priority)
+            log "Updating Priority Request #{id}", level: :info
           when 'cancel'
-            cancel_priority_request(id, priority)
-          else
-            raise MessageRejected, "Unknown type #{type}"
+            priority.cancel
+            log "Priority request with id #{id} cancelled.", level: :info
           end
         end
 
         private
 
-        def find_signal_priority(id)
-          @signal_priorities.find { |priority| priority.id == id }
+        def validate_priority_request(arg)
+          id = arg['requestId']
+          priority = @signal_priorities.find { |entry| entry.id == id }
+          case arg['type']
+          when 'new'
+            raise MessageRejected, "Priority Request #{id} already exists" if priority
+
+            node.find_component(arg['signalGroupId']) if arg['signalGroupId']
+          when 'update', 'cancel'
+            raise MessageRejected, "Cannot #{arg['type']} priority request #{id}, not found" unless priority
+          else
+            raise MessageRejected, "Unknown type #{arg['type']}"
+          end
+          priority
         end
 
-        def create_priority_request(id, existing_priority, arg)
-          raise MessageRejected, "Priority Request #{id} already exists" if existing_priority
-
+        def create_priority_request(id, arg)
           signal_group = node.find_component arg['signalGroupId'] if arg['signalGroupId']
           @signal_priorities << SignalPriority.new(
             node: self,
@@ -61,19 +70,6 @@ module RSMP
             vehicle_type: arg['vehicleType']
           )
           log "Priority request #{id} for signal group #{signal_group.c_id} received.", level: :info
-        end
-
-        def update_priority_request(id, priority)
-          raise MessageRejected, "Cannot update priority request #{id}, not found" unless priority
-
-          log "Updating Priority Request #{id}", level: :info
-        end
-
-        def cancel_priority_request(id, priority)
-          raise MessageRejected, "Cannot cancel priority request #{id}, not found" unless priority
-
-          priority.cancel
-          log "Priority request with id #{id} cancelled.", level: :info
         end
 
         # S0001 - Signal group status

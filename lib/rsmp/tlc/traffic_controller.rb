@@ -5,6 +5,7 @@ module RSMP
     # and keeps track of signal plans, detector logics, inputs, etc. which do
     # not have dedicated components.
     class TrafficController < Component
+      include Modules::CommandValidation
       include TLC::Modules::System
       include TLC::Modules::Modes
       include TLC::Modules::Plans
@@ -87,6 +88,18 @@ module RSMP
         changed = counter != @cycle_counter
         @cycle_counter = counter
         changed
+      end
+
+      def validate_command(code, arguments)
+        super
+        case code
+        when 'M0001' then validate_functional_position(arguments['status'])
+        when 'M0006', 'M0019' then input_number(arguments)
+        when 'M0013' then input_changes(arguments)
+        when 'M0022' then validate_priority_request(arguments)
+        when 'M0104' then command_time(arguments)
+        else validate_plan_command(code, arguments)
+        end
       end
 
       # A command may yield an action to run after its response has been sent.

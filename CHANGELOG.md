@@ -800,3 +800,4 @@ Initial release.
 - Bind the supervisor listener to the configured IP address.
 - Use Core timing defaults, validate interval and timeout bounds, and allow YAML to disable retries and watchdog timers.
 - Preserve per-peer capture queues across reconnects and rearm completed configured collectors for the next session.
+- Validate Core 3.3 commands before acknowledgement and return unknown values on execution failure.

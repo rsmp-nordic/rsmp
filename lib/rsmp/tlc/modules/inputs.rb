@@ -42,9 +42,8 @@ module RSMP
         # M0006 - Set input
         def handle_m0006(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          input = arg['input'].to_i
+          input = input_number(arg)
           status = arg['status']
-          raise MessageRejected, "Input must be in the range 1-#{@inputs.size}" unless input.between?(1, @inputs.size)
 
           if status
             log "Activating input #{input}", level: :info
@@ -63,9 +62,20 @@ module RSMP
         # M0013 - Set input (complex bit pattern)
         def handle_m0013(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          set, clear = parse_input_status(arg['status'])
-          validate_input_ranges(set, clear)
-          apply_input_changes(set, clear)
+          apply_input_changes(*input_changes(arg))
+        end
+
+        def input_changes(arg)
+          changes = parse_input_status(arg['status'])
+          validate_input_ranges(*changes)
+          changes
+        end
+
+        def input_number(arg)
+          input = arg['input'].to_i
+          return input if input.between?(1, @inputs.size)
+
+          raise MessageRejected, "Input must be in the range 1-#{@inputs.size}"
         end
 
         # Helper: Parse input status string into set and clear arrays
@@ -136,10 +146,9 @@ module RSMP
         # M0019 - Force input
         def handle_m0019(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          input = arg['input'].to_i
+          input = input_number(arg)
           force = arg['status']
           forced_value = arg['inputValue']
-          raise MessageRejected, "Input must be in the range 1-#{@inputs.size}" unless input.between?(1, @inputs.size)
 
           if force
             log "Forcing input #{input} to #{forced_value}", level: :info

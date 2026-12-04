@@ -2,6 +2,8 @@ module RSMP
   module TLC
     # Signal group representation for the TLC.
     class SignalGroup < Component
+      include Modules::CommandValidation
+
       attr_reader :plan, :state
 
       # plan is a string, with each character representing a signal phase at a particular second in the cycle

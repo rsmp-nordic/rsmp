@@ -18,14 +18,23 @@ module RSMP
 
         # M0103 - Set security code
         def handle_m0103(arg, _options = {})
-          level = { 'Level1' => 1, 'Level2' => 2 }[arg['status']]
-          @node.change_security_code level, arg['oldSecurityCode'], arg['newSecurityCode']
+          @node.change_security_code security_level(arg), arg['oldSecurityCode'], arg['newSecurityCode']
+        end
+
+        def security_level(arg)
+          { 'Level1' => 1, 'Level2' => 2 }.fetch(arg['status']) { raise MessageRejected, 'Unknown security level' }
         end
 
         # M0104 - Set clock
         def handle_m0104(arg, _options = {})
           @node.verify_security_code 1, arg['securityCode']
-          time = Time.new(
+          time = command_time(arg)
+          clock.set time
+          log "Clock set to #{time}, (adjustment is #{clock.adjustment}s)", level: :info
+        end
+
+        def command_time(arg)
+          Time.new(
             arg['year'],
             arg['month'],
             arg['day'],
@@ -34,8 +43,8 @@ module RSMP
             arg['second'],
             'UTC'
           )
-          clock.set time
-          log "Clock set to #{time}, (adjustment is #{clock.adjustment}s)", level: :info
+        rescue ArgumentError => e
+          raise MessageRejected, e.message
         end
 
         # S0005 - Traffic controller starting

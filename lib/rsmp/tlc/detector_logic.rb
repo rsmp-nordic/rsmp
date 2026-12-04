@@ -2,6 +2,8 @@ module RSMP
   module TLC
     # Detector logic component for the TLC.
     class DetectorLogic < Component
+      include Modules::CommandValidation
+
       attr_reader :forced, :value
 
       def initialize(node:, id:, type: nil, name: nil)

@@ -224,12 +224,14 @@ module RSMP
           @fixed_time_control_source = source
         end
 
-        def switch_functional_position(mode, source:, timeout: nil, reverting: false)
-          unless %w[NormalControl YellowFlash Dark].include? mode
-            raise RSMP::MessageRejected,
-                  "Invalid functional position #{mode.inspect}, must be NormalControl, YellowFlash or Dark"
-          end
+        def validate_functional_position(mode)
+          return if %w[NormalControl YellowFlash Dark].include?(mode)
 
+          raise MessageRejected, "Invalid functional position #{mode.inspect}, use NormalControl, YellowFlash or Dark"
+        end
+
+        def switch_functional_position(mode, source:, timeout: nil, reverting: false)
+          validate_functional_position(mode)
           if reverting
             log "Reverting to functional position #{mode} after timeout", level: :info
           elsif timeout&.positive?

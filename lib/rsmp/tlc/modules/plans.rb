@@ -11,6 +11,17 @@ module RSMP
           @plans[plan] || @plans.values.first
         end
 
+        def validate_plan_command(code, arguments)
+          case code
+          when 'M0002'
+            find_plan(arguments['timeplan']) if arguments['status'] && arguments['timeplan'].to_i.nonzero?
+          when 'M0014' then find_plan(arguments['plan'])
+          when 'M0017' then timetable_entries(arguments)
+          when 'M0018' then cycle_time_plan(arguments)
+          when 'M0023' then dynamic_bands_timeout(arguments)
+          end
+        end
+
         # M0002 - Set current time plan
         def handle_m0002(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
@@ -77,46 +88,53 @@ module RSMP
         # M0017 - Set time tables
         def handle_m0017(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          status_items(arg['status']).each do |item|
-            elems = item.split('-')
-            nr = elems[0].to_i
-            plan = elems[1].to_i
-            hour = elems[2].to_i
-            min = elems[3].to_i
-            raise InvalidMessage, "time table id must be between 0 and 12, got #{nr}" if nr.negative? || nr > 12
+          @day_time_table.merge!(timetable_entries(arg))
+        end
 
-            @day_time_table[nr] = { plan: plan, hour: hour, min: min }
+        def timetable_entries(arg)
+          status_items(arg['status']).to_h do |item|
+            nr, plan, hour, min = item.split('-').map(&:to_i)
+            raise InvalidMessage, "time table id must be between 0 and 12, got #{nr}" unless nr&.between?(0, 12)
+
+            [nr, { plan: plan, hour: hour, min: min }]
           end
         end
 
         # M0018 - Set cycle time
         def handle_m0018(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          nr = arg['plan'].to_i
+          plan = cycle_time_plan(arg)
           cycle_time = arg['status'].to_i
+          log "Set plan #{plan.number} cycle time to #{cycle_time}", level: :info
+          plan.cycle_time = cycle_time
+        end
+
+        def cycle_time_plan(arg)
+          nr = arg['plan'].to_i
           plan = @plans[nr]
           raise RSMP::MessageRejected, "Plan '#{nr}' not found" unless plan
-          raise RSMP::MessageRejected, 'Cycle time must be greater or equal to zero' if cycle_time.negative?
+          raise RSMP::MessageRejected, 'Cycle time must be greater or equal to zero' if arg['status'].to_i.negative?
 
-          log "Set plan #{nr} cycle time to #{cycle_time}", level: :info
-          plan.cycle_time = cycle_time
+          plan
         end
 
         # M0023 - Dynamic bands timeout
         def handle_m0023(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          timeout = arg['status'].to_i
-          unless (timeout >= 0) && (timeout <= 65_535)
-            raise RSMP::MessageRejected,
-                  "Timeout must be in the range 0-65535, got #{timeout}"
-          end
-
+          timeout = dynamic_bands_timeout(arg)
           if timeout.zero?
             log 'Dynamic bands timeout disabled', level: :info
           else
             log "Dynamic bands timeout set to #{timeout}min", level: :info
           end
           @dynamic_bands_timeout = timeout
+        end
+
+        def dynamic_bands_timeout(arg)
+          timeout = arg['status'].to_i
+          return timeout if timeout.between?(0, 65_535)
+
+          raise MessageRejected, "Timeout must be in the range 0-65535, got #{timeout}"
         end
 
         def status_items(status)
