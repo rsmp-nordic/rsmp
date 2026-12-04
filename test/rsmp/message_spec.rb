@@ -310,6 +310,19 @@ describe RSMP::Message do
       expect(message.attributes['sS'].first['s']).to be == [{ 'intersection' => '1', 'startup' => 'True' }]
     end
 
+    it 'can reuse the same semantic arguments across negotiated SXL versions' do
+      arguments = [
+        { 'cCI' => 'M0019', 'n' => 'input', 'cO' => 'setValue', 'v' => 3 },
+        { 'cCI' => 'M0019', 'n' => 'inputValue', 'cO' => 'setValue', 'v' => false }
+      ]
+      %w[1.2.1 1.3.0].each do |version|
+        message = RSMP::CommandRequest.new('cId' => 'C1', 'arg' => arguments)
+        message.encode_for(core: '3.3.0', tlc: version)
+        expect(message.attributes['arg'].map { |item| item['v'] }).to be == %w[3 False]
+        expect(arguments.map { |item| item['v'] }).to be == [3, false]
+      end
+    end
+
     it 'encodes command values using SXL argument types' do
       message = RSMP::CommandRequest.new(
         'cId' => 'TLC001',

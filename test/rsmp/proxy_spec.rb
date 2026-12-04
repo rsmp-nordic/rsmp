@@ -56,7 +56,7 @@ describe RSMP::Proxy do
       message = RSMP::StatusUpdate.new('cId' => 'C1')
       proxy.distribute message
 
-      expect(proxy.collector.wait!).to be == [message]
+      expect(proxy.collector.wait!.map(&:attributes)).to be == [message.attributes]
       expect(proxy.collector.active?).to be == false
     end
 
@@ -96,7 +96,7 @@ describe RSMP::Proxy do
       buffered.direction = :in
       proxy.distribute buffered
 
-      expect(collector.wait!).to be == [buffered]
+      expect(collector.wait!.map(&:attributes)).to be == [buffered.attributes]
       expect(collector.active?).to be == false
     end
   end
@@ -1035,7 +1035,7 @@ describe RSMP::Proxy do
           message
         end
 
-        expect(exchange.wait.collection.messages).to be == [received.last]
+        expect(exchange.wait.collection.messages.map(&:attributes)).to be == [received.last.attributes]
       end
     end
 
@@ -1084,7 +1084,7 @@ describe RSMP::Proxy do
           proxy.distribute(reply)
           reply
         end
-        expect(pending.wait.value!.collection.messages).to be == [replies.last]
+        expect(pending.wait.value!.collection.messages.map(&:attributes)).to be == [replies.last.attributes]
       end
     end
 
@@ -1119,7 +1119,7 @@ describe RSMP::Proxy do
         reply.direction = :in
         proxy.distribute(reply)
       end
-      expect(pending.wait.messages).to be == [accepted]
+      expect(pending.wait.messages.map(&:attributes)).to be == [accepted.attributes]
     end
 
     it 'bounds a yielding write and removes the collector and pending acknowledgement' do

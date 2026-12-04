@@ -186,7 +186,24 @@ describe RSMP::Collector do
       reply = RSMP::AggregatedStatus.new('cId' => 'C1')
       proxy.distribute reply
 
-      expect(collector.wait!).to be == [reply]
+      expect(collector.wait!.map(&:attributes)).to be == [reply.attributes]
+    end
+
+    it 'preserves the original request in a collected acknowledgement and in the exchange' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      request = RSMP::Watchdog.new('wTs' => '2024-01-01T10:00:00.000Z')
+      ack = RSMP::MessageAck.build_from(request)
+      ack.original = request
+      collector = RSMP::AckCollector.new(proxy, m_id: request.m_id, timeout: 1)
+      collector.start
+      proxy.distribute(ack)
+      exchange = RSMP::Exchange.new(request: request, collection: collector.wait.value!)
+
+      request.attributes.fetch('wTs').clear
+      expect(exchange.request.attribute('wTs')).to be == '2024-01-01T10:00:00.000Z'
+      expect(exchange.messages.first.original.attributes).to be == exchange.request.attributes
+      expect { exchange.request.attributes.clear }.to raise_exception(FrozenError)
+      expect { exchange.messages.first.original.attributes.clear }.to raise_exception(FrozenError)
     end
 
     it 'can cancel on MessageNotAck' do
@@ -244,7 +261,7 @@ describe RSMP::Collector do
 
       accepted = RSMP::StatusUpdate.new('cId' => 'C1')
       proxy.distribute accepted
-      expect(collector.wait!).to be == [accepted]
+      expect(collector.wait!.map(&:attributes)).to be == [accepted.attributes]
       expect(callbacks).to be == [accepted]
       expect(collector.active?).to be == false
     end

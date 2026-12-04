@@ -86,8 +86,27 @@ describe RSMP::StatusCollector do
       expect(collector.summary).to be == [false, true]
       first_item = build_status_message(ok[:s5])
       proxy.distribute first_item
-      expect(collector.wait!).to be == [first_item, second_item]
-      expect(first.messages).to be == [original]
+      expect(collector.wait!.map(&:attributes)).to be == [first_item.attributes, second_item.attributes]
+      expect(first.messages.map(&:attributes)).to be == [original.attributes]
+    end
+
+    it 'keeps the original message, reached values and match criteria as immutable evidence' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      wanted = { 'sCI' => 'S0007', 'n' => 'status', 's' => [true] }
+      message = build_status_message(ok[:s7])
+      collector = subject.new(proxy, [wanted], timeout: collect_timeout)
+      collector.start
+      proxy.distribute(message)
+      collection = collector.wait.value!
+
+      wanted['s'].clear
+      message.attributes.fetch('sS').first.fetch('s').clear
+      expect(collection.messages.first.attributes.dig('sS', 0, 's')).to be == [true]
+      expect(collection.reached.first.fetch('s')).to be == [true]
+      expect(collection.matcher_status.fetch(ok[:s7])).to be == true
+      expect { collection.reached.first.fetch('s').clear }.to raise_exception(FrozenError)
+      expect { collection.matcher_status.keys.first.fetch('s').clear }.to raise_exception(FrozenError)
+      expect { collection.messages.first.direction = :out }.to raise_exception(FrozenError)
     end
 
     it 'marks matchers as not done' do
@@ -180,7 +199,7 @@ describe RSMP::StatusCollector do
       buffered = build_status_message(ok.values)
       buffered.attributes['sTs'] = '2026-01-01T12:00:02.000Z'
       proxy.distribute buffered
-      expect(collector.wait!).to be == [buffered]
+      expect(collector.wait!.map(&:attributes)).to be == [buffered.attributes]
       expect(seen).to be == [fresh, buffered]
     end
 
@@ -199,7 +218,7 @@ describe RSMP::StatusCollector do
 
       remaining = build_status_message([ok[:s7], ok[:s11]])
       proxy.distribute remaining
-      expect(collector.wait!).to be == [first, remaining]
+      expect(collector.wait!.map(&:attributes)).to be == [first.attributes, remaining.attributes]
     end
   end
 

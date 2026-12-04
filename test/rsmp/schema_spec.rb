@@ -106,7 +106,7 @@ describe RSMP::Schema do
       list = RSMP::ComponentList.new('components' => [entry])
       expect(list.validate(core: '3.3.0').valid?).to be == true
       ['sg/', '/', '', nil].each do |selector|
-        entry['id'] = selector
+        list.attribute('components').first['id'] = selector
         expect(list.validate(core: '3.3.0').invalid?).to be == true
       end
       aggregate = RSMP::AggregatedStatus.new('aSTS' => RSMP::Clock.to_s, 'se' => Array.new(8, false))
@@ -549,8 +549,8 @@ describe RSMP::Schema do
     let(:core_version) { '3.3.0' }
 
     it 'allows omitted component names but rejects empty and non-string names' do
-      item = { 'id' => 'g/1', 'type' => 'sg' }
-      list = RSMP::ComponentList.new('components' => [item])
+      list = RSMP::ComponentList.new('components' => [{ 'id' => 'g/1', 'type' => 'sg' }])
+      item = list.attribute('components').first
       expect(list.validate(core: core_version).valid?).to be == true
       item['name'] = 'Signal group 1'
       expect(list.validate(core: core_version).valid?).to be == true

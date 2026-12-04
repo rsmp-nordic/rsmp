@@ -234,7 +234,9 @@ message = proxy.send_command!(command_list, component: 'C1')
 
 Methods ending in `_and_collect` start their collector before sending, so an
 immediate peer response cannot be missed. They return `Result<RSMP::Exchange>`.
-The exchange contains the request and the immutable completed collection.
+The exchange keeps immutable copies of the sent request and collected replies,
+including nested values and the original message attached to an acknowledgement.
+Use the message ID to identify a snapshot across calls.
 The `within:` deadline covers the write and the reply. A write interrupted by
 that deadline closes the session because the peer may have received only part
 of the frame. TLC helpers that confirm a command through a status subscription

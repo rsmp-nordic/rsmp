@@ -31,8 +31,8 @@ describe 'Component lists' do
     it 'uses the component ID when a new or updated component list omits a name' do
       proxy = build_site_proxy(core_version: core_version)
       proxy.instance_variable_set(:@site_settings, {})
-      item = { 'id' => 'g/1', 'type' => 'sg' }
-      list = RSMP::ComponentList.new('components' => [item])
+      list = RSMP::ComponentList.new('components' => [{ 'id' => 'g/1', 'type' => 'sg' }])
+      item = list.attribute('components').first
       expect(proxy.process_packet(JSON.generate(list.attributes)).success?).to be == true
       component = proxy.components['g/1']
       expect(component.name).to be == 'g/1'

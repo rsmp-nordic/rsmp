@@ -153,12 +153,11 @@ module RSMP
     def initialize(attributes = {}, direction = nil)
       @timestamp = Time.now
       @direction = direction
-      if direction == :in
-        @attributes = attributes.dup
-      else
-        @attributes = self.class::DEFAULT_ATTRIBUTES.transform_values(&:dup).merge!(attributes)
-        ensure_message_id
-      end
+      @attributes = copy_value(attributes)
+      return if direction == :in
+
+      @attributes = self.class::DEFAULT_ATTRIBUTES.transform_values(&:dup).merge!(@attributes)
+      ensure_message_id
     end
 
     def ensure_message_id
@@ -200,6 +199,16 @@ module RSMP
         space: nil
       }
       @json = JSON.generate @attributes, options
+    end
+
+    private
+
+    def copy_value(value)
+      case value
+      when Hash then value.transform_values { |item| copy_value(item) }
+      when Array then value.map { |item| copy_value(item) }
+      else value.dup
+      end
     end
   end
 
