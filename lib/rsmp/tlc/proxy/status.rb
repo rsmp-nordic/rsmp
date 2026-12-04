@@ -37,12 +37,7 @@ module RSMP
 
           log "Wait for #{description}", level: :debug
 
-          begin
-            subscribe_to_status_and_collect(subscribe_list, component: component_id, within: timeout)
-          ensure
-            unsubscribe_list = status_list.map { |item| item.slice('sCI', 'n') }
-            unsubscribe_to_status unsubscribe_list, component: component_id
-          end
+          proxy.wait_for_subscribed_status(subscribe_list, component: component_id, within: timeout)
         end
 
         def wait_for_status!(...)

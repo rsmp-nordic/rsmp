@@ -1,18 +1,25 @@
+require_relative 'status_waits'
+
 module RSMP
   class SiteProxy < Proxy
     module Modules
       # Handles status requests, responses, subscriptions and updates
       module Status
-        PendingStatusChange = Data.define(:component, :items)
+        include StatusWaits
+
+        PendingStatusChange = Data.define(:component, :items, :temporary)
 
         def clear
           super
+          @status_waits&.each_pair { |key, wait| remove_subscription_item(*key) unless wait.persistent }
           @pending_status_changes = {}
+          @status_waits = {}
+          @status_wait_ids = Set.new
         end
 
         def process_not_ack(message)
-          @pending_status_changes.delete(message.attribute('oMId'))
-          super
+          change = @pending_status_changes.delete(message.attribute('oMId'))
+          super.tap { settle_status_change(change) }
         end
 
         # Build and send a StatusRequest. Returns Result<StatusRequest>.
@@ -155,7 +162,7 @@ module RSMP
           pending[id] = change
           delivery = super
         ensure
-          pending.delete(id) if pending && !delivery&.success? && pending[id].equal?(change)
+          settle_status_change(pending.delete(id)) if pending && !delivery&.success? && pending[id].equal?(change)
         end
 
         def pending_status_change(message)
@@ -163,9 +170,14 @@ module RSMP
           return if @component_list_received && !components.key?(wire['cId'])
 
           items = wire['sS']
-          return unless items.is_a?(Array) && items.all? { |item| item.is_a?(Hash) && item['sCI'] && item['n'] }
+          return unless valid_subscription_items?(items)
 
-          PendingStatusChange.new(wire['cId'], items.to_h { |item| [item.values_at('sCI', 'n'), item] })
+          entries = items.to_h { |item| [item.values_at('sCI', 'n'), item] }
+          PendingStatusChange.new(wire['cId'], entries, @status_wait_ids.include?(message.m_id))
+        end
+
+        def valid_subscription_items?(items)
+          items.is_a?(Array) && items.all? { |item| item.is_a?(Hash) && item['sCI'] && item['n'] }
         end
 
         def take_status_change(id)
@@ -186,18 +198,29 @@ module RSMP
           change = take_status_change(original.m_id)
           return if !change || change.items.empty?
 
-          by_code = (@status_subscriptions[change.component] ||= {})
-          change.items.each_pair do |(code, name), item|
-            (by_code[code] ||= {})[name] = item.slice('uRt', 'sOc')
+          change.items.each_pair do |key, item|
+            confirm_subscription_item(change, key, item.slice('uRt', 'sOc'))
           end
           find_component(change.component).allow_repeat_updates(change.items.values)
+          settle_status_change(change)
+        end
+
+        def confirm_subscription_item(change, key, settings)
+          code, name = key
+          by_code = (@status_subscriptions[change.component] ||= {})
+          (by_code[code] ||= {})[name] = settings
+          remember_status_owner(change, key, settings)
         end
 
         def status_unsubscribe_acknowledged(original)
           change = take_status_change(original.m_id)
           return unless change
 
-          change.items.each_key { |code, name| remove_subscription_item(change.component, code, name) }
+          change.items.each_key do |key|
+            remove_subscription_item(change.component, *key)
+            remember_status_owner(change, key, nil)
+          end
+          settle_status_change(change)
         end
 
         def unsubscribe_to_status!(...)

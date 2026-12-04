@@ -836,3 +836,4 @@ Initial release.
 - Initialize detectors unforced, release timed forces to the live input and send duration only for TLC versions that define it.
 - Report traffic data for complete aligned subscription windows with individual detector measurements and explicit missing values.
 - Generate S0097 and S0098 from the same base64-downloadable traffic configuration with a SHA-256 checksum and stable change time.
+- Preserve existing status subscription settings and release temporary subscriptions only after their last waiter exits.
