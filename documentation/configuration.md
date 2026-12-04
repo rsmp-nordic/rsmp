@@ -162,7 +162,9 @@ At equal status timestamps, a live value takes precedence over one marked `old`.
 Use `add_component`, `remove_component` and `ComponentBase#update_metadata` to update
 the inventory. Ready 3.3.0 connections receive a complete ComponentList after a change;
 disconnected connections receive the current list in their next handshake. The
-supervisor preserves received ordering and retains unchanged component objects.
+supervisor uses the received order for indexed data and logs a warning if IDs are outside natural
+order. It retains unchanged component objects and rejects reports for IDs absent from the current list.
+On older Core connections, status and alarm reports can introduce previously unknown components.
 Component names are optional on the wire but must be nonempty strings when supplied.
 The supervisor uses the component ID when a list entry omits its name, including
 when a later list removes a previously supplied name.

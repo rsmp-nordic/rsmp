@@ -2,6 +2,7 @@ module RSMP
   # Handles a supervisor-side proxy for a connected site.
   class SiteProxy < Proxy
     include Components
+    include SiteComponentInventory
     include Modules::Status
     include Modules::AggregatedStatus
     include Modules::Alarms
@@ -128,38 +129,6 @@ module RSMP
 
     def version_acknowledged; end
 
-    def process_component_list(message)
-      log "Received #{message.type}", message: message, level: :log
-      rebuild_components_from_list message.attributes['components']
-      acknowledge message
-      @component_list_received = true
-    end
-
-    def rebuild_components_from_list(items)
-      main_id = @site_settings.dig('components', 'main')&.keys&.first
-      ids = items.map { |item| item['id'] }
-      raise MessageRejected, 'Duplicate component IDs' unless ids.uniq == ids
-
-      previous = @components
-      @components = {}
-      @main = nil
-      items.each do |item|
-        grouped = item['id'] == main_id
-        component = listed_component(item, previous[item['id']], grouped)
-        @components[component.c_id] = component
-        @main = component if grouped
-      end
-    end
-
-    def listed_component(item, previous, grouped)
-      if previous && previous.component_type == item['type']
-        previous.update_metadata(name: item['name'] || item['id'])
-        return previous
-      end
-
-      ComponentProxy.new(id: item['id'], node: self, type: item['type'], name: item['name'], grouped: grouped)
-    end
-
     def site_ids_changed
       @supervisor.site_ids_changed
     end
@@ -223,20 +192,6 @@ module RSMP
       else
         dont_acknowledge message, 'Rejected', "No config found for site #{@site_id}"
       end
-    end
-
-    def build_component(id:, type:, settings: {})
-      settings ||= {}
-      if type == 'main'
-        ComponentProxy.new id: id, node: self, type: type, name: settings['name'], grouped: true,
-                           ntsoid: settings['ntsOId'], xnid: settings['xNId']
-      else
-        ComponentProxy.new id: id, node: self, type: type, name: settings['name'], grouped: false
-      end
-    end
-
-    def infer_component_type(_component_id)
-      ComponentProxy
     end
   end
 end

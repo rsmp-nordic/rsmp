@@ -160,6 +160,8 @@ module RSMP
 
         def pending_status_change(message)
           wire = JSON.parse(message.json)
+          return if @component_list_received && !components.key?(wire['cId'])
+
           items = wire['sS']
           return unless items.is_a?(Array) && items.all? { |item| item.is_a?(Hash) && item['sCI'] && item['n'] }
 

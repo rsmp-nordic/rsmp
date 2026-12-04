@@ -71,6 +71,7 @@ module RSMP
         def process_command_response(message)
           return reject_multiple_command_codes(message) if core_3_3_0_or_newer? && multiple_command_codes?(message)
 
+          find_component(message.attribute('cId')) if @component_list_received
           log "Received #{message.type}", message: message, level: :log
           acknowledge message
         end
