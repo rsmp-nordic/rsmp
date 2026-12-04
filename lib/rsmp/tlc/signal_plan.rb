@@ -5,9 +5,11 @@ module RSMP
     # state over time.
     class SignalPlan
       attr_reader :number, :states, :dynamic_bands, :cycle_time
+      attr_accessor :offset
 
       def initialize(number:, cycle_time:, states:, dynamic_bands:)
         @number = number
+        @offset = 0
         @states = states
         @dynamic_bands = dynamic_bands || {}
         self.cycle_time = cycle_time
@@ -18,6 +20,10 @@ module RSMP
         return nil if str == ''
 
         str
+      end
+
+      def cycle_millisecond(now)
+        ((now.to_r - @offset) * 1000).floor % (@cycle_time * 1000)
       end
 
       def set_band(band, value)

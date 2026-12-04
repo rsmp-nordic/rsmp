@@ -57,6 +57,7 @@ module RSMP
         # M0012 - Set input (simple)
         def handle_m0012(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          raise UnknownCommand, 'Signal group orders are unavailable'
         end
 
         # M0013 - Set input (complex bit pattern)

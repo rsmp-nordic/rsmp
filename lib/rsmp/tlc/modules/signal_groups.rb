@@ -13,8 +13,7 @@ module RSMP
           @signal_groups.each(&:timer)
           return if previous == format_signal_group_status
 
-          cycle = current_plan&.cycle_time
-          @signal_change_millisecond = cycle && ((now.to_r * 1000).floor % (cycle * 1000))
+          @signal_change_millisecond = current_plan&.cycle_millisecond(now)
         end
 
         def signal_priority_changed(priority, state); end

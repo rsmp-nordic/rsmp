@@ -55,6 +55,7 @@ module RSMP
         @traffic_situation = 0
         @traffic_situation_source = 'startup'
         @day_time_table = {}
+        @week_time_table = {}
         @time_int = nil
         @inputs.reset
         @signal_priorities = []
@@ -79,7 +80,7 @@ module RSMP
       def move_cycle_counter(now = clock.now)
         plan = current_plan
         counter = if plan
-                    now.to_i % plan.cycle_time
+                    plan.cycle_millisecond(now) / 1000
                   else
                     0
                   end

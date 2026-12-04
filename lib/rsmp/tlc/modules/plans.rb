@@ -15,7 +15,8 @@ module RSMP
           case code
           when 'M0002'
             find_plan(arguments['timeplan']) if arguments['status'] && arguments['timeplan'].to_i.nonzero?
-          when 'M0014' then find_plan(arguments['plan'])
+          when 'M0014', 'M0015' then find_plan(arguments['plan'])
+          when 'M0016' then week_table_entries(arguments)
           when 'M0017' then timetable_entries(arguments)
           when 'M0018' then cycle_time_change(arguments)
           when 'M0023' then dynamic_bands_timeout(arguments)
@@ -78,11 +79,25 @@ module RSMP
         # M0015 - Set offset time
         def handle_m0015(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          find_plan(arg['plan']).offset = arg.fetch('status').to_i
         end
 
         # M0016 - Set week time table
         def handle_m0016(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          @week_time_table.merge!(week_table_entries(arg))
+        end
+
+        def week_table_entries(arg)
+          status_items(arg.fetch('status')).each_with_object({}) do |item, entries|
+            match = /\A([0-6])-(\d{1,2})\z/.match(item)
+            raise InvalidMessage, "Invalid week table entry #{item}" unless match && match[2].to_i.between?(1, 12)
+
+            day, table = match.captures.map(&:to_i)
+            raise InvalidMessage, "Duplicate day #{day}" if entries.key?(day)
+
+            entries[day] = table
+          end
         end
 
         # M0017 - Set time tables
@@ -200,7 +215,10 @@ module RSMP
         def handle_s0024(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status '1-0'
+            return [nil, 'unknown'] if @plans.empty?
+
+            offsets = @plans.values.sort_by(&:number).map { |plan| "#{plan.number}-#{plan.offset}" }
+            TrafficControllerSite.make_status offsets.join(',')
           end
         end
 
@@ -208,7 +226,9 @@ module RSMP
         def handle_s0026(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status '0-00'
+            return [nil, 'unknown'] if @week_time_table.empty?
+
+            TrafficControllerSite.make_status @week_time_table.sort.map { |day, table| "#{day}-#{table}" }.join(',')
           end
         end
 
