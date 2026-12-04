@@ -72,6 +72,28 @@ describe 'Aggregated status' do
                  'components' => { 'device' => { 'a' => {}, 'b' => {} } })
     end
 
+    it 'derives site alarm bits from active priorities while preserving each legacy component vector' do
+      modern = build_supervisor_proxy(site, core_version: core_version)
+      legacy = build_supervisor_proxy(site, core_version: '3.2.2')
+      site.proxies.push(modern, legacy)
+      component = site.components.fetch('a')
+      component.set_aggregated_status(%i[local_control high_priority_alarm medium_priority_alarm low_priority_alarm rest])
+      legacy_bits = messages(legacy).last.fetch('se')
+      expect(legacy_bits).to be == [true, false, true, true, true, false, true, false]
+      expect(messages(modern).last.fetch('se')).to be == [true, false, false, false, false, false, true, false]
+
+      [1, 2, 3].each do |priority|
+        code = format('A%04d', priority)
+        component.get_alarm_state(code, priority: priority)
+        component.activate_alarm(code)
+        aggregate = messages(modern).select { |message| message['type'] == 'AggregatedStatus' }.last
+        expect(aggregate['se'][2, 3]).to be == (1..3).map { |index| index == priority }
+        component.deactivate_alarm(code)
+        expect(messages(modern).last.fetch('se')[2, 3]).to be == [false, false, false]
+      end
+      expect(component.aggregated_status_bools).to be == legacy_bits
+    end
+
     it 'combines all component and alarm conditions independently of accepted SXLs' do
       proxy = build_supervisor_proxy(site, core_version: core_version).tap(&:build_sxl_interfaces)
       proxy.instance_variable_set(:@accepted_sxls, [])

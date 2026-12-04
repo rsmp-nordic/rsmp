@@ -147,8 +147,9 @@ Readiness follows acknowledgement of that status; either MessageAck or MessageNo
 completes this step. The initial status is mandatory even with `send_after_connect: false`.
 
 AggregatedStatus has no `cId`, `fP` or `fS`. All false bits mean normal operation;
-bits 2, 6 and 8 are always false in site messages. Site-wide conditions include all
-components and active alarm priorities, including SXLs rejected on a connection.
+bits 2, 6 and 8 are always false in site messages. Bits 3, 4 and 5 indicate an active alarm
+of priority 1, 2 and 3 respectively anywhere on the site, including SXLs rejected on the
+connection. Legacy component fault flags apply only to component-level aggregates.
 Read received bits through `SiteProxy#site_aggregated_status` and override
 `Supervisor#site_aggregated_status_changed(site_proxy)` for notifications.
 For 3.3.0, call `request_aggregated_status` or `request_aggregated_status_and_collect`
