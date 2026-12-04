@@ -111,8 +111,6 @@ module RSMP
 
             check_outgoing_acknowledged original
 
-            @acknowledgements[original.m_id] = message
-            @acknowledgement_condition.signal message
             initial_status_acknowledged(original) if respond_to?(:initial_status_acknowledged)
           else
             log_acknowledgement_for_unknown message
@@ -125,8 +123,6 @@ module RSMP
             dont_expect_acknowledgement message
             message.original = original
             log_acknowledgement_for_original message, original
-            @acknowledgements[original.m_id] = message
-            @acknowledgement_condition.signal message
             initial_status_acknowledged(original) if respond_to?(:initial_status_acknowledged)
           else
             log_acknowledgement_for_unknown message

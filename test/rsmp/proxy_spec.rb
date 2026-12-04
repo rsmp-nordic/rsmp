@@ -33,6 +33,28 @@ describe RSMP::Proxy do
   let(:options) { {} }
   let(:proxy) { subject.new options }
 
+  with 'acknowledgement tracking' do
+    [RSMP::MessageAck, RSMP::MessageNotAck].each do |type|
+      it "releases originals after #{type} leaves the log archive" do
+        site = build_site(core_version: '3.2.2')
+        peer = subject.new(node: site, archive: RSMP::Archive.new(1), log_settings: { 'active' => false })
+        originals = ObjectSpace::WeakMap.new
+        correlated = 20.times.all? do
+          original = RSMP::Watchdog.new
+          originals[original] = true
+          peer.expect_acknowledgement(original)
+          ack = type.new('oMId' => original.m_id)
+          peer.process_message(ack)
+          ack.original.equal?(original) && peer.find_original_for_message(ack).nil?
+        end
+        expect(correlated).to be == true
+        GC.start
+        expect(originals.keys.size).to be <= 2
+        expect(peer.archive.items.size).to be == 1
+      end
+    end
+  end
+
   with 'collect option' do
     let(:collect_timeout) { 0.01 }
     let(:node) do

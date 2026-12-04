@@ -787,3 +787,4 @@ Initial release.
 - Give alarm matcher tests enough time to exercise matching under scheduler load.
 - Retain supervisor subscriptions and replay queued site events across reverse-role reconnects.
 - Use live site connections for supervisor lookups, disconnect waits and capacity limits.
+- Release acknowledged and rejected messages when they leave the bounded log archive.

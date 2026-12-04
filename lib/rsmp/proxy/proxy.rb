@@ -89,9 +89,6 @@ module RSMP
       @component_list_received = false
       @outgoing_watchdog_acknowledged = false
       @sxl_interfaces = {}
-
-      @acknowledgements = {}
-      @acknowledgement_condition = Async::Notification.new
     end
 
     # revive after a reconnect
