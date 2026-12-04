@@ -72,7 +72,7 @@ module RSMP
     def handle_alarm(message)
       code = message.attribute('aCId')
       alarm = get_alarm_state code
-      alarm.update_from_message message
+      alarm.update_from_message(message, allow_history: true)
     end
   end
 end

@@ -77,6 +77,14 @@ describe RSMP::AlarmState do
   with 'incoming component alarms' do
     let(:component) { RSMP::ComponentProxy.new node: node, id: 'C1' }
 
+    it 'accepts the first observation even when its timestamp and flags match the local defaults' do
+      Timecop.freeze(times[:now]) do
+        message = alarm_message(ack: 'notAcknowledged', suspended: 'notSuspended', active: 'inActive')
+        expect(component.handle_alarm(message)).to be == :current
+        expect(component.get_alarm_state('A0301').timestamp).to be == times[:now]
+      end
+    end
+
     it 'stores an active, acknowledged and suspended alarm' do
       component.handle_alarm(alarm_message(ack: 'Acknowledged', suspended: 'Suspended', active: 'Active'))
 

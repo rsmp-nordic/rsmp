@@ -113,13 +113,24 @@ module RSMP
 
     # update from rsmp message
     # component id, alarm code and specialization are not updated
-    def update_from_message(message)
+    def update_from_message(message, allow_history: false)
+      if older_message?(message)
+        return :historical if allow_history
+
+        raise TimestampError, "timestamp is earlier than previous alarm #{message.m_id_short}"
+      end
       unless differ_from_message? message
         raise RepeatedAlarmError,
               "no changes from previous alarm #{message.m_id_short}"
       end
-      raise TimestampError, "timestamp is earlier than previous alarm #{message.m_id_short}" if older_message? message
-    ensure
+
+      apply_message(message)
+      :current
+    end
+
+    private
+
+    def apply_message(message)
       @timestamp = RSMP::Clock.parse message.attribute('aTs')
       @acknowledged = message.attribute('ack').downcase == 'acknowledged'
       @suspended = message.attribute('sS').downcase == 'suspended'
@@ -129,10 +140,8 @@ module RSMP
       @rvs = message.attribute('rvs')
     end
 
-    private
-
     def timestamp_differs?(message)
-      RSMP::Clock.to_s(@timestamp) != message.attribute('aTs')
+      @timestamp.nil? || RSMP::Clock.to_s(@timestamp) != message.attribute('aTs')
     end
 
     def acknowledgment_differs?(message)
