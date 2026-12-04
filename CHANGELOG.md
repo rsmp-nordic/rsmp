@@ -799,3 +799,4 @@ Initial release.
 - Report invalid first frames as rejected handshakes and correlate wire rejections only to eligible messages.
 - Bind the supervisor listener to the configured IP address.
 - Use Core timing defaults, validate interval and timeout bounds, and allow YAML to disable retries and watchdog timers.
+- Preserve per-peer capture queues across reconnects and rearm completed configured collectors for the next session.

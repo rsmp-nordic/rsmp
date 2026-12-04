@@ -62,6 +62,65 @@ describe RSMP::Proxy do
       RSMP::Site.new(site_settings: { 'supervisors' => [] }, log_settings: { 'active' => false })
     end
 
+    it 'keeps one queue and its unread messages when reviving a peer' do
+      queues = []
+      capture = proc { |peer| RSMP::Queue.new(peer).tap { |queue| queues << queue } }
+      options = { node: node, collect: capture }
+      peer = subject.new(options)
+      first, second = Array.new(2) { RSMP::Watchdog.new }
+      peer.begin_session
+      peer.distribute(first)
+      peer.disconnect!
+      peer.revive(options)
+      peer.begin_session
+      peer.distribute(second)
+
+      expect(queues).to be == [peer.collector]
+      expect(peer.receivers).to be == [peer.collector]
+      expect(peer.collector.messages).to be == [first, second]
+    end
+
+    it 'rearms the configured capture on reconnect without restarting unrelated collectors' do
+      peer = subject.new(node: node, collect: { num: 2 })
+      capture = peer.collector
+      peer.begin_session
+      unrelated = RSMP::Collector.new(peer, num: 1).start
+      peer.distribute(RSMP::Watchdog.new)
+      peer.disconnect!
+      expect(capture.wait.failure.code).to be == :cancelled
+      peer.begin_session
+      expect(peer.collector).to be == capture
+      expect(peer.receivers).to be == [capture]
+      expect(unrelated.active?).to be == false
+      messages = Array.new(2) { RSMP::Watchdog.new }
+      messages.each { |message| peer.distribute(message) }
+      expect(capture.wait!.map(&:m_id)).to be == messages.map(&:m_id)
+    end
+
+    it 'keeps the active collection and deadline when capture spans sessions' do
+      peer = subject.new(node: node, collect: { num: 2, timeout: 60, cancel: { disconnect: false } })
+      capture = peer.collector
+      deadline = capture.deadline
+      first, second = Array.new(2) { RSMP::Watchdog.new }
+      peer.begin_session
+      peer.distribute(first)
+      peer.disconnect!
+      peer.begin_session
+      peer.distribute(second)
+      expect(capture.deadline).to be == deadline
+      expect(capture.wait!.map(&:m_id)).to be == [first.m_id, second.m_id]
+    end
+
+    it 'removes disabled capture and resolves its pending collection' do
+      peer = subject.new(node: node, collect: { num: 2 })
+      capture = peer.collector
+      peer.revive(node: node, collect: false)
+      peer.begin_session
+      expect(capture.wait.failure.code).to be == :cancelled
+      expect(peer.collector).to be_nil
+      expect(peer.receivers).to be == []
+    end
+
     it 'starts a collector using a filter options hash' do
       filter = RSMP::Filter.new(type: 'StatusUpdate', component: 'C1')
       proxy = subject.new(

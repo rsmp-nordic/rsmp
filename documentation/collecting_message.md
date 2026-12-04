@@ -170,6 +170,11 @@ queue. The proxy calls `start` on the returned object and exposes it through
 messages. Return an unstarted object; the factory runs before version negotiation
 and should not rely on the proxy being fully initialized or connected.
 
+The configured receiver belongs to the peer. Reconnection preserves the queue and any unread
+messages. A configured collector that finished or stopped starts a fresh collection on the next
+connection attempt. A collector configured to stay active across disconnects keeps its existing
+collection and deadline. Ad hoc collectors attached by the caller retain their own lifecycle.
+
 ```ruby
 proxy_options = {
   collect: proc do |proxy|

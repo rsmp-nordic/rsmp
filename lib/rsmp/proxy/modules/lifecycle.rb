@@ -56,6 +56,7 @@ module RSMP
           clear
           @session_id += 1
           @session_closed = false
+          @collector.start if @collector && !receivers.include?(@collector)
           @session_id
         end
 

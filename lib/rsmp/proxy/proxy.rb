@@ -114,17 +114,24 @@ module RSMP
       @rejected_sxls = []
       @use_alarms = true
       @site_settings = nil # can't pick until we know the site id
-      collect = options[:collect]
-      return unless collect
-
-      @collector = if collect.is_a?(Proc)
-                     collect.call(self)
-                   else
-                     RSMP::Collector.new self, collect
-                   end
-
-      @collector.start
+      configure_collector(options[:collect]) if options.key?(:collect)
     end
+
+    def configure_collector(options)
+      return if options == @collector_options
+
+      replacement = if options.is_a?(Proc)
+                      options.call(self)
+                    elsif options
+                      Collector.new(self, options)
+                    end
+      replacement&.start
+      @collector.cancel('Capture replaced') if @collector.is_a?(Collector) && @collector.active?
+      @collector&.stop
+      @collector = replacement
+      @collector_options = options
+    end
+    private :configure_collector
 
     def clock
       @node.clock
