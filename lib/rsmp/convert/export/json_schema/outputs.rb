@@ -1,3 +1,5 @@
+require 'digest'
+
 module RSMP
   module Convert
     module Export
@@ -21,6 +23,12 @@ module RSMP
           }
         }.freeze
 
+        def self.item_filename(code)
+          return "#{code}.json" if code.match?(/\A[ASM]\d{1,12}\z/)
+
+          "item-#{Digest::SHA256.hexdigest(code)}.json"
+        end
+
         # convert alarms to json schema
         def self.output_alarms(out, items)
           codes = items.keys.sort
@@ -37,7 +45,7 @@ module RSMP
           returns = if alarm.fetch('arguments', {}).empty?
                       { 'maxItems' => 0 }
                     else
-                      { 'items' => { '$ref' => "#{code}.json" } }
+                      { 'items' => { '$ref' => item_filename(code) } }
                     end
           {
             'if' => { 'required' => ['aCId'], 'properties' => { 'aCId' => { 'const' => code } } },
@@ -48,7 +56,7 @@ module RSMP
         # convert an alarm to json schema
         def self.output_alarm(out, key, item)
           json = build_item item
-          out["alarms/#{key}.json"] = output_json json
+          out["alarms/#{item_filename(key)}"] = output_json json
         end
 
         # convert statuses to json schema
@@ -59,7 +67,7 @@ module RSMP
           items.keys.sort.each do |key|
             list << {
               'if' => { 'required' => ['sCI'], 'properties' => { 'sCI' => { 'const' => key } } },
-              'then' => { '$ref' => "#{key}.json" }
+              'then' => { '$ref' => item_filename(key) }
             }
           end
           json = {
@@ -73,7 +81,7 @@ module RSMP
         # convert a status to json schema
         def self.output_status(out, key, item)
           json = build_item item, property_key: 's', guard: 'q_unknown_or_undefined'
-          out["statuses/#{key}.json"] = output_json json
+          out["statuses/#{item_filename(key)}"] = output_json json
         end
 
         # convert commands to json schema
@@ -91,7 +99,7 @@ module RSMP
           items.keys.sort.each do |key|
             list << {
               'if' => { 'required' => ['cCI'], 'properties' => { 'cCI' => { 'const' => key } } },
-              'then' => { '$ref' => "#{key}.json" }
+              'then' => { '$ref' => item_filename(key) }
             }
           end
           {
@@ -162,7 +170,7 @@ module RSMP
           json = build_item item, guard: 'age_unknown_or_undefined'
           json['properties'] ||= {}
           json['properties']['cO'] = { 'const' => item['command'] }
-          out["commands/#{key}.json"] = output_json json
+          out["commands/#{item_filename(key)}"] = output_json json
         end
 
         # output the json schema root

@@ -4,6 +4,21 @@ require 'tmpdir'
 load File.expand_path('../../Rakefile', __dir__)
 
 describe 'schemas:update' do
+  it 'allows qualified Core 3.3 codes while preserving unrelated schema constraints' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'definitions.json')
+      original = { 'status_code' => { 'allOf' => [{ 'pattern' => '^S' }, { 'type' => 'string' }] } }
+      File.write(path, original.to_json)
+      normalize_sxl_code_definitions(dir)
+      output = File.read(path)
+      pattern, type = JSON.parse(output).dig('status_code', 'allOf')
+      expect(Regexp.new(pattern.fetch('pattern')).match?('road/plan/current')).to be == true
+      expect(type).to be == { 'type' => 'string' }
+      normalize_sxl_code_definitions(dir)
+      expect(File.read(path)).to be == output
+    end
+  end
+
   it 'preserves other alarm constraints and applies the timestamp correction only once' do
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'alarm_acknowledge.json')

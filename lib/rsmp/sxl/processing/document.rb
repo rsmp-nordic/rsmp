@@ -7,11 +7,13 @@ module RSMP
       class Document
         NAME = %r{\A[a-z0-9][a-z0-9_/-]*\z}
         PREFIX = %r{\A[a-zA-Z0-9_/-]+/\z}
-        MESSAGE_KINDS = %w[alarms statuses commands].freeze
+        MESSAGE_KINDS = { 'alarms' => :alarm, 'statuses' => :status, 'commands' => :command }.freeze
 
         SymbolDefinition = Struct.new(:id, :kind, :location, keyword_init: true)
 
-        attr_reader :path, :data, :name, :version, :version_string, :minimum_core_version,
+        MessageDefinition = Data.define(:id, :kind, :location, :group, :component, :attributes)
+
+        attr_reader :prefix, :path, :data, :name, :version, :version_string, :minimum_core_version,
                     :dependencies, :component_types, :message_codes
 
         def self.load(path)
@@ -118,15 +120,16 @@ module RSMP
 
         def read_component_messages(component_id, component, seen_messages)
           component = require_hash(component, "component #{component_id.inspect}")
-          MESSAGE_KINDS.each do |kind|
-            messages = component[kind] || {}
-            require_hash(messages, "#{kind} for component #{component_id.inspect}")
-            messages.each_key do |code|
+          MESSAGE_KINDS.each_pair do |group, kind|
+            messages = component[group] || {}
+            require_hash(messages, "#{group} for component #{component_id.inspect}")
+            messages.each_pair do |code, attributes|
               code = require_identifier(code, 'message code')
               full_code = prefixed(code)
-              ensure_unique!(seen_messages, full_code, 'message code')
-              @message_codes << SymbolDefinition.new(id: full_code, kind: kind.delete_suffix('s').to_sym,
-                                                     location: "#{component_id}/#{kind}/#{code}")
+              location = "#{component_id}/#{group}/#{code}"
+              ensure_unique!(seen_messages, full_code, 'message code', location)
+              @message_codes << MessageDefinition.new(full_code, kind, location, group.to_sym, prefixed(component_id),
+                                                      require_hash(attributes, location))
             end
           end
         end
@@ -147,10 +150,12 @@ module RSMP
           "#{@prefix}#{identifier}"
         end
 
-        def ensure_unique!(seen, identifier, label)
-          raise Error, "Duplicate #{label} #{identifier.inspect}" if seen[identifier]
+        def ensure_unique!(seen, identifier, label, location = identifier)
+          if (previous = seen[identifier])
+            raise Error, "Duplicate #{label} #{identifier.inspect} at #{previous} and #{location}"
+          end
 
-          seen[identifier] = true
+          seen[identifier] = location
         end
       end
     end

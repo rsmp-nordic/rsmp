@@ -50,21 +50,21 @@
     "description" : "Command code id",
     "allOf" : [
       { "$ref" : "#/rsmp_string" },
-      { "pattern" : "^M" }
+      { "pattern" : "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$" }
     ]
   },
   "status_code": {
     "description" : "Status code id",
     "allOf" : [
       { "$ref" : "#/rsmp_string" },
-      { "pattern" : "^S" }
+      { "pattern" : "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$" }
     ]
   },
   "alarm_code": {
     "description" : "Alarm code id",
     "allOf" : [
       { "$ref" : "#/rsmp_string" },
-      { "pattern" : "^A" }
+      { "pattern" : "^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$" }
     ]
   },
   "component_id": {

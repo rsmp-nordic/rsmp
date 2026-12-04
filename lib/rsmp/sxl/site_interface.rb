@@ -10,10 +10,6 @@ module RSMP
         catalogue.select { |_code, entry| entry['component'] == type }
       end
 
-      def sxl_component_type(component)
-        component.component_type
-      end
-
       def process_message(message)
         proxy.process_sxl_request message
       end

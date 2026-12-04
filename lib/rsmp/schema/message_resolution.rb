@@ -50,13 +50,7 @@ module RSMP
 
     def self.sxl_defines_codes?(type, version, kind, codes, options)
       version = sanitize_version(version.to_s) if options[:lenient]
-      catalogue = sxl_catalogue(type, version, kind)
-      prefix = sxl_prefix(type, version, options)
-      codes.all? do |code|
-        unprefixed = prefix && code.start_with?(prefix) ? code[prefix.length..] : code
-        catalogue.key?(code) || catalogue.key?(code.to_sym) ||
-          catalogue.key?(unprefixed) || catalogue.key?(unprefixed.to_sym)
-      end
+      codes.all? { |code| sxl_catalogue_item(type, version, kind, code) }
     end
 
     def self.message_code_kind_name(kind)
