@@ -87,6 +87,7 @@ module RSMP
       @last_component_list = nil
       @initial_aggregated_status_id = nil
       @site_aggregated_status = nil
+      @site_aggregate_timestamp = nil
       @component_list_received = false
       @outgoing_watchdog_acknowledged = false
       @sxl_interfaces = {}

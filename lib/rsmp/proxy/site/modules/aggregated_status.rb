@@ -57,16 +57,22 @@ module RSMP
             return
           end
 
-          component.aggregated_status_bools = bits
+          component.store_aggregated_status(bits, message.wire_timestamp('aSTS'))
           log "Received #{message.type} status for component #{c_id} [#{component.aggregated_status.join(', ')}]",
               message: message
           acknowledge message
         end
 
         def process_site_aggregated_status(message)
-          @site_aggregated_status = message.status_bits.freeze
+          bits = message.status_bits
+          timestamp = message.wire_timestamp('aSTS')
+          current = !@site_aggregate_timestamp || timestamp >= @site_aggregate_timestamp
+          if current
+            @site_aggregated_status = bits.freeze
+            @site_aggregate_timestamp = timestamp
+          end
           acknowledge message
-          @supervisor.site_aggregated_status_changed(self)
+          @supervisor.site_aggregated_status_changed(self) if current
           complete_initial_status(message)
         end
 

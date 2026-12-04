@@ -5,6 +5,7 @@ module RSMP
       super
       @alarms = {}
       @statuses = {}
+      @status_timestamps = {}
       @allow_repeat_updates = {}
     end
 
@@ -21,7 +22,10 @@ module RSMP
     # Check live values only for known change-only subscriptions. Buffered
     # values may have been generated under different subscription settings.
     def check_repeat_values(message, subscription_list)
+      timestamp = message.wire_timestamp('sTs')
       message.attribute('sS').each do |item|
+        next if historical_status_item?(item, timestamp)
+
         check_status_item_for_repeats(item, subscription_list)
       end
     end
@@ -53,19 +57,31 @@ module RSMP
       true
     end
 
-    # Store the latest status update values
-    def store_status(message)
-      message.attribute('sS').each do |item|
-        sci = item['sCI']
-        n = item['n']
-        s = item['s']
-        q = item['q']
-        @statuses[sci] ||= {}
-        @statuses[sci][n] = { 's' => s, 'q' => q }
+    def historical_status_item?(item, timestamp)
+      code, name = item.values_at('sCI', 'n')
+      previous = @status_timestamps[[code, name]]
+      return false unless previous
 
-        # once a value is received, don't allow the value to be a repeat
-        @allow_repeat_updates[sci]&.delete(n)
+      timestamp < previous || (timestamp == previous && item['q'] == 'old' && @statuses.dig(code, name, 'q') != 'old')
+    end
+
+    def store_status(message)
+      timestamp = message.wire_timestamp('sTs')
+      message.attribute('sS').each do |item|
+        next if historical_status_item?(item, timestamp)
+
+        code, name = item.values_at('sCI', 'n')
+        (@statuses[code] ||= {})[name] = item.slice('s', 'q')
+        @status_timestamps[[code, name]] = timestamp
+        @allow_repeat_updates[code]&.delete(name) unless item['q'] == 'old'
       end
+    end
+
+    def store_aggregated_status(bits, timestamp)
+      return if @aggregate_timestamp && timestamp < @aggregate_timestamp
+
+      @aggregate_timestamp = timestamp
+      self.aggregated_status_bools = bits
     end
 
     # handle incoming alarm

@@ -35,7 +35,7 @@ describe RSMP::SiteProxy do
 
   def update
     RSMP::StatusUpdate.new(
-      'cId' => 'C1',
+      'cId' => 'C1', 'sTs' => RSMP::Clock.to_s,
       'sS' => [{ 'sCI' => 'S0001', 'n' => 'cyclecounter', 's' => 15, 'q' => 'recent' }]
     )
   end

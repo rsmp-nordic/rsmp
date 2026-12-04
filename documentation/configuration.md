@@ -156,6 +156,10 @@ For 3.3.0, call `request_aggregated_status` or `request_aggregated_status_and_co
 without a component. A supplied component argument is ignored on the wire. Legacy
 requests remain component-addressed.
 
+During replay, collectors receive historical messages in arrival order. The supervisor caches the
+newest aggregate by its `aSTS` and the newest status by `sTs` for each component, code and attribute.
+At equal status timestamps, a live value takes precedence over one marked `old`.
+
 Use `add_component`, `remove_component` and `ComponentBase#update_metadata` to update
 the inventory. Ready 3.3.0 connections receive a complete ComponentList after a change;
 disconnected connections receive the current list in their next handshake. The

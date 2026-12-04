@@ -55,11 +55,15 @@ module RSMP
         status_values = message.attribute('sS')
         return unless status_values
 
-        status_values.each { |item| cache_status_item(item) }
+        component = components[message.attribute('cId')]
+        timestamp = message.wire_timestamp('sTs')
+        status_values.each do |item|
+          cache_status_item(item) unless component&.historical_status_item?(item, timestamp)
+        end
       end
 
       def process_message(message)
-        process_status_update message if message.is_a?(RSMP::StatusUpdate)
+        process_status_update message if message.is_a?(RSMP::StatusUpdate) || message.is_a?(RSMP::StatusResponse)
       end
 
       def timeplan_attributes

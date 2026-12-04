@@ -108,6 +108,16 @@ module RSMP
       Message.shorten_m_id @attributes['mId']
     end
 
+    # All Core versions use fixed-width UTC timestamps that sort chronologically.
+    def wire_timestamp(key)
+      value = attribute(key)
+      unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\z/)
+        raise InvalidMessage, "Invalid timestamp in #{key}"
+      end
+
+      -value
+    end
+
     def attribute(key)
       unless @attributes.key? key # NOTE: that this is not the same as @attributes[key] when
         maybe = @attributes.find { |k, _v| k.downcase == key.downcase }
