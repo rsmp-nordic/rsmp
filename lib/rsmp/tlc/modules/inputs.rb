@@ -50,8 +50,7 @@ module RSMP
           else
             log "Deactivating input #{input}", level: :info
           end
-          change = @inputs.set input, status
-          input_logic input, change unless change.nil?
+          set_input(input, status)
         end
 
         # M0012 - Set input (simple)
@@ -127,21 +126,12 @@ module RSMP
         def apply_input_changes(set, clear)
           log "Activating inputs #{set} and deactivating inputs #{clear}", level: :info
 
-          set.each do |input|
-            change = @inputs.set input, true
-            input_logic input, change unless change.nil?
-          end
-          clear.each do |input|
-            change = @inputs.set input, false
-            input_logic input, change unless change.nil?
-          end
+          set.each { |input| set_input(input, true) }
+          clear.each { |input| set_input(input, false) }
         end
 
-        # Helper: Set a specific input value
-        def set_input(input_index, _value)
-          return unless input_index >= 0 && input_index < @num_inputs
-
-          @inputs[input_index] = bool_to_digit arg['value']
+        def set_input(input, value)
+          input_logic(input, @inputs.set(input, value))
         end
 
         # M0019 - Force input

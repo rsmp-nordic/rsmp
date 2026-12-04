@@ -56,6 +56,24 @@ describe RSMP::Site do
     end
   end
 
+  with '#connect_to_supervisor' do
+    it 'registers the outbound proxy under the supplied task' do
+      site = subject.new(site_settings: { 'supervisors' => [] }, log_settings: log_settings)
+      TCPServer.open('127.0.0.1', 0) do |listener|
+        endpoint = { 'ip' => '127.0.0.1', 'port' => listener.local_address.ip_port }
+        expect { site.connect_to_supervisor(nil, endpoint) }.to raise_exception(ArgumentError)
+        expect(site.proxies).to be(:empty?)
+        Sync do |task|
+          proxy = site.connect_to_supervisor(task, endpoint)
+          expect(site.find_supervisor(endpoint['ip'], port: endpoint['port'])).to be_equal(proxy)
+          expect(proxy.task.parent).to be_equal(task)
+        ensure
+          proxy&.stop
+        end
+      end
+    end
+  end
+
   with 'connection handshake' do
     it 'completes' do
       # mock SecureRandom.uuid() so we get known message ids

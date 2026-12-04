@@ -107,8 +107,12 @@ describe 'Required configuration settings' do
 
   it 'initializes a TLC with empty input programming and handles input changes' do
     site = RSMP::TLC::TrafficControllerSite.new(site_settings: { 'inputs' => { 'programming' => {} } })
-    site.main.input_logic(1, true)
-    site.main.input_logic(1, false)
+    site.main.set_input(1, true)
+    site.main.set_input(8, true)
+    expect(site.main.handle_s0003('S0003', 'inputstatus')).to be == %w[10000001 recent]
+    expect { site.main.set_input(0, true) }.to raise_exception(ArgumentError)
+    site.main.set_input(1, false)
+    site.main.set_input(8, false)
     expect(site.main.handle_s0003('S0003', 'inputstatus')).to be == %w[00000000 recent]
   end
 

@@ -843,3 +843,4 @@ Initial release.
 - Stage and validate all schema versions before replacing the vendored tree, including when upstream paths contain spaces.
 - Publish complete manifests atomically, protect existing output from competing writers and isolate diagnostics per resolution.
 - Scope recursive option merging to RSMP configuration and preserve the host program’s Hash methods.
+- Repair direct supervisor connections and apply one-based input changes through the same path as TLC commands.

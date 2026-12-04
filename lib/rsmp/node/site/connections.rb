@@ -51,11 +51,12 @@ module RSMP
       proxy.wait
     end
 
-    def connect_to_supervisor(_task, supervisor_settings)
-      proxy = build_proxy(supervisor_proxy_options(supervisor_settings))
+    def connect_to_supervisor(task, supervisor_settings)
+      proxy = SupervisorProxy.new(supervisor_proxy_options(supervisor_settings))
+      proxy.start(parent: task)
       @proxies << proxy
-      proxy.start
       @proxies_condition.signal
+      proxy
     end
 
     def wait_for_supervisor(ip, timeout:, **filters)
