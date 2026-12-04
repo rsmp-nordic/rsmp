@@ -34,7 +34,7 @@ module RSMP
         end
 
         def reject_malformed_version_or_packet(json, attributes, error)
-          if attributes.is_a?(Hash) && attributes['type'] == 'Version' && core_3_3_0_or_newer?
+          if attributes.is_a?(Hash) && attributes['type'] == 'Version' && (!@version_determined || core_3_3_0_or_newer?)
             message = Version.new(attributes, :in)
             message.json = json
             reject_fatal_message(message, error)
@@ -54,6 +54,7 @@ module RSMP
         end
 
         def process_incoming_message(message)
+          verify_sequence(message)
           check_core_3_3_permissions!(message)
           validate = should_validate_ingoing_message?(message)
           if validate
@@ -61,7 +62,6 @@ module RSMP
             return reject_invalid_message(message, validation) if validation.invalid?
           end
 
-          verify_sequence(message)
           message.decode_for(schemas) if validate
           with_deferred_distribution do
             distribute(message)
@@ -131,6 +131,9 @@ module RSMP
 
         def reject_received_message(message, text, reason)
           return if message.is_a?(MessageAcking) || !Message.valid_m_id?(message.m_id)
+
+          version = @site_settings&.dig('core_version')
+          return unless @version_determined || Message.acknowledge_before_version?(message.attributes, version)
 
           dont_acknowledge(message, text, reason)
         end

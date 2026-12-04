@@ -19,6 +19,17 @@ module RSMP
       id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
     end
 
+    def self.acknowledge_before_version?(attributes, configured_version)
+      return false unless attributes.is_a?(Hash) && valid_m_id?(attributes['mId'])
+      return true if attributes['type'] == 'Version'
+
+      legacy = Schema.normalize_core_version(configured_version)
+      return false unless legacy && Gem::Version.new(legacy) < Gem::Version.new('3.1.4')
+
+      type = attributes['type']
+      attributes['mType'] == 'rSMsg' && type.is_a?(String) && !%w[MessageAck MessageNotAck].include?(type)
+    end
+
     def self.parse_attributes(json)
       raise ArgumentError unless json
 

@@ -94,9 +94,7 @@ module RSMP
         end
 
         def reject_initial_version(protocol, attributes, error)
-          return unless attributes.is_a?(Hash) && Message.valid_m_id?(attributes['mId'])
-          return unless attributes['mType'] == 'rSMsg' && attributes['type'].is_a?(String)
-          return if %w[MessageAck MessageNotAck].include?(attributes['type'])
+          return unless Message.acknowledge_before_version?(attributes, @core_version)
 
           protocol.write_lines(JSON.generate('mType' => 'rSMsg', 'type' => 'MessageNotAck',
                                              'oMId' => attributes['mId'], 'rea' => error.message))

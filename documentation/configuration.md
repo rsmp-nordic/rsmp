@@ -142,6 +142,11 @@ disable periodic watchdog sends, or `timeouts.watchdog: false` to disable incomi
 The initial Watchdog exchange is part of the handshake in every version. On a supervisor, place timing
 settings under `default` or the individual site entry.
 
+Before Version exchange, an identifiable invalid Version receives a MessageNotAck when its message
+ID is valid. Other premature frames receive no acknowledgement on connections using Core 3.1.4
+or later, or when the version is still unknown. A connection pinned to 3.1.2 or 3.1.3 retains the
+earlier acknowledgement behavior.
+
 The 3.3.0 handshake ends with ComponentList followed by a site-wide AggregatedStatus.
 Readiness follows acknowledgement of that status; either MessageAck or MessageNotAck
 completes this step. The initial status is mandatory even with `send_after_connect: false`.

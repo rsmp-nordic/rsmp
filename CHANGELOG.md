@@ -814,3 +814,4 @@ Initial release.
 - Default an omitted site inventory to C1, reject duplicate IDs, and validate the initial Core 3.3 component list.
 - Warn about unsorted Core 3.3 component lists, preserve their wire order, and reject reports for unlisted components.
 - Derive Core 3.3 aggregate alarm bits from active alarm priorities while preserving legacy component flags.
+- Apply version-specific acknowledgement rules before negotiation and correlate malformed initial Version messages.
