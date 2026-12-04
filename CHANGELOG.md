@@ -805,3 +805,4 @@ Initial release.
 - Use the status code’s negotiated SXL version for direct reads and subscription updates.
 - Deliver status quality changes and retry samples until they are sent or durably buffered.
 - Apply subscription changes only on acknowledgement and preserve confirmed settings across failed or reordered requests.
+- Decode Core 3.1.2 aggregate bits and keep component status flags consistent when setting or clearing them.

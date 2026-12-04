@@ -2,7 +2,7 @@ module RSMP
   # RSMP component base class.
   class ComponentBase
     attr_reader :c_id, :component_type, :name, :ntsoid, :xnid, :node, :alarms, :statuses,
-                :aggregated_status, :aggregated_status_bools, :grouped
+                :aggregated_status_bools, :grouped
 
     AGGREGATED_STATUS_KEYS = %i[local_control
                                 communication_distruption
@@ -60,9 +60,11 @@ module RSMP
     end
 
     def clear_aggregated_status
-      @aggregated_status = []
-      @aggregated_status_bools = Array.new(8, false)
-      @aggregated_status_bools[5] = true
+      @aggregated_status_bools = AGGREGATED_STATUS_KEYS.map { |key| key == :normal }.freeze
+    end
+
+    def aggregated_status
+      AGGREGATED_STATUS_KEYS.select.with_index { |_key, index| @aggregated_status_bools[index] }
     end
 
     def log(str, options)
@@ -74,39 +76,31 @@ module RSMP
       status = [status] if status.is_a? Symbol
       raise ArgumentError, 'aggregated status must be an Array' unless status.is_a? Array
 
-      input = status & AGGREGATED_STATUS_KEYS
-      if @node.respond_to?(:site_wide_aggregated_status?) && @node.site_wide_aggregated_status?
-        bits = AGGREGATED_STATUS_KEYS.map { |key| input.include?(key) }
-        return if bits == @aggregated_status_bools
-
-        @aggregated_status = input
-      else
-        return unless input != @aggregated_status
-      end
-
-      AGGREGATED_STATUS_KEYS.each_with_index do |key, index|
-        @aggregated_status_bools[index] = status.include?(key)
-      end
-      aggregated_status_changed options
+      replace_aggregated_status(AGGREGATED_STATUS_KEYS.map { |key| status.include?(key) }, options)
     end
 
     def aggregated_status_bools=(status)
       raise ArgumentError, 'aggregated status must be an Array' unless status.is_a? Array
       raise ArgumentError, 'aggregated status must contain 8 elements' unless status.size == 8
 
-      return unless status != @aggregated_status_bools
-
-      @aggregated_status = []
-      AGGREGATED_STATUS_KEYS.each_with_index do |key, index|
-        on = status[index] == true
-        @aggregated_status_bools[index] = on
-        @aggregated_status << key if on
+      raise ArgumentError, 'aggregated status bits must be boolean' unless status.all? do |bit|
+        [true, false].include?(bit)
       end
-      aggregated_status_changed
+
+      replace_aggregated_status(status.dup, {})
     end
 
     def aggregated_status_changed(options = {})
       @node.aggregated_status_changed self, options
+    end
+
+    private
+
+    def replace_aggregated_status(bits, options)
+      return if bits == @aggregated_status_bools
+
+      @aggregated_status_bools = bits.freeze
+      aggregated_status_changed(options)
     end
   end
 end

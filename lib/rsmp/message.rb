@@ -268,6 +268,14 @@ module RSMP
   # AggregatedStatus message type.
   class AggregatedStatus < Message
     DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'AggregatedStatus').freeze
+
+    def status_bits(legacy_strings: false)
+      bits = attribute('se')
+      raise InvalidMessage, 'se must contain eight status bits' unless bits.is_a?(Array) && bits.size == 8
+
+      values = legacy_strings ? { 'true' => true, 'false' => false } : { true => true, false => false }
+      bits.map { |bit| values.fetch(bit) { raise InvalidMessage, "Invalid status bit #{bit.inspect}" } }
+    end
   end
 
   # AggregatedStatusRequest message type.
