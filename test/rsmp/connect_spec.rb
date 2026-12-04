@@ -151,6 +151,32 @@ describe 'Connecting' do
     site.start
   end
 
+  it 'starts the same client site again after stopping and after a requested restart' do
+    supervisor.start
+    supervisor.ready_condition.wait
+    %i[stop restart restart].each_with_index do |action, index|
+      waiting = Async { site.wait_for_supervisor!(config[:ip], timeout: 1) }
+      run = site.start
+      peer = supervisor.wait_for_site!(config[:site_id], timeout: 1)
+      peer.wait_for_state!(:ready, timeout: 1)
+      connection = waiting.wait
+      connection.wait_for_state!(:ready, timeout: 1)
+      expect(site.proxies.size).to be == 1
+      expect(peer.session_id).to be == index + 1
+      if action == :stop
+        site.stop
+        expect(run.cancelled?).to be == true
+      else
+        site.restart
+        expect(run.wait.value!.reason).to be == :restart
+      end
+      supervisor.wait_for_site_disconnect!(config[:site_id], timeout: 1)
+    end
+  ensure
+    site.stop
+    supervisor.stop
+  end
+
   it 'wakes supervisor waiters when a site connects and disconnects' do
     id = config[:site_id]
     expect(supervisor.wait_for_site_disconnect!(id, timeout: 0)).to be == true

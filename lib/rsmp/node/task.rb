@@ -18,6 +18,7 @@ module RSMP
       valid_parent = parent.respond_to?(:async) && (!parent.respond_to?(:running?) || parent.running?)
       raise ArgumentError, 'an active Async parent task is required' unless valid_parent
 
+      @termination_completion = Completion.new if @task && termination_completion.resolved?
       child = parent.async do |task|
         task.annotate "#{self.class.name} main task"
         @task = task

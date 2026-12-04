@@ -122,6 +122,8 @@ module RSMP
       if server_role?
         listen_for_supervisors(parent: barrier)
       else
+        build_proxies if @proxies.empty?
+        @proxies_condition.signal
         @proxies.each { |proxy| proxy.start(parent: barrier) }
       end
       barrier.wait do |finished|

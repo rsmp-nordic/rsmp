@@ -792,3 +792,4 @@ Initial release.
 - Isolate deferred message notifications across fibers and preserve their order in nested operations.
 - Persist site event queues per supervisor and preserve FIFO order across interrupted replay and restarts.
 - Measure ACK deadlines from transmission and use monotonic time for watchdogs, subscriptions and timer scheduling.
+- Rebuild client connections and accept a fresh restart request when starting a stopped site again.

@@ -94,3 +94,6 @@ in which case it receives that exception through its own completion mechanism.
 not an exception: it resolves an explicit `RSMP::Termination` with reason
 `:restart`. The CLI observes this value, lets the old structured task tree clean
 up, and then constructs a new site.
+
+A library caller can also start the same site instance after its previous task has ended.
+The new run builds fresh connections to the configured supervisors and accepts its own restart request.
