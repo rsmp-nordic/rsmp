@@ -1,5 +1,6 @@
 require 'bundler/gem_tasks'
 require 'fileutils'
+require 'json'
 require 'open3'
 require 'yaml'
 
@@ -28,6 +29,16 @@ def require_minimum_core_version!(source_path)
   raise "Missing meta.minimum_core_version in #{source_path}"
 end
 
+def normalize_alarm_acknowledgement_schema(directory)
+  path = File.join(directory, 'alarm_acknowledge.json')
+  schema = JSON.parse(File.read(path))
+  return unless schema.fetch('required').delete('aTs')
+
+  # The site timestamps the acknowledgement report. The supervisor request has no alarm state.
+  (schema['allOf'] ||= []) << { 'if' => { 'required' => ['ack'] }, 'then' => { 'required' => ['aTs'] } }
+  File.write(path, "#{JSON.pretty_generate(schema)}\n")
+end
+
 # Update vendored schemas from source repos.
 # Usage: rake schemas:update[/path/to/rsmp_core,/path/to/rsmp_sxl_traffic_lights]
 # Defaults to sibling directories ../rsmp_core and ../rsmp_sxl_traffic_lights.
@@ -48,6 +59,7 @@ namespace :schemas do
       FileUtils.rm_rf(target)
       FileUtils.mkdir_p(target)
       sh "git -C #{core_path} archive refs/heads/#{ver} -- schema/ | tar x --strip-components=1 -C #{target}"
+      normalize_alarm_acknowledgement_schema(target)
     end
 
     puts "Updating TLC schemas from #{tlc_path}:"

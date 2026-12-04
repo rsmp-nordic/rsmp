@@ -808,3 +808,4 @@ Initial release.
 - Decode Core 3.1.2 aggregate bits and keep component status flags consistent when setting or clearing them.
 - Acknowledge and report historical alarm events while preserving the newest alarm state.
 - Preserve acknowledged alarms on duplicate activation, suppress suspended issues, and recognize changed alarm return values.
+- Send supervisor alarm acknowledgements in request form and require the event timestamp on the site report.

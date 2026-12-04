@@ -170,6 +170,13 @@ Subscription intervals use `uRt`, an integer or decimal
 number represented as a string, e.g. `"2"` or `"0.5"`. Negative intervals are invalid.
 Zero disables periodic updates and is valid only with `sOc: true`.
 The Core source and vendored 3.3.0 schemas include this correction to the pinned baseline.
+
+The Core alarm acknowledgement example omits `aTs` on the supervisor request.
+The site supplies `aTs` on its acknowledgement report, when it records the event.
+The bundled schemas accept requests with or without a valid timestamp and require
+the timestamp on reports. Schema refresh applies this correction to source releases
+that require a timestamp on both forms.
+
 The isolated main-component requirement in `site_configuration.rst` is treated as
 obsolete for 3.3.0 in favor of the component model and site-wide status definitions.
 
