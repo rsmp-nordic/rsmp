@@ -415,6 +415,32 @@ describe 'Connecting' do
     expect(supervisor.proxies.first.site_id).to be == config[:site_id]
   end
 
+  it 'connects two identified reverse supervisors from the same IP independently' do
+    ip = '127.0.0.1'
+    config[:site_settings].merge!('connection_role' => 'server', 'ip' => ip, 'port' => config[:port], 'core_version' => '3.3.0')
+    keys = %w[west east].each
+    site.define_singleton_method(:supervisor_peer_key) { |_socket| keys.next }
+    site.start
+    site.ready_condition.wait
+    supervisors = []
+    %w[west east].each do |key|
+      endpoint = { 'ip' => ip, 'port' => config[:port] }
+      settings = { 'connection_role' => 'client', 'site_id' => "CONTROL-#{key}",
+                   'sites' => { config[:site_id] => { 'supervisors' => [endpoint] } } }
+      node = RSMP::Supervisor.new(supervisor_settings: settings, log_settings: config[:log_settings])
+      supervisors << node
+      node.start
+      peer = site.wait_for_supervisor!(ip, peer_key: key, timeout: config[:timeout])
+      peer.wait_for_state!(:ready, timeout: config[:timeout])
+      expect(peer.supervisor_id).to be == "CONTROL-#{key}"
+      expect(site.find_supervisor(ip, port: peer.port)).to be == peer
+    end
+    expect(site.proxies.map(&:peer_key)).to be == %w[west east]
+  ensure
+    supervisors&.each(&:stop)
+    site.stop
+  end
+
   it 'replays outage events to the same supervisor after reverse-role reconnects' do
     ip = '127.0.0.1'
     config[:site_settings].merge!('connection_role' => 'server', 'ip' => ip, 'port' => config[:port],

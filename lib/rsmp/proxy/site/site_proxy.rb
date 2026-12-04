@@ -10,7 +10,7 @@ module RSMP
     include SiteProxyConnection
     include SiteSxlSelection
 
-    attr_reader :supervisor, :site_id
+    attr_reader :supervisor, :site_id, :site_ids
 
     def initialize(options)
       super(options.merge(node: options[:supervisor]))
@@ -20,6 +20,11 @@ module RSMP
       @site_id = options[:site_id]
       @configured_site_settings = options[:site_settings]
       @status_subscriptions = {}
+    end
+
+    def clear
+      super
+      @site_ids = [].freeze
     end
 
     def revive(options)
@@ -87,7 +92,7 @@ module RSMP
       log "Received Version message for site #{@site_id}", message: message, level: :log
       start_timer
       acknowledge message
-      response_id = core_3_3_0_or_newer? ? (@supervisor.site_id || @site_id) : @site_id
+      response_id = core_3_3_0_or_newer? ? (@supervisor.site_id || @site_id) : @site_ids
       send_version_response response_id, core_versions
       @use_alarms = @site_settings['use_alarms'] != false if core_3_3_0_or_newer?
       @version_determined = true
@@ -153,12 +158,13 @@ module RSMP
     end
 
     def check_site_ids(message)
-      # RSMP support multiple site ids. we don't support this yet. instead we use the first id only
-      site_id = message.attribute('siteId').map { |item| item['sId'] }.first
+      ids = message.site_ids
+      site_id = ids.first
       raise HandshakeError, 'Unexpected site identity' if core_3_3_0_or_newer? && @site_id && @site_id != site_id
 
-      @site_id ||= site_id
       @supervisor.check_site_id site_id
+      @site_ids = ids.map(&:-@).freeze
+      @site_id ||= site_id
       site_ids_changed
     end
 

@@ -11,13 +11,13 @@ module RSMP
         end
 
         def configured_sxls
-          selections = @site.hinted_sxl_versions(@ip, @port)
+          selections = @site.hinted_sxl_versions(@ip, @port, peer_key: @peer_key)
           core = RSMP::Schema.normalize_core_version(@site_settings['core_version'])
           super.map do |item|
             next item unless item['versions']
 
             versions = core ? compatible_sxl_versions(item, core) : item['versions']
-            hint = selections[item['name']]
+            hint = selections&.fetch(item['name'], nil)
             selected = versions.include?(hint) ? hint : versions.first
             selected ? item.merge('version' => selected) : item
           end
@@ -35,6 +35,9 @@ module RSMP
         end
 
         def apply_sxl_hint(reason, offered = core_versions)
+          selections = @site.hinted_sxl_versions(@ip, @port, peer_key: @peer_key)
+          return unless selections
+
           version = parse_sxl_hint(reason)
           return unless version
 
@@ -44,7 +47,7 @@ module RSMP
           return unless offered.any? { |core| RSMP::Schema.sxl_supports_core?(configured['name'], version, core) }
 
           name = configured['name']
-          @site.hinted_sxl_versions(@ip, @port)[name] = version
+          selections[name] = version
           # Subscriptions and queued messages belong to the previous SXL version.
           @status_subscriptions.clear
           @message_buffer.clear

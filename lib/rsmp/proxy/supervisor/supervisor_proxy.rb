@@ -11,11 +11,13 @@ module RSMP
     include Modules::MessageBuffer
     include Modules::SxlHints
 
-    attr_reader :supervisor_id, :site, :message_buffer
+    attr_reader :supervisor_id, :peer_key, :site, :message_buffer
 
     def initialize(options)
       super(options.merge(node: options[:site]))
       @site = options[:site]
+      @site_id = @site.site_id
+      @peer_key = options[:peer_key]&.dup&.freeze
       @site_settings = @site.site_settings.clone
       @ip = options[:ip]
       @port = options[:port]
@@ -23,8 +25,12 @@ module RSMP
       @sxls = configured_sxls
       @accepted_sxls = @sxls.dup
       @rejected_sxls = []
-      @synthetic_id = Supervisor.build_id_from_ip_port @ip, @port
       initialize_message_buffer
+    end
+
+    def clear
+      super
+      @supervisor_id = nil
     end
 
     # handle communication
@@ -177,7 +183,7 @@ module RSMP
       check_core_version message
       validate_version! message, step: 'Response'
       check_sxl_version message
-      @site_id = Supervisor.build_id_from_ip_port @ip, @port
+      @supervisor_id = -message.attribute('supervisorId') if core_3_3_0_or_newer?
       version_accepted message
     end
 

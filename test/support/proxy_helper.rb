@@ -33,8 +33,8 @@ module ProxyHelper
     proxy
   end
 
-  def build_supervisor_proxy(site, core_version:, port: 12_345, **)
-    proxy = RSMP::SupervisorProxy.new(site: site, ip: '127.0.0.1', port: port)
+  def build_supervisor_proxy(site, core_version:, port: 12_345, peer_key: nil, **)
+    proxy = RSMP::SupervisorProxy.new(site: site, ip: '127.0.0.1', port: port, peer_key: peer_key)
     configure_proxy(proxy, core_version: core_version, **)
   end
 

@@ -90,11 +90,12 @@ module RSMP
       end
     end
 
-    # Keep testing selections separate from configuration and scoped to the peer.
-    # Incoming connections have changing source ports, so server sites use the IP.
-    def hinted_sxl_versions(ip, port)
+    def hinted_sxl_versions(ip, port, peer_key: nil)
+      return if server_role? && !peer_key
+
       @hinted_sxl_versions ||= {}
-      @hinted_sxl_versions[[ip, server_role? ? nil : port]] ||= {}
+      key = peer_key || [ip, port]
+      @hinted_sxl_versions[key] ||= {}
     end
 
     def check_core_versions
@@ -220,28 +221,6 @@ module RSMP
     def stop
       log "Stopping site #{@site_settings['site_id']}", level: :info
       super
-    end
-
-    def wait_for_supervisor(ip, timeout:)
-      supervisor = find_supervisor ip
-      return Result.success(supervisor) if supervisor
-
-      wait_for_condition(@proxies_condition, timeout: timeout) { find_supervisor ip }
-        .map { |proxy| proxy }
-    end
-
-    def wait_for_supervisor!(ip, timeout:)
-      result = wait_for_supervisor(ip, timeout: timeout)
-      return result.value! if result.success?
-
-      failure = result.failure.with(message: "Supervisor '#{ip}' did not connect within #{timeout}s")
-      Result.failure(failure: failure).value!
-    end
-
-    def find_supervisor(ip)
-      @proxies.find do |supervisor|
-        (ip == :any || supervisor.ip == ip) && (!server_role? || supervisor.connected?)
-      end
     end
 
     def build_component(id:, type:, settings:)

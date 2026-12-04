@@ -30,13 +30,16 @@ module RSMP
       Async::Task.current.wait_all
     end
 
-    def accept_supervisor_connection(socket)
+    # Override when a listener can identify a logical supervisor before Version exchange.
+    def supervisor_peer_key(_socket); end
+
+    def accept_supervisor_connection(socket, peer_key: supervisor_peer_key(socket))
       remote_port = socket.remote_address.ip_port
       remote_ip = socket.remote_address.ip_address
-      proxy = @proxies.find { |peer| peer.ip == remote_ip }
+      proxy = incoming_supervisor(remote_ip, peer_key)
       return socket.close if proxy&.task&.running?
 
-      options = accepted_supervisor_options(socket, remote_ip, remote_port)
+      options = accepted_supervisor_options(socket, remote_ip, remote_port).merge(peer_key: peer_key)
       if proxy
         proxy.attach_transport(options)
       else
@@ -55,7 +58,38 @@ module RSMP
       @proxies_condition.signal
     end
 
+    def wait_for_supervisor(ip, timeout:, **filters)
+      supervisor = find_supervisor(ip, **filters)
+      return Result.success(supervisor) if supervisor
+
+      wait_for_condition(@proxies_condition, timeout: timeout) { find_supervisor(ip, **filters) }
+        .map { |proxy| proxy }
+    end
+
+    def wait_for_supervisor!(ip, timeout:, **filters)
+      result = wait_for_supervisor(ip, timeout: timeout, **filters)
+      return result.value! if result.success?
+
+      failure = result.failure.with(message: "Supervisor '#{ip}' did not connect within #{timeout}s")
+      Result.failure(failure: failure).value!
+    end
+
+    def find_supervisor(ip, port: nil, peer_key: nil)
+      @proxies.find do |supervisor|
+        next if port && supervisor.port != port
+        next if peer_key && supervisor.peer_key != peer_key
+
+        (ip == :any || supervisor.ip == ip) && (!server_role? || supervisor.connected?)
+      end
+    end
+
     private
+
+    def incoming_supervisor(ip, key)
+      return @proxies.find { |peer| peer.peer_key == key } if key
+
+      @proxies.find { |peer| peer.peer_key.nil? && peer.ip == ip }
+    end
 
     def supervisor_proxy_options(supervisor_settings)
       {

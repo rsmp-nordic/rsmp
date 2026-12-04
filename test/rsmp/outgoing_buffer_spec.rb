@@ -9,10 +9,10 @@ describe RSMP::OutgoingBuffer do
     RSMP::AggregatedStatus.new('aSTS' => RSMP::Clock.to_s, 'se' => Array.new(8, false))
   end
 
-  def connection(directory, port: 12_345, role: 'client', limit: 10_000, statuses: true)
+  def connection(directory, role: 'client', limit: 10_000, statuses: true, **)
     site = build_site(core_version: '3.3.0', 'connection_role' => role, 'port' => 12_345,
                       'message_buffer' => { 'directory' => directory, 'max_messages' => limit, 'statuses' => statuses })
-    build_supervisor_proxy(site, core_version: '3.3.0', port: port, state: :disconnected)
+    build_supervisor_proxy(site, core_version: '3.3.0', state: :disconnected, **)
   end
 
   def queue(peer, count)
@@ -106,6 +106,22 @@ describe RSMP::OutgoingBuffer do
       first&.stop
       second&.stop
       unrelated&.stop
+    end
+  end
+
+  it 'reopens the queue for the same logical supervisor after a port change' do
+    Dir.mktmpdir do |directory|
+      first = connection(directory, port: 46_001, role: 'server', peer_key: 'A')
+      ids = queue(first, 1)
+      first.stop
+      other = connection(directory, port: 46_001, role: 'server', peer_key: 'B')
+      expect(other.message_buffer).to be == []
+      returned = connection(directory, port: 46_002, role: 'server', peer_key: 'A')
+      expect(returned.message_buffer.map(&:m_id)).to be == ids
+    ensure
+      first&.stop
+      other&.stop
+      returned&.stop
     end
   end
 

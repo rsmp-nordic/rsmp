@@ -818,3 +818,4 @@ Initial release.
 - Apply inherited supervisor site settings consistently during validation, incoming admission and outbound connection setup.
 - Enforce SXL minimum Core versions during negotiation, including legacy downgrade and hint selection.
 - Offer the highest compatible SXL on Core 3.3, match responses to the transmitted offer, and resolve scalar latest settings.
+- Expose reported peer IDs, retain legacy site ID lists, and isolate reverse-connection SXL hints by logical supervisor.

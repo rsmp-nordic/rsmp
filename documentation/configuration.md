@@ -91,14 +91,23 @@ Missing, malformed or unlisted hints leave it unchanged. Unknown message IDs, re
 and rejections after Version acceptance cannot change the selection. Creating a new site instance or
 restarting the process restores the first configured version.
 
-Selections are kept separately for each supervisor address and port, without modifying the configuration.
-For sites in server role, selections are keyed by the supervisor's source IP because its source port changes
-on reconnect. When switching versions, the connection's subscriptions and buffered messages are cleared;
-the supervisor must subscribe again after reconnection.
+A client site retains hints per configured supervisor host and port. A listening site has no
+supervisor identity in a legacy rejection. It keeps the configured version on anonymous reverse
+connections. A listener that can identify its peers before negotiation may override
+`Site#supervisor_peer_key(socket)` to return a stable, distinct string for each logical supervisor.
+Connections with a key retain hints, subscriptions and queued messages across source-port changes.
+Different keys can connect simultaneously from one address. When a hint changes the SXL version,
+the site clears that peer’s subscriptions and buffered messages.
 
-A site in server role retains buffered events and subscriptions for each supervisor across reconnects.
-It accepts one connection per source IP at a time. Supervisors connecting to the same site listener
-must use distinct source IP addresses.
+With the default listener, a source IP owns one reverse connection and its outage queue.
+Use distinct source IPs for separate supervisors or supply logical peer keys. Use the optional
+`peer_key:` or `port:` filter with `find_supervisor` and `wait_for_supervisor` for a specific peer.
+
+After a Core 3.3 exchange, `SupervisorProxy#supervisor_id` exposes the informational
+`supervisorId` reported on that session. Legacy Version requests can report multiple
+site IDs. `SiteProxy#site_ids` preserves their order, and the legacy response echoes the list.
+The supervisor uses the first reported ID for incoming connection lookup and configuration.
+The connection has one shared component inventory and subscription state.
 
 On a supervisor, a version list means that any listed version is supported. A legacy SXL mismatch is rejected
 with a hint for the first version in that list (or the single configured version). A supported offer is accepted
@@ -287,8 +296,8 @@ Set `message_buffer.directory` in the site configuration or set `RSMP_BUFFER_DIR
 process. The configuration value takes precedence. Give parallel simulations of the same equipment
 separate directories. Use `":memory:"` for a disposable queue in an isolated test.
 
-A queue belongs to the site ID and supervisor endpoint. In server role the source IP identifies
-the supervisor across changes of source port. A site takes exclusive ownership of an existing
+A queue belongs to the site ID and supervisor endpoint. In server role a supplied logical peer key identifies
+the queue across changes of source port. Anonymous reverse connections use the source IP. A site takes exclusive ownership of an existing
 queue when it opens it and releases it on stop or process exit.
 
 The site commits each buffered event before reporting it buffered. On reconnect it sends the
