@@ -3,6 +3,13 @@ module RSMP
     module Modules
       # Shape and cross-message constraints for version negotiation.
       module VersionValidation
+        def build_negotiated_sxl_interfaces
+          Schema.check_sxl_ownership!(schemas)
+          build_sxl_interfaces
+        rescue Schema::AmbiguousMessageCodeError => e
+          raise HandshakeError, e.message
+        end
+
         def validate_version_array!(message)
           items = message.attributes['RSMP']
           valid = items.is_a?(Array) && !items.empty? && items.all? do |item|

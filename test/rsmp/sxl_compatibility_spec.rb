@@ -17,6 +17,25 @@ describe 'Core and SXL version compatibility' do
     RSMP::Version.new(attributes)
   end
 
+  it 'rejects overlapping accepted SXLs in either role but permits a non-overlapping selection' do
+    path = File.join(RSMP::Schema.schema_root_path, 'tlc')
+    RSMP::Schema.load_schema_type(:duplicate, path, force: true)
+    versions = { 'tlc' => '1.3.0', 'duplicate' => '1.3.0' }
+    items = versions.map { |name, version| { 'name' => name, 'version' => version } }
+    site = build_site(core_version: '3.3.0', 'sxls' => versions)
+    equipment = build_supervisor_proxy(site, core_version: '3.3.0')
+    supervisor = build_site_proxy(core_version: '3.3.0', site_settings: { 'sxls' => items })
+    request = RSMP::Version.new('SXLS' => items)
+    response = RSMP::Version.new('SXLS' => items.map { |item| item.merge('status' => 'ok') })
+    [[supervisor, request], [equipment, response]].each do |peer, message|
+      expect { peer.check_sxl_version(message) }.to raise_exception(RSMP::HandshakeError, message: be =~ /A0001.*tlc.*duplicate/)
+    end
+    supervisor.check_sxl_version(RSMP::Version.new('SXLS' => [items.first]))
+    expect(supervisor.sxl_interfaces.keys).to be == ['tlc']
+  ensure
+    RSMP::Schema.remove_schema_type(:duplicate)
+  end
+
   RSMP::Schema.versions(:tlc).each do |tlc|
     path = File.join(RSMP::Schema.schema_root_path, 'tlc', tlc, 'source/sxl.yaml')
     minimum = Gem::Version.new(YAML.safe_load_file(path).fetch('meta').fetch('minimum_core_version'))

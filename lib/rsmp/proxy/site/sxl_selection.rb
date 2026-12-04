@@ -7,7 +7,7 @@ module RSMP
       else
         select_legacy_sxl message
       end
-      build_sxl_interfaces
+      build_negotiated_sxl_interfaces
     rescue RSMP::Schema::UnknownSchemaError => e
       raise HandshakeError, e.message
     end

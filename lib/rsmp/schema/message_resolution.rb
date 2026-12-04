@@ -85,6 +85,25 @@ module RSMP
       schemas.reject { |type, _version| type.to_sym == :core }
     end
 
+    def self.check_sxl_ownership!(schemas)
+      sxls = sxl_schemas(schemas)
+      return if sxls.size < 2
+
+      %i[alarms commands statuses].each do |kind|
+        owners = {}
+        sxls.each do |name, version|
+          prefix = sxl_prefix(name, version).to_s
+          sxl_catalogue(name, version, kind).each_key do |key|
+            code = key.start_with?(prefix) ? key : "#{prefix}#{key}"
+            previous = owners[code]
+            raise_if_ambiguous_sxl_match([code], [previous, [name, version]]) if previous
+
+            owners[code] = [name, version]
+          end
+        end
+      end
+    end
+
     def self.raise_if_no_sxl_match(kind, codes)
       raise UnknownMessageCodeError,
             "No accepted SXL defines #{message_code_kind_name(kind)} code(s) #{codes.join(', ')}"

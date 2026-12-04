@@ -179,7 +179,7 @@ module RSMP
         @accepted_sxls = [accepted_legacy_sxl(message)]
         @rejected_sxls = []
       end
-      build_sxl_interfaces
+      build_negotiated_sxl_interfaces
     end
 
     def main
