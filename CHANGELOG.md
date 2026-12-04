@@ -778,3 +778,4 @@ Initial release.
 - Allow command exchanges to require recent values and honor explicit ages in command matchers.
 - Clear matched values and messages when restarting a status or command collector.
 - Deliver each queued message to a single waiter while preserving the other waiters’ timeouts.
+- Apply one deadline to sending, collecting replies and confirming TLC command status.

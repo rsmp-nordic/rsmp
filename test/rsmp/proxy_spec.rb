@@ -1076,6 +1076,23 @@ describe RSMP::Proxy do
       expect(pending.wait.messages).to be == [accepted]
     end
 
+    it 'bounds a yielding write and removes the collector and pending acknowledgement' do
+      finished = false
+      protocol = ProxyHelper::CapturingProtocol.new do
+        sleep 0.1
+        finished = true
+      end
+      proxy = ready_site_proxy(protocol)
+      proxy.instance_variable_set(:@session_closed, false)
+      result = proxy.request_status_and_collect({ S0014: [:status] }, component: 'C1', within: 0.01, validate: false)
+
+      expect(result.failure.code).to be == :timeout
+      expect(proxy.state).to be == :disconnected
+      expect(finished).to be == false
+      expect(proxy.receivers).to be == []
+      expect(proxy.instance_variable_get(:@awaiting_acknowledgement)).to be == {}
+    end
+
     it 'starts collection before sending and returns an immutable Exchange' do
       proxy = nil
       protocol = ProxyHelper::CapturingProtocol.new do |_line|

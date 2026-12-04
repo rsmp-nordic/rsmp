@@ -5,7 +5,7 @@ module RSMP
     include Reporting
     include Logging
 
-    attr_reader :messages, :m_id, :initiator
+    attr_reader :messages, :m_id, :initiator, :deadline
 
     # :predicate optionally receives each message accepted by the filter. A falsey
     # result skips the message before collection callbacks or item matching.
@@ -69,7 +69,8 @@ module RSMP
     def wait
       raise 'collector has not been started' unless active? || @completion.resolved?
 
-      observed = @completion.wait(timeout: @timeout)
+      expire_if_due if active?
+      observed = @completion.wait(timeout: @deadline&.remaining&.clamp(0, Float::INFINITY))
       if timeout_result?(observed)
         finish_failure(observed.failure.with(message: describe_progress))
         observed = @completion.wait
@@ -88,6 +89,7 @@ module RSMP
       raise ArgumentError, 'num, timeout or block must be provided' unless @num || @timeout || @block
 
       reset
+      @deadline = Async::Deadline.start(@timeout)
       @active = true
       log_start
       @distributor.add_receiver(self)
@@ -124,8 +126,9 @@ module RSMP
 
     def receive(message)
       return unless active?
+      return if expire_if_due
 
-      if perform_match?(message)
+      if perform_match?(message) && !expire_if_due
         done? ? complete : incomplete
       end
       active?
@@ -223,6 +226,12 @@ module RSMP
     end
 
     private
+
+    def expire_if_due
+      return unless @deadline&.expired?
+
+      finish_failure(Failure.new(code: :timeout, source: :timeout, message: describe_progress))
+    end
 
     def timeout_result?(result)
       result.failure? && result.failure.code == :timeout && !@completion.resolved?

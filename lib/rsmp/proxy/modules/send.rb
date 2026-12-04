@@ -4,6 +4,8 @@ module RSMP
       # Message sending functionality. Expected operational failures are returned
       # as Result::Failure; unexpected implementation errors are not rescued.
       module Send
+        class ExchangeTimeout < Async::TimeoutError; end
+
         def send_message(message, reason = nil, validate: true, force: false, buffer: true)
           return buffer_or_fail(message, buffer: buffer) unless force || connected?
 
@@ -74,16 +76,11 @@ module RSMP
           @protocol.write_lines(message.json)
           written = true
           Result.success(message)
+        rescue ExchangeTimeout
+          close(reason: :transport_failure, session_id: id) if session_active?(id)
+          raise
         rescue IOError, SystemCallError => e
-          result = Result.failure(
-            :disconnected,
-            message: "Could not send #{message.type}: #{e.message}",
-            source: :transport,
-            context: { message: message, session_id: id },
-            cause: e
-          )
-          close(reason: :transport_failure, failure: result.failure, session_id: id) if session_active?(id)
-          result
+          failed_write(message, id, e)
         ensure
           pending.delete(message.m_id) if !written && pending[message.m_id].equal?(message)
         end
@@ -145,11 +142,15 @@ module RSMP
 
         def send_message_and_collect(message, collector, validate: true)
           collector.start
-          delivery = send_message(message, validate: validate, buffer: false)
+          delivery = send_before_deadline(message, collector.deadline, validate: validate)
           collector.fail(delivery.failure) if delivery.failure?
           collector.wait.map do |collection|
             Exchange.new(request: message, collection: collection)
           end
+        rescue ExchangeTimeout => e
+          failure = Failure.new(code: :timeout, source: :timeout, message: collector.describe_progress, cause: e)
+          collector.fail(failure) if collector.active?
+          Result.failure(failure: failure)
         ensure
           collector.stop
         end
@@ -170,6 +171,31 @@ module RSMP
         end
 
         private
+
+        def failed_write(message, id, error)
+          result = Result.failure(
+            :disconnected,
+            message: "Could not send #{message.type}: #{error.message}",
+            source: :transport,
+            context: { message: message, session_id: id },
+            cause: error
+          )
+          close(reason: :transport_failure, failure: result.failure, session_id: id) if session_active?(id)
+          result
+        end
+
+        def send_before_deadline(message, deadline, validate:)
+          return send_message(message, validate: validate, buffer: false) unless deadline
+
+          raise ExchangeTimeout if deadline.expired?
+
+          delivery = Async::Task.current.with_timeout(deadline.remaining, ExchangeTimeout) do
+            send_message(message, validate: validate, buffer: false)
+          end
+          raise ExchangeTimeout if deadline.expired?
+
+          delivery
+        end
 
         def collect_exclusive_reply(message, collector, keys, validate:)
           pending = @pending_reply_keys

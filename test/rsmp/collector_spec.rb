@@ -124,6 +124,17 @@ describe RSMP::Collector do
       expect(collector.messages.size).to be == 0
     end
 
+    it 'rejects a matching message after the deadline even before the first wait' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      collector = subject.new(proxy, num: 1, timeout: 0.005)
+      collector.start
+      sleep 0.02
+      proxy.distribute RSMP::Watchdog.new
+
+      expect(collector.wait.failure&.code).to be == :timeout
+      expect(collector.messages).to be == []
+    end
+
     it 'can be called with no timeout' do
       task = Async::Task.current
       proxy = RSMP::SiteProxyStub.new task
