@@ -19,12 +19,13 @@ describe 'Negotiated TLC status values' do
     end
   end
 
-  def build_peer(core, tlc, primary)
+  def build_peer(core, tlc, primary = nil)
     site = RSMP::TLC::TrafficControllerSite.new(
       site_settings: { 'core_version' => core, 'sxls' => { 'tlc' => tlc }, 'components' => { 'main' => { 'C1' => {} } } },
       log_settings: { 'active' => false }
     )
-    accepted = [{ 'name' => 'ancillary', 'version' => primary }, { 'name' => 'tlc', 'version' => tlc }]
+    accepted = [{ 'name' => 'tlc', 'version' => tlc }]
+    accepted.unshift({ 'name' => 'ancillary', 'version' => primary }) if primary
     build_supervisor_proxy(site, core_version: core, accepted_sxls: accepted).tap(&:build_sxl_interfaces)
   end
 
@@ -52,6 +53,18 @@ describe 'Negotiated TLC status values' do
           expect(reply.fetch('sS').map { |item| item.values_at('sCI', 's') }).to be == [['S0091', expected], ['S0092', expected]]
         end
       end
+    end
+  end
+
+  RSMP::Schema.versions(:tlc).each do |tlc|
+    it "reports inactive emergency stages within the TLC #{tlc} range" do
+      legacy = Gem::Version.new(tlc) < Gem::Version.new('1.1.0')
+      core = legacy ? '3.1.2' : '3.3.0'
+      peer = build_peer(core, tlc)
+      items = %w[status emergencystage].map { |name| { 'sCI' => 'S0006', 'n' => name } }
+      process(peer, RSMP::StatusRequest, items)
+      values = messages(peer).last.fetch('sS').map { |item| item.values_at('s', 'q') }
+      expect(values).to be == [%w[False recent], legacy ? ['', 'unknown'] : %w[0 recent]]
     end
   end
 end

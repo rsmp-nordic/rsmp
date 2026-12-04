@@ -51,8 +51,7 @@ module RSMP
         @plan_source = 'startup'
         @intersection = 0
         @intersection_source = 'startup'
-        @emergency_routes = Set.new
-        @last_emergency_route = nil
+        @emergency_routes = []
         @traffic_situation = 1
         @traffic_situation_source = 'startup'
         @schedule = PlanSchedule.new(@plans)

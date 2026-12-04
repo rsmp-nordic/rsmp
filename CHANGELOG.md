@@ -862,3 +862,4 @@ Initial release.
 - Allow opt-in simulated clock synchronization from legacy primary watchdogs while preserving Core 3.3 clock behavior.
 - Retain controller command state across simulated restarts while clearing alarms and re-running the startup sequence.
 - Encode unavailable status readings as empty strings on Core 3.1.2 and expose them as nil to Ruby callers.
+- Report an active S0006 emergency stage or the inactive value supported by the negotiated TLC version.

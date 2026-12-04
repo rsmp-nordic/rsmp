@@ -69,16 +69,14 @@ module RSMP
         def handle_m0005(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
           route = arg['emergencyroute'].to_i
-          enable = arg['status']
-          @last_emergency_route = route
-
-          if enable
-            if @emergency_routes.add? route
-              log "Enabling emergency route #{route}", level: :info
-            else
+          if arg['status']
+            if @emergency_routes.include?(route)
               log "Emergency route #{route} already enabled", level: :info
+            else
+              @emergency_routes << route
+              log "Enabling emergency route #{route}", level: :info
             end
-          elsif @emergency_routes.delete? route
+          elsif @emergency_routes.delete(route)
             log "Disabling emergency route #{route}", level: :info
           else
             log "Emergency route #{route} already disabled", level: :info
@@ -191,17 +189,18 @@ module RSMP
 
         # S0006 - Emergency route status (deprecated, use S0035)
         def handle_s0006(_status_code, status_name = nil, options = {})
-          if RSMP::Proxy.version_meets_requirement? options[:sxl_version],
-                                                    '>=1.2.0'
-            log 'S0006 is depreciated, use S0035 instead.',
-                level: :warning
+          version = options[:sxl_version] || @node.sxls.find { |sxl| sxl['name'] == 'tlc' }&.fetch('version')
+          if Schema.version_meets_requirement?(version, '>=1.2.0')
+            log 'S0006 is deprecated, use S0035 instead.', level: :warning
           end
-          status = @emergency_routes.any?
           case status_name
           when 'status'
-            TrafficControllerSite.make_status status
+            TrafficControllerSite.make_status @emergency_routes.any?
           when 'emergencystage'
-            TrafficControllerSite.make_status status ? @last_emergency_route : 0
+            return TrafficControllerSite.make_status(@emergency_routes.last) unless @emergency_routes.empty?
+            return TrafficControllerSite.make_status(0) if Schema.version_meets_requirement?(version, '>=1.1.0')
+
+            TrafficControllerSite.make_status(nil, 'unknown')
           end
         end
 

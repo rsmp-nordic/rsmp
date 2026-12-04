@@ -126,4 +126,12 @@ describe 'TLC command effects' do
   it 'reports unknown output forcing and loop sensitivity' do
     %w[S0030 S0031].each { |code| expect(read(code)).to be == [nil, 'unknown'] }
   end
+
+  it 'reports the most recently activated emergency route still in use' do
+    [[1, true, 1], [2, true, 2], [1, true, 2], [3, false, 2], [2, false, 1], [1, false, 0]].each do |id, enabled, expected|
+      result = command('C1', 'M0005', 'setEmergency', emergencyroute: id.to_s, status: enabled ? 'True' : 'False')
+      expect(result.fetch('type')).to be == 'CommandResponse'
+      expect(read('S0006', 'emergencystage')).to be == [expected.to_s, 'recent']
+    end
+  end
 end
