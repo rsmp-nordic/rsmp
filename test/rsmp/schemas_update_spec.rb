@@ -4,6 +4,23 @@ require 'tmpdir'
 load File.expand_path('../../Rakefile', __dir__)
 
 describe 'schemas:update' do
+  it 'refreshes the vendored TLC draft from its pinned revision and verifies the source bytes' do
+    version = '1.3.0'
+    source = File.binread("schemas/tlc/#{version}/source/sxl.yaml")
+    draft = JSON.parse(File.read('schemas/tlc_drafts.json')).fetch(version)
+    ref = "#{draft.fetch('revision')}:schema/sxl.yaml"
+    bytes = source
+    reads = []
+    mock(self).replace(:git_show!) do |repo, path|
+      reads << [repo, path]
+      bytes
+    end
+    expect(tlc_source('upstream', version)).to be == source
+    expect(reads).to be == [['upstream', ref]]
+    bytes = 'different source'
+    expect { tlc_source('upstream', version) }.to raise_exception(RuntimeError, message: be =~ /pinned digest/)
+  end
+
   it 'allows qualified Core 3.3 codes while preserving unrelated schema constraints' do
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'definitions.json')

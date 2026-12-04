@@ -820,3 +820,4 @@ Initial release.
 - Offer the highest compatible SXL on Core 3.3, match responses to the transmitted offer, and resolve scalar latest settings.
 - Expose reported peer IDs, retain legacy site ID lists, and isolate reverse-connection SXL hints by logical supervisor.
 - Generate and resolve qualified SXL codes from validated definitions and enforce the declaring component type during dispatch.
+- Refresh the TLC 1.3.0 draft descriptions and verify the pinned source revision and digest on refresh.
