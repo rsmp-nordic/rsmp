@@ -36,8 +36,24 @@ module RSMP
       return unless resolved
 
       sxl_type, version = resolved
+      legacy_status = shape[:kind] == :statuses && Schema.schema_core_version(schemas).to_s == '3.1.2'
       items.each do |item|
-        transform_sxl_item(item, shape, sxl_type, version, transformer)
+        if legacy_status && %w[unknown undefined].include?(item['q'])
+          transform_legacy_unavailable_status(item, transformer)
+        else
+          transform_sxl_item(item, shape, sxl_type, version, transformer)
+        end
+      end
+    end
+
+    def transform_legacy_unavailable_status(item, transformer)
+      return unless item.key?('s')
+
+      if transformer == :encode_sxl_value && item['s'].nil?
+        item['s'] = ''
+        item['q'] = 'unknown'
+      elsif transformer == :decode_sxl_value && item['s'] == ''
+        item['s'] = nil
       end
     end
 
