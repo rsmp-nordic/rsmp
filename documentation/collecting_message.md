@@ -247,6 +247,14 @@ if result.success?
 end
 ```
 
+Command replies carry the component, command code and argument name. If two collecting calls
+on a connection expect the same argument for the same command code and
+component, the second returns an `exchange_in_progress` failure before sending.
+Aggregated status requests use the same rule per component through Core 3.2.2
+and per site from Core 3.3.0. RSMP supplies no request ID in these replies.
+An unsolicited aggregated status in the same scope, or a late reply after a
+timeout, is indistinguishable from the expected reply.
+
 Status requests and subscriptions use the same shape:
 
 ```ruby

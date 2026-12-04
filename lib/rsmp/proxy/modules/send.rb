@@ -168,6 +168,23 @@ module RSMP
           message.attributes['ntsOId'] = main&.ntsoid || ''
           message.attributes['xNId'] = main&.xnid || ''
         end
+
+        private
+
+        def collect_exclusive_reply(message, collector, keys, validate:)
+          pending = @pending_reply_keys
+          if pending.intersect?(keys)
+            return Result.failure(:exchange_in_progress, source: :local,
+                                                         message: "Already awaiting a matching #{message.type} reply")
+          end
+
+          pending.concat(keys)
+          begin
+            send_message_and_collect(message, collector, validate: validate)
+          ensure
+            pending.reject! { |key| keys.include?(key) }
+          end
+        end
       end
     end
   end

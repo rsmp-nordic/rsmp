@@ -34,8 +34,10 @@ module RSMP
                                                       })
           message.attributes.delete('cId') if core_3_3_0_or_newer?
           apply_nts_message_attributes message
-          collector = AggregatedStatusCollector.new(self, timeout: within, m_id: m_id, num: 1)
-          send_message_and_collect(message, collector, validate: validate)
+          reply_component = message.attributes['cId']
+          collector = AggregatedStatusCollector.new(self, timeout: within, m_id: m_id, num: 1,
+                                                          component: reply_component)
+          collect_exclusive_reply(message, collector, [[:aggregated_status, reply_component]], validate: validate)
         end
 
         def request_aggregated_status_and_collect!(...)

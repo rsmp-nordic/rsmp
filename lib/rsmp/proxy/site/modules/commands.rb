@@ -37,8 +37,10 @@ module RSMP
                                                'mId' => m_id
                                              })
           apply_nts_message_attributes message
-          collector = CommandResponseCollector.new(self, collector_list, timeout: within, initiator: message)
-          send_message_and_collect(message, collector, validate: validate)
+          collector = CommandResponseCollector.new(self, collector_list, timeout: within, initiator: message,
+                                                                         component: component)
+          keys = collector_list.map { |item| [:command, component, *item.values_at('cCI', 'n')] }
+          collect_exclusive_reply(message, collector, keys, validate: validate)
         end
 
         def send_command_and_collect!(...)

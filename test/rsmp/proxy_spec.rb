@@ -993,6 +993,66 @@ describe RSMP::Proxy do
       end
     end
 
+    it 'keeps identical command exchanges independent across components and rejects an ambiguous second request' do
+      protocol = ProxyHelper::CapturingProtocol.new
+      proxy = ready_site_proxy(protocol)
+      command = [{ 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'status', 'v' => 'NormalControl' }]
+      issue = lambda do |component, within: 1|
+        proxy.send_command_and_collect(command, component: component, within: within, validate: false)
+      end
+
+      first = Async { issue.call('C1') }
+      second = Async { issue.call('C2') }
+      duplicate = issue.call('C1', within: 0.01)
+      expect(duplicate.failure.code).to be == :exchange_in_progress
+      expect(protocol.messages.map { |message| message['cId'] }).to be == %w[C1 C2]
+
+      %w[C2 C1].each do |component|
+        values = command.map { |item| item.except('cO').merge('age' => 'recent') }
+        reply = RSMP::CommandResponse.new('cId' => component, 'rvs' => values)
+        reply.direction = :in
+        proxy.distribute(reply)
+      end
+      expect(first.wait.value!.collection.messages.first.attribute('cId')).to be == 'C1'
+      expect(second.wait.value!.collection.messages.first.attribute('cId')).to be == 'C2'
+      expect(issue.call('C1', within: 0.01).failure.code).to be == :timeout
+    end
+
+    RSMP::Schema.core_versions.each do |version|
+      it "matches the aggregated status reply scope in Core #{version}" do
+        protocol = ProxyHelper::CapturingProtocol.new
+        proxy = build_site_proxy(core_version: version, protocol: protocol)
+        site_wide = proxy.core_3_3_0_or_newer?
+        request = lambda do |component, within: 1|
+          proxy.request_aggregated_status_and_collect(component, within: within, validate: false)
+        end
+        pending = Async { request.call('C1') }
+        duplicate = request.call(site_wide ? 'C2' : 'C1', within: 0.01)
+        expect(duplicate.failure.code).to be == :exchange_in_progress
+        expect(protocol.messages.size).to be == 1
+
+        components = site_wide ? [nil] : %w[C2 C1]
+        replies = components.map do |component|
+          reply = RSMP::AggregatedStatus.new(component ? { 'cId' => component } : {})
+          reply.direction = :in
+          proxy.distribute(reply)
+          reply
+        end
+        expect(pending.wait.value!.collection.messages).to be == [replies.last]
+      end
+    end
+
+    it 'releases the command reply scope when the caller cancels a wait' do
+      protocol = ProxyHelper::CapturingProtocol.new
+      proxy = ready_site_proxy(protocol)
+      command = [{ 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'status', 'v' => 'NormalControl' }]
+      collect = -> { proxy.send_command_and_collect(command, component: 'C1', within: 0.01, validate: false) }
+      Async { collect.call }.stop
+      expect(collect.call.failure.code).to be == :timeout
+      expect(collect.call.failure.code).to be == :timeout
+      expect(protocol.messages.size).to be == 3
+    end
+
     it 'starts collection before sending and returns an immutable Exchange' do
       proxy = nil
       protocol = ProxyHelper::CapturingProtocol.new do |_line|
