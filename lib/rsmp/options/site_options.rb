@@ -43,11 +43,7 @@ module RSMP
       end
 
       def default_intervals
-        { 'timer' => 0.1, 'watchdog' => 1, 'reconnect' => 0.1 }
-      end
-
-      def default_timeouts
-        { 'ready' => DEFAULT_READY_TIMEOUT, 'watchdog' => 2, 'acknowledgement' => 2 }
+        super.merge('timer' => 0.1)
       end
 
       def default_components

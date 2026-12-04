@@ -52,15 +52,5 @@ module RSMP
         cause: e
       )
     end
-
-    def reconnect_delay?
-      return false if @site_settings['intervals']['reconnect'] == :no
-
-      interval = @site_settings['intervals']['reconnect'] || 0.1
-      log "Will try to reconnect again every #{interval} seconds...", level: :info
-      @logger.mute @ip, @port
-      @task.sleep interval
-      true
-    end
   end
 end

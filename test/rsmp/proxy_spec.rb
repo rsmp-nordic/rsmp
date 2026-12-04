@@ -280,7 +280,7 @@ describe RSMP::Proxy do
     end
 
     it 'keeps watchdog timing independent of the timestamps sent on the wire' do
-      site = build_site(core_version: '3.2.2')
+      site = build_site(core_version: '3.2.2', 'intervals' => { 'watchdog' => 1 })
       peer = build_supervisor_proxy(site, core_version: '3.2.2')
       started = Async::Clock.now
       Timecop.freeze(Time.utc(2001)) do

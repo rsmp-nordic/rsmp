@@ -8,6 +8,7 @@ module RSMP
     include SxlOptions
 
     DEFAULT_READY_TIMEOUT = 30
+    DEFAULT_RECONNECT_INTERVAL = 10
     SCHEMAS_PATH = File.expand_path('schemas', __dir__)
 
     attr_reader :data, :log_settings, :source
@@ -92,6 +93,14 @@ module RSMP
 
     private
 
+    def default_intervals
+      { 'timer' => 1, 'watchdog' => 60, 'reconnect' => DEFAULT_RECONNECT_INTERVAL }
+    end
+
+    def default_timeouts
+      { 'ready' => DEFAULT_READY_TIMEOUT, 'watchdog' => 120, 'acknowledgement' => 30 }
+    end
+
     def validate_effective!(_config); end
 
     def apply_defaults(options)
@@ -121,6 +130,10 @@ module RSMP
         end
       when Array
         value.map { |item| normalize_config(item) }
+      when Float
+        raise ConfigurationError, 'Configuration numbers must be finite' unless value.finite?
+
+        value
       else
         value
       end

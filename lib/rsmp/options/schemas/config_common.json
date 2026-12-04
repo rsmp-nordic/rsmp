@@ -30,26 +30,28 @@
       "required": ["ip", "port"],
       "additionalProperties": false
     },
+    "positive_seconds": { "type": "number", "exclusiveMinimum": 0 },
+    "optional_seconds": { "oneOf": [{ "$ref": "#/$defs/positive_seconds" }, { "const": false }] },
     "intervals": {
       "type": "object",
       "properties": {
-        "timer": { "type": "number" },
-        "watchdog": { "type": "number" },
-        "reconnect": { "type": "number" },
-        "after_connect": { "type": "number" }
+        "timer": { "$ref": "#/$defs/positive_seconds" },
+        "watchdog": { "$ref": "#/$defs/optional_seconds" },
+        "reconnect": { "$ref": "#/$defs/optional_seconds" },
+        "after_connect": { "type": "number", "minimum": 0 }
       },
       "additionalProperties": false
     },
     "timeouts": {
       "type": "object",
       "properties": {
-        "connect": { "type": "number" },
-        "ready": { "type": "number" },
-        "watchdog": { "type": "number" },
-        "acknowledgement": { "type": "number" },
-        "command": { "type": "number" },
-        "command_timeout": { "type": "number" },
-        "status_response": { "type": "number" }
+        "connect": { "$ref": "#/$defs/positive_seconds" },
+        "ready": { "$ref": "#/$defs/positive_seconds" },
+        "watchdog": { "$ref": "#/$defs/optional_seconds" },
+        "acknowledgement": { "$ref": "#/$defs/positive_seconds" },
+        "command": { "$ref": "#/$defs/positive_seconds" },
+        "command_timeout": { "$ref": "#/$defs/positive_seconds" },
+        "status_response": { "$ref": "#/$defs/positive_seconds" }
       },
       "additionalProperties": false
     },

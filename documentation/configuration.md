@@ -133,6 +133,16 @@ accommodate larger component lists or status messages. The `framing.frame_timeou
 starts with the first byte and defaults to 30 seconds. EOF between frames ends the stream
 normally. An incomplete, oversized, or timed-out frame ends the connection before dispatch.
 
+The default reconnect interval is 10 seconds, the periodic watchdog interval is 60 seconds,
+and the acknowledgement timeout is 30 seconds. By default the gem reports an incoming watchdog
+as missing after 120 seconds. Set shorter intervals and timeouts explicitly for accelerated tests.
+Timing values are positive, finite seconds. The optional `intervals.after_connect` delay also accepts zero.
+
+Set `intervals.reconnect: false` for one connection attempt, `intervals.watchdog: false` to
+disable periodic watchdog sends, or `timeouts.watchdog: false` to disable incoming watchdog monitoring.
+The initial Watchdog exchange is part of the handshake in every version. On a supervisor, place timing
+settings under `default` or the individual site entry.
+
 The 3.3.0 handshake ends with ComponentList followed by a site-wide AggregatedStatus.
 Readiness follows acknowledgement of that status; either MessageAck or MessageNotAck
 completes this step. The initial status is mandatory even with `send_after_connect: false`.

@@ -42,6 +42,16 @@ module RSMP
           wait_for_session
         end
 
+        def reconnect_delay?
+          interval = @site_settings.fetch('intervals', {}).fetch('reconnect', Options::DEFAULT_RECONNECT_INTERVAL)
+          return false if [false, :no].include?(interval)
+
+          log "Will try to reconnect again every #{interval} seconds...", level: :info
+          @logger.mute @ip, @port
+          @task.sleep interval
+          true
+        end
+
         def begin_session
           clear
           @session_id += 1

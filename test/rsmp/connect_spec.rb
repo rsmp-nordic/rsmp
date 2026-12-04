@@ -10,6 +10,7 @@ describe 'Connecting' do
       site_id: 'RN+SI0001',
       site_settings: {
         'site_id' => 'RN+SI0001',
+        'intervals' => { 'reconnect' => 0.02 },
         'supervisors' => [
           { 'ip' => 'localhost', 'port' => 13_111 }
         ]
@@ -149,6 +150,26 @@ describe 'Connecting' do
     supervisor.start
     supervisor.ready_condition.wait
     site.start
+  end
+
+  it 'completes the mandatory handshake with periodic watchdogs and retries disabled' do
+    settings = { 'core_version' => '3.2.2', 'intervals' => { 'watchdog' => false, 'reconnect' => false } }
+    config[:site_settings].merge!(settings)
+    config[:supervisor_settings]['default'].merge!(settings)
+    supervisor.start
+    supervisor.ready_condition.wait
+    site.start
+    connection = site.proxies.first
+    connection.wait_for_state!(:ready, timeout: 1)
+    remote = supervisor.wait_for_site!(config[:site_id], timeout: 1)
+    remote.wait_for_state!(:ready, timeout: 1)
+    remote.disconnect!
+    Async::Task.current.with_timeout(1) { connection.wait }
+    expect(connection.disconnected?).to be == true
+    expect(connection.session_id).to be == 1
+  ensure
+    site.stop
+    supervisor.stop
   end
 
   it 'starts the same client site again after stopping and after a requested restart' do

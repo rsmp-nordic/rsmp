@@ -163,16 +163,6 @@ module RSMP
       end
     end
 
-    def reconnect_delay?
-      return false if @site_settings['intervals']['reconnect'] == :no
-
-      interval = @site_settings['intervals']['reconnect']
-      log "Will try to reconnect again every #{interval} seconds...", level: :info
-      @logger.mute @ip, @port
-      @task.sleep interval
-      true
-    end
-
     def version_accepted(message)
       log "Received Version message, using RSMP #{@core_version}", message: message, level: :log
       start_timer

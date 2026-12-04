@@ -12,17 +12,8 @@ module RSMP
             'sxls' => {
               'tlc' => RSMP::Schema.latest_version(:tlc)
             },
-            'intervals' => {
-              'timer' => 1,
-              'watchdog' => 1
-            },
-            'timeouts' => {
-              'ready' => DEFAULT_READY_TIMEOUT,
-              'watchdog' => 2,
-              'acknowledgement' => 2,
-              'command' => 10,
-              'status_response' => 10
-            }
+            'intervals' => default_intervals,
+            'timeouts' => default_timeouts.merge('command' => 10, 'status_response' => 10)
           }
         }
       end
