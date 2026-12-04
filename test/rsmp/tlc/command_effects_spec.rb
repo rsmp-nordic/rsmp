@@ -26,6 +26,28 @@ describe 'TLC command effects' do
     messages(peer).last.fetch('sS').first.values_at('s', 'q')
   end
 
+  it 'hashes the decoded S0098 download and dates it when a traffic parameter actually changes' do
+    before = read('S0098', 'config').first
+    timestamp = read('S0097', 'timestamp').first
+    bytes = Base64.strict_decode64(before)
+    expect(read('S0097', 'checksum').first).to be == Digest::SHA256.hexdigest(bytes)
+    expect(JSON.parse(bytes)).not.to have_keys('security_codes', 'supervisors')
+    now = site.clock.now + 10
+    mock(site.clock).replace(:now) { now }
+    expect(read('S0098', 'timestamp').first).to be == timestamp
+    expect(read('S0098', 'config').first).to be == before
+    command('C1', 'M0015', 'setOffset', plan: '1', status: '9')
+    changed_at = RSMP::Clock.to_s(now)
+    now += 10
+    after = Base64.strict_decode64(read('S0098', 'config').first)
+    checksum = Digest::SHA256.hexdigest(after)
+    expect(JSON.parse(after).dig('signal_plans', '1', 'offset')).to be == 9
+    expect(read('S0097', 'checksum').first).to be == checksum
+    expect(read('S0098', 'version').first).to be == checksum
+    command('C1', 'M0015', 'setOffset', plan: '1', status: '9')
+    %w[S0097 S0098].each { |code| expect(read(code, 'timestamp').first).to be == changed_at }
+  end
+
   it 'replaces only declared bands and rejects an invalid batch without applying any entry' do
     command('C1', 'M0014', 'setCommands', plan: '1', status: '1-8,2-0')
     expect(read('S0023')).to be == %w[1-1-8,1-2-0 recent]

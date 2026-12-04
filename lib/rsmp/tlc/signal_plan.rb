@@ -31,6 +31,10 @@ module RSMP
         str
       end
 
+      def traffic_parameters
+        { 'cycle_time' => cycle_time, 'offset' => offset, 'states' => states, 'dynamic_bands' => dynamic_bands }
+      end
+
       def cycle_millisecond(now)
         ((now.to_r - @offset) * 1000).floor % (@cycle_time * 1000)
       end
