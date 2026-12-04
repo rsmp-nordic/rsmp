@@ -76,11 +76,11 @@ module RSMP
           end
         end
 
-        def execute_commands(message, component_id, rvs)
+        def execute_commands(message, component_id, rvs, &)
           component = @site.find_component component_id
           commands = simplify_command_requests message.attributes['arg']
           commands.each_pair do |command_code, arg|
-            component.handle_command command_code, arg
+            component.handle_command(command_code, arg, &)
           rescue UnknownCommand => e
             log e.to_s, message: message, level: :warning
             mark_command_unknown rvs, command_code
@@ -96,13 +96,18 @@ module RSMP
           return reject_multiple_command_codes(message) if core_3_3_0_or_newer? && multiple_command_codes?(message)
 
           check_required_command_arguments message
-          component_id = message.attributes['cId']
           rvs = build_command_rvs(message.attributes['arg'])
           acknowledge message if core_3_3_0_or_newer?
-          execute_commands(message, component_id, rvs)
+          after_response = []
+          execute_commands(message, message.attributes['cId'], rvs) { |action| after_response << action }
+          delivery = send_command_response(message, rvs)
+          after_response.each(&:call) if delivery.success? && delivery.value!.sent?
+          delivery
+        end
 
+        def send_command_response(message, rvs)
           response = CommandResponse.new({
-                                           'cId' => component_id,
+                                           'cId' => message.attributes['cId'],
                                            'cTS' => clock.to_s,
                                            'rvs' => rvs
                                          })

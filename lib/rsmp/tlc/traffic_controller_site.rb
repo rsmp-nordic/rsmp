@@ -148,12 +148,9 @@ module RSMP
         [value, quality]
       end
 
-      def do_deferred(key, _item = nil)
-        case key
-        when :restart
-          log 'Restarting TLC', level: :info
-          restart
-        end
+      def restart
+        log 'Restarting TLC', level: :info
+        super
       end
     end
   end

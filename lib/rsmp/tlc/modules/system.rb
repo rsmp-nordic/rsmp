@@ -11,10 +11,9 @@ module RSMP
         # M0004 - Restart traffic light controller
         def handle_m0004(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          # don't restart immeediately, since we need to first send command response
-          # instead, defer an action, which will be handled by the TLC site
-          log 'Sheduling restart of TLC', level: :info
-          @node.defer :restart
+          return yield @node.method(:restart) if block_given?
+
+          @node.restart
         end
 
         # M0103 - Set security code
