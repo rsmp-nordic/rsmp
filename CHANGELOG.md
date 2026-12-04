@@ -815,3 +815,4 @@ Initial release.
 - Warn about unsorted Core 3.3 component lists, preserve their wire order, and reject reports for unlisted components.
 - Derive Core 3.3 aggregate alarm bits from active alarm priorities while preserving legacy component flags.
 - Apply version-specific acknowledgement rules before negotiation and correlate malformed initial Version messages.
+- Apply inherited supervisor site settings consistently during validation, incoming admission and outbound connection setup.

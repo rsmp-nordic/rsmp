@@ -22,11 +22,15 @@ module RSMP
         'supervisor.json'
       end
 
+      def self.settings_for_site(config, id)
+        sites = config.fetch('sites', {})
+        config.fetch('default', {}).deep_merge(sites.fetch(id) { sites['default'] })
+      end
+
       private
 
       def validate_effective!(config)
-        base = config['default'] || {}
-        sites = (config['sites'] || {}).transform_values { |settings| base.deep_merge(settings) }
+        sites = config.fetch('sites', {}).keys.to_h { |id| [id, self.class.settings_for_site(config, id)] }
         effective = config.merge('sites' => sites)
         validate!(effective, path: File.join(SCHEMAS_PATH, 'required_supervisor_settings.json'))
       end

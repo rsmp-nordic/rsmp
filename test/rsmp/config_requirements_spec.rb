@@ -112,6 +112,34 @@ describe 'Required configuration settings' do
     expect(site.main.handle_s0003('S0003', 'inputstatus')).to be == %w[00000000 recent]
   end
 
+  it 'uses the same inherited settings for outbound endpoints and incoming site lookups' do
+    endpoint = { 'ip' => '127.0.0.1', 'port' => 12_198 }
+    settings = {
+      'connection_role' => 'client',
+      'default' => { 'sxls' => { 'tlc' => '1.2.1' }, 'supervisors' => [endpoint] },
+      'sites' => { 'A' => { 'core_version' => '3.2.2' },
+                   'B' => { 'supervisors' => [endpoint.merge('port' => 12_199)] },
+                   'default' => { 'core_version' => '3.3.0' } }
+    }
+    supervisor = RSMP::Supervisor.new(supervisor_settings: settings)
+    supervisor.build_outbound_proxies
+    expect(supervisor.proxies.map { |peer| [peer.site_id, peer.port] }).to be == [['A', 12_198], ['B', 12_199]]
+    supervisor.proxies.each do |peer|
+      peer.setup_site_settings
+      expect(peer.site_settings).to be == supervisor.site_id_to_site_setting(peer.site_id)
+      expect(peer.site_settings.fetch('sxls')).to be == [{ 'name' => 'tlc', 'version' => '1.2.1' }]
+    end
+    expect(supervisor.site_id_to_site_setting('A')['core_version']).to be == '3.2.2'
+    expect(supervisor.site_id_to_site_setting('B')['core_version']).to be_nil
+    expect(supervisor.site_id_to_site_setting('unknown')['core_version']).to be == '3.3.0'
+  end
+
+  it 'validates the fallback site override even when the supervisor defaults are valid' do
+    settings = { 'sites' => { 'default' => { 'sxls' => { 'tlc' => '8.0.0' } } } }
+    expect { RSMP::Supervisor.new(supervisor_settings: settings) }
+      .to raise_exception(RSMP::ConfigurationError, message: be =~ /default.*8.0.0/)
+  end
+
   with 'Core 3.3.0 component configuration' do
     include ProxyHelper
 

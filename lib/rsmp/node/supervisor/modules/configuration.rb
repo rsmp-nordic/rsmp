@@ -31,16 +31,17 @@ module RSMP
         end
 
         def check_site_sxls
-          sites = @supervisor_settings['sites'].clone || {}
-          sites['default'] = @supervisor_settings['default']
-          sites.each do |site_id, settings|
-            raise RSMP::ConfigurationError, "Configuration for site '#{site_id}' is empty" unless settings
-
-            check_configured_sxls site_id, settings['sxls']
-            check_configured_core_version site_id, settings['core_version']
-          rescue RSMP::Schema::UnknownSchemaError => e
-            raise RSMP::ConfigurationError, "Configuration error for site '#{site_id}': #{e}"
+          check_site_versions('default', @supervisor_settings.fetch('default'))
+          @supervisor_settings.fetch('sites', {}).each_key do |id|
+            check_site_versions(id, site_id_to_site_setting(id))
           end
+        end
+
+        def check_site_versions(id, settings)
+          check_configured_sxls(id, settings['sxls'])
+          check_configured_core_version(id, settings['core_version'])
+        rescue RSMP::Schema::UnknownSchemaError => e
+          raise RSMP::ConfigurationError, "Configuration error for site '#{id}': #{e}"
         end
 
         def check_configured_sxls(site_id, sxls)
@@ -67,18 +68,11 @@ module RSMP
         end
 
         def site_id_to_site_setting(site_id)
-          base = @supervisor_settings['default'] || {}
-
-          return base unless @supervisor_settings['sites']
-
-          site_specific = @supervisor_settings['sites'][site_id] || @supervisor_settings['sites']['default']
-          return base unless site_specific
-
-          base.deep_merge(site_specific)
+          Options.settings_for_site(@supervisor_settings, site_id)
         end
 
         def ip_to_site_settings(ip)
-          @supervisor_settings['sites'][ip] || @supervisor_settings['sites']['default']
+          site_id_to_site_setting(ip)
         end
       end
     end

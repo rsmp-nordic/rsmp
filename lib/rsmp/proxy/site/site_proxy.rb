@@ -162,36 +162,16 @@ module RSMP
       site_ids_changed
     end
 
-    def find_site_settings(_site_id)
-      base = @settings['default'] || {}
-
-      if @settings['sites']
-        site_specific = @settings['sites'][@site_id] || @settings['sites']['default']
-        if site_specific
-          label = @settings['sites'][@site_id] ? "site id #{@site_id}" : 'default'
-          log "Using #{label} site settings", level: :debug
-          return base.deep_merge(site_specific)
-        end
-      end
-
-      unless base.empty?
-        log 'Using default site settings', level: :debug
-        return base
-      end
-
-      nil
+    def find_site_settings(site_id)
+      @supervisor.site_id_to_site_setting(site_id)
     end
 
     def setup_site_settings
       @site_settings = @configured_site_settings || find_site_settings(@site_id)
-      if @site_settings
-        @sxls = configured_sxls
-        @accepted_sxls = @sxls.dup
-        build_sxl_interfaces
-        setup_components @site_settings['components']
-      else
-        dont_acknowledge message, 'Rejected', "No config found for site #{@site_id}"
-      end
+      @sxls = configured_sxls
+      @accepted_sxls = @sxls.dup
+      build_sxl_interfaces
+      setup_components @site_settings['components']
     end
   end
 end

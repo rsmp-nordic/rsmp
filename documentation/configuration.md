@@ -318,7 +318,7 @@ sites:
         TC:
 ```
 
-Per-site configuration follows the supervisor-side site schema (`lib/rsmp/options/schemas/supervisor_site.json`). Each site entry can define an `sxls` map, or inherit it from `default`. The SXL name `core` is reserved for the RSMP core schema and cannot be used as an SXL key.
+Per-site configuration follows the supervisor-side site schema (`lib/rsmp/options/schemas/supervisor_site.json`). Each named site inherits the top-level `default` settings, including SXL versions and outbound endpoints. A site can replace the `sxls` map or the endpoint list. For unlisted site IDs, `sites.default` overrides the top-level defaults. The SXL name `core` is reserved for the RSMP core schema and cannot be used as an SXL key.
 
 For supervisors, `server` is the default and listens on `ip`/`port`. A supervisor in `client` role connects out to the endpoints listed under each configured site. The outbound endpoint list uses the existing `supervisors` key in the per-site settings:
 
