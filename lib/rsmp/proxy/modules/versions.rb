@@ -49,6 +49,11 @@ module RSMP
           configured_sxls.first
         end
 
+        def compatible_sxl_versions(sxl, core = core_version)
+          versions = sxl['versions'] || [sxl.fetch('version')]
+          versions.select { |version| RSMP::Schema.sxl_supports_core?(sxl.fetch('name'), version, core) }
+        end
+
         def sxl_request_items
           configured_sxls.map do |sxl|
             version = sxl['version']

@@ -187,15 +187,7 @@ module RSMP
         @accepted_sxls, @rejected_sxls = message.sxls.partition { |item| item['status'] == 'ok' }
         @use_alarms = message.attributes.fetch('useAlarms', true)
       else
-        primary = @sxls.first
-        raise HandshakeError, 'Legacy Version response received, but no SXL is configured' unless primary
-
-        returned = message.attribute('SXL')
-        unless RSMP::Schema.sanitize_version(returned) == primary['version']
-          raise HandshakeError, "Supervisor returned SXL #{returned}, but the site offered #{primary['version']}"
-        end
-
-        @accepted_sxls = [primary]
+        @accepted_sxls = [accepted_legacy_sxl(message)]
         @rejected_sxls = []
       end
       build_sxl_interfaces
@@ -206,6 +198,19 @@ module RSMP
     end
 
     private
+
+    def accepted_legacy_sxl(message)
+      primary = @sxls.first
+      raise HandshakeError, 'Legacy Version response received, but no SXL is configured' unless primary
+
+      returned = message.attribute('SXL')
+      unless RSMP::Schema.sanitize_version(returned) == primary['version']
+        raise HandshakeError, "Supervisor returned SXL #{returned}, but the site offered #{primary['version']}"
+      end
+
+      validate_sxl_core!(primary)
+      primary
+    end
 
     def release_connection
       prune_unbuffered_status_subscriptions

@@ -435,15 +435,15 @@ describe RSMP::Proxy do
     with "Core #{version} initial Version validation" do
       let(:version_attributes) do
         { 'RSMP' => [{ 'vers' => '3.3.0' }, { 'vers' => version }],
-          'SXL' => '1.3.0', 'siteId' => [{ 'sId' => 'TLC001' }] }
+          'SXL' => '1.0.15', 'siteId' => [{ 'sId' => 'TLC001' }] }
       end
 
-      def negotiating_proxy(direction, version)
+      def negotiating_proxy(direction, version, tlc: '1.0.15')
         connection = if direction == 'Request'
                        build_site_proxy(core_version: nil, state: :connected, version_determined: false, session_closed: false,
-                                        settings: { 'core_version' => version, 'sxls' => { 'tlc' => '1.3.0' } })
+                                        settings: { 'core_version' => version, 'sxls' => { 'tlc' => tlc } })
                      else
-                       site = build_site(core_version: version, 'sxls' => { 'tlc' => ['1.3.0', '1.2.1'] })
+                       site = build_site(core_version: version, 'sxls' => { 'tlc' => [tlc, '1.2.1'] })
                        build_supervisor_proxy(site, core_version: nil, state: :connected, version_determined: false, session_closed: false)
                      end
         connection.setup_site_settings if direction == 'Request'
@@ -451,12 +451,16 @@ describe RSMP::Proxy do
         connection
       end
 
-      it 'accepts a two-part Response SXL matching the offered version' do
-        connection = negotiating_proxy('Response', version)
-        message = RSMP::Version.new(version_attributes.merge('SXL' => '1.3'))
+      it 'accepts a two-part Response SXL only when the offered version supports Core' do
+        connection = negotiating_proxy('Response', version, tlc: '1.2.0')
+        message = RSMP::Version.new(version_attributes.merge('SXL' => '1.2'))
+        if Gem::Version.new(version) < Gem::Version.new('3.2.0')
+          expect(connection.process_packet(message.attributes.to_json).failure?).to be == true
+          next
+        end
 
         expect(connection.process_packet(JSON.generate(message.attributes)).success?).to be == true
-        expect(connection.accepted_sxls.first['version']).to be == '1.3.0'
+        expect(connection.accepted_sxls.first['version']).to be == '1.2.0'
       end
 
       %w[Request Response].each do |direction|
@@ -481,7 +485,7 @@ describe RSMP::Proxy do
           result = connection.process_packet(JSON.generate(message.attributes))
           expect(result.success?).to be == true
           expect(connection.core_version).to be == version
-          expect(connection.accepted_sxls.first['version']).to be == '1.3.0'
+          expect(connection.accepted_sxls.first['version']).to be == '1.0.15'
         end
 
         it "rejects malformed fields in a #{direction} before legacy handlers access them" do

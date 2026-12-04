@@ -116,6 +116,11 @@ SXL responses use `ok`, `unsupported`, `mismatch` and `expected`. Only `ok` enab
 an SXL, at the exact offered version. `supported` is diagnostic and does not trigger
 fallback. A connection can become ready even if no SXL is accepted.
 
+Every accepted SXL must support the selected Core version according to its `minimum_core_version`.
+With a pinned Core and no explicit SXL setting, the default is the newest compatible bundled TLC.
+For legacy version lists, the site starts with the first compatible configured version. A supervisor
+rejects an incompatible legacy offer and includes a hint only when it has a compatible alternative.
+
 Set `use_alarms: false` in the supervisor's `default` or per-site configuration to
 disable every Alarm message in both directions on a 3.3.0 connection. The default
 is true.

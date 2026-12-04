@@ -396,11 +396,12 @@ describe RSMP::Supervisor do
     end
 
     it 'validates initial messages with correct core version' do
+      sxl_version = '1.0.15'
+      supervisor_settings['default']['sxls'] = { 'tlc' => sxl_version }
       with_async_context(context: lambda {
         supervisor.start
       }) do |_task|
         core_version = '3.1.3'
-        sxl_version = RSMP::Schema.latest_version(:tlc).to_s
 
         protocol = site_connect
         protocol.write_lines %({"mType":"rSMsg","type":"Version","RSMP":[{"vers":"#{core_version}"}],"siteId":[{"sId":"RN+SI0001"}],"SXL":"#{sxl_version}","mId":"8db00f0a-4124-406f-b3f9-ceb0dbe4aeb6"})

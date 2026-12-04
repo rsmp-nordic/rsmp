@@ -38,10 +38,6 @@ module RSMP
         [{ 'ip' => '127.0.0.1', 'port' => 12_111 }]
       end
 
-      def default_sxls
-        { 'tlc' => RSMP::Schema.latest_version(:tlc) }
-      end
-
       def default_intervals
         super.merge('timer' => 0.1)
       end
@@ -52,6 +48,7 @@ module RSMP
 
       def apply_defaults(options)
         defaults = defaults()
+        defaults['sxls'] = default_sxls(options['core_version']) unless options.key?('sxls')
         defaults['components'] = {} if options['core_version'] == '3.3.0' && options.key?('components')
         defaults['components']['main'] = options['components']['main'] if options.dig('components', 'main')
         data = defaults.deep_merge(options)

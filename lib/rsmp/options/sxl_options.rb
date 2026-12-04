@@ -3,6 +3,14 @@ module RSMP
   module SxlOptions
     private
 
+    def default_sxls(core = nil)
+      core = Schema.normalize_core_version(core)
+      version = Schema.versions(:tlc).reverse_each.find { |tlc| !core || Schema.sxl_supports_core?(:tlc, tlc, core) }
+      raise ConfigurationError, "No bundled TLC SXL supports Core #{core}" unless version
+
+      { 'tlc' => version }
+    end
+
     def normalize_sxls(value)
       case value
       when Hash

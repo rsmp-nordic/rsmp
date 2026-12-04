@@ -55,6 +55,8 @@ module RSMP
           case item['status']
           when 'ok'
             raise HandshakeError, 'SXL version must match the request exactly' unless valid_sxl_response?(item)
+
+            validate_sxl_core!(item)
           when 'expected'
             raise HandshakeError, 'Expected SXL was offered' if names.include?(item['name'])
           when 'mismatch'
@@ -63,6 +65,12 @@ module RSMP
               raise HandshakeError, 'Supported SXL versions must be sorted'
             end
           end
+        end
+
+        def validate_sxl_core!(sxl)
+          return if RSMP::Schema.sxl_supports_core?(sxl.fetch('name'), sxl.fetch('version'), core_version)
+
+          raise HandshakeError, "SXL #{sxl['name']} #{sxl['version']} does not support Core #{core_version}"
         end
 
         def valid_sxl_response?(accepted)

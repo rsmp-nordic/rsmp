@@ -816,3 +816,4 @@ Initial release.
 - Derive Core 3.3 aggregate alarm bits from active alarm priorities while preserving legacy component flags.
 - Apply version-specific acknowledgement rules before negotiation and correlate malformed initial Version messages.
 - Apply inherited supervisor site settings consistently during validation, incoming admission and outbound connection setup.
+- Enforce SXL minimum Core versions during negotiation, including legacy downgrade and hint selection.

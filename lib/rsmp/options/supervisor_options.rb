@@ -9,9 +9,7 @@ module RSMP
           'connection_role' => 'server',
           'ips' => 'all',
           'default' => {
-            'sxls' => {
-              'tlc' => RSMP::Schema.latest_version(:tlc)
-            },
+            'sxls' => default_sxls,
             'intervals' => default_intervals,
             'timeouts' => default_timeouts.merge('command' => 10, 'status_response' => 10)
           }
@@ -28,6 +26,20 @@ module RSMP
       end
 
       private
+
+      def apply_defaults(options)
+        config = super
+        return config if options.dig('default', 'sxls')
+
+        base = config.fetch('default')
+        base['sxls'] = default_sxls(base['core_version'])
+        config.fetch('sites', {}).each_value do |site|
+          next unless site.key?('core_version') && !site.key?('sxls')
+
+          site['sxls'] = default_sxls(site['core_version'])
+        end
+        config
+      end
 
       def validate_effective!(config)
         sites = config.fetch('sites', {}).keys.to_h { |id| [id, self.class.settings_for_site(config, id)] }

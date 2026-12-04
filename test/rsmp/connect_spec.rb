@@ -145,6 +145,7 @@ describe 'Connecting' do
   end
 
   def start_reconnecting_site
+    config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.2.1' }
     config[:site_settings]['core_version'] = '3.2.2'
     config[:site_settings]['intervals'] = { 'reconnect' => 0.01 }
     supervisor.start
@@ -153,7 +154,8 @@ describe 'Connecting' do
   end
 
   it 'completes the mandatory handshake with periodic watchdogs and retries disabled' do
-    settings = { 'core_version' => '3.2.2', 'intervals' => { 'watchdog' => false, 'reconnect' => false } }
+    settings = { 'core_version' => '3.2.2', 'sxls' => { 'tlc' => '1.2.1' },
+                 'intervals' => { 'watchdog' => false, 'reconnect' => false } }
     config[:site_settings].merge!(settings)
     config[:supervisor_settings]['default'].merge!(settings)
     supervisor.start
@@ -371,9 +373,9 @@ describe 'Connecting' do
   %w[3.1.2 3.1.3 3.1.4 3.1.5 3.2.0 3.2.1 3.2.2].each do |version|
     it "preserves the legacy handshake for Core #{version}" do
       config[:site_settings]['core_version'] = version
-      config[:site_settings]['sxls'] = { 'tlc' => '1.2.1' }
+      config[:site_settings]['sxls'] = { 'tlc' => '1.0.15' }
       config[:supervisor_settings]['default']['core_version'] = version
-      config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.2.1' }
+      config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.0.15' }
       with_async_context(context: lambda {
         supervisor.start
         supervisor.ready_condition.wait

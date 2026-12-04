@@ -20,6 +20,11 @@ module RSMP
       normalized
     end
 
+    def self.sxl_supports_core?(name, version, core)
+      minimum = sxl_metadata(name, version)['minimum_core_version']
+      !minimum || Gem::Version.new(core) >= Gem::Version.new(minimum)
+    end
+
     def self.strict_version?(version)
       version.is_a?(String) && STRICT_VERSION_PATTERN.match?(version)
     end
