@@ -823,3 +823,4 @@ Initial release.
 - Refresh the TLC 1.3.0 draft descriptions and verify the pinned source revision and digest on refresh.
 - Require positive whole-second signal plan cycles and enforce the M0018 command range of 1–255 seconds.
 - Advance controller timeouts, startup and priorities on every tick, including when the plan counter stays at zero.
+- Apply M0001 timeouts in minutes, replace the previous deadline and reject unsupported intersection targets.

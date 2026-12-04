@@ -90,7 +90,7 @@ module RSMP
       def validate_command(code, arguments)
         super
         case code
-        when 'M0001' then validate_functional_position(arguments['status'])
+        when 'M0001' then validate_mode_command(arguments)
         when 'M0006', 'M0019' then input_number(arguments)
         when 'M0013' then input_changes(arguments)
         when 'M0022' then validate_priority_request(arguments)

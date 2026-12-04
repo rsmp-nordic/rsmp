@@ -29,8 +29,6 @@ module RSMP
           return unless now >= @functional_position_timeout
 
           switch_functional_position @previous_functional_position, reverting: true, source: 'calendar_clock'
-          @functional_position_timeout = nil
-          @previous_functional_position = nil
         end
 
         def dark?
@@ -49,19 +47,17 @@ module RSMP
         def handle_m0001(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
 
-          # timeout is specified in minutes, but we take 1 to mean 1s
-          # this is not according to the curent rsmp spec, but is done
-          # to speed up testing
-          timeout = arg['timeout'].to_i
-          if timeout == 1
-            timeout = 1
-          else
-            timeout *= 60
-          end
-
+          validate_mode_command(arg)
           switch_functional_position arg['status'],
-                                     timeout: timeout,
+                                     timeout: arg['timeout'].to_i * 60,
                                      source: 'forced'
+        end
+
+        def validate_mode_command(arg)
+          validate_functional_position(arg['status'])
+          return if [0, 1].include?(arg['intersection'].to_i)
+
+          raise MessageRejected, "Unknown intersection #{arg['intersection']}"
         end
 
         # M0007 - Set fixed time control
@@ -236,13 +232,13 @@ module RSMP
             log "Reverting to functional position #{mode} after timeout", level: :info
           elsif timeout&.positive?
             log "Switching to functional position #{mode} with timeout #{(timeout / 60).round(1)}min", level: :info
-            @previous_functional_position = @function_position
-            now = clock.now
-            @functional_position_timeout = now + timeout
           else
             log "Switching to functional position #{mode}", level: :info
           end
-          initiate_startup_sequence if (mode == 'NormalControl') && (@function_position != 'NormalControl')
+          previous = @function_position
+          initiate_startup_sequence if mode == 'NormalControl' && previous != mode
+          @functional_position_timeout = timeout&.positive? ? clock.now + timeout : nil
+          @previous_functional_position = @functional_position_timeout && previous
           @function_position = mode
           @function_position_source = source
           # Update signal group states immediately to reflect new functional position

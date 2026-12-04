@@ -26,6 +26,37 @@ describe 'TLC command acceptance' do
                                                             status: seconds, plan: plan, securityCode: code).to_a)
   end
 
+  def mode_request(position, **)
+    args = RSMP::CommandList.new('M0001', 'setValue', status: position, securityCode: '4321', **)
+    RSMP::CommandRequest.new('cId' => site.main.c_id, 'arg' => args.to_a).attributes.to_json
+  end
+
+  it 'reverts a timed mode at the specified minute and clears the deadline on an indefinite replacement' do
+    proxy, = peer
+    now = Time.utc(2025)
+    mock(site.clock).replace(:now) { now }
+    expect(proxy.process_packet(mode_request('Dark', timeout: '1', intersection: '0')).success?).to be == true
+    site.timer(now + 59)
+    expect(site.main.dark?).to be == true
+    site.timer(now + 60)
+    expect(site.main.normal_control?).to be == true
+    expect(proxy.process_packet(mode_request('Dark', intersection: '1')).success?).to be == true
+    expect(site.main.dark?).to be == true
+    [{ timeout: '0' }, {}].each do |indefinite|
+      proxy.process_packet(mode_request('Dark', timeout: '1'))
+      expect(proxy.process_packet(mode_request('YellowFlash', **indefinite)).success?).to be == true
+      site.timer(now + 120)
+      expect(site.main.yellow_flash?).to be == true
+    end
+  end
+
+  it 'rejects an unsupported intersection before changing the controller mode' do
+    proxy, wire = peer
+    expect(proxy.process_packet(mode_request('Dark', intersection: '2')).failure?).to be == true
+    expect(wire.map { |item| item['type'] }).to be == ['MessageNotAck']
+    expect(site.main.normal_control?).to be == true
+  end
+
   [{ code: '0000' }, { plan: '2' }, { seconds: '0' }, { seconds: '256' }].each do |arguments|
     it "rejects invalid command arguments once (#{arguments})" do
       proxy, wire = peer
