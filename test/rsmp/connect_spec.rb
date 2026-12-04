@@ -161,6 +161,18 @@ describe 'Connecting' do
     end
   end
 
+  it 'keeps established sessions open beyond their readiness deadline' do
+    config[:site_settings]['timeouts'] = { 'ready' => 0.3 }
+    config[:supervisor_settings]['default']['timeouts'] = { 'ready' => 0.3 }
+    with_connected_site do |connection, peer, task|
+      sessions = [connection.session_id, peer.session_id]
+      task.sleep(0.35)
+      expect(connection.ready?).to be == true
+      expect(peer.ready?).to be == true
+      expect([connection.session_id, peer.session_id]).to be == sessions
+    end
+  end
+
   it 'reconnects after a socket write fails while acknowledging a message' do
     with_connected_site do |connection, peer, task|
       session = connection.session_id

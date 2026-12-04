@@ -12,32 +12,14 @@ module RSMP
     end
 
     def run_accepted_connection
-      begin_session
-      self.state = :connected
-      start_reader
-      ended = wait_for_reader
-      close_from_result(ended)
-    ensure
-      close(reason: :internal_failure) if $ERROR_INFO
-      close
+      run_connection_session(accepted: true)
     end
 
     def run_outbound_connection
       loop do
         setup_site_settings
-        connected = connect
-        unless connected.success?
-          publish_connection_attempt_failure(connected.failure)
-          break unless reconnect_delay?
-
-          next
-        end
-        start_reader
-        close_from_result(wait_for_reader)
+        run_connection_session
         break unless reconnect_delay?
-      ensure
-        close(reason: :internal_failure) if $ERROR_INFO
-        close
       end
     end
 

@@ -8,7 +8,7 @@ module RSMP
           remote_hostname = socket.remote_address.ip_address
           remote_ip = socket.remote_address.ip_address
 
-          info = { ip: remote_ip, port: remote_port, hostname: remote_hostname, now: Clock.now }
+          info = { ip: remote_ip, port: remote_port, hostname: remote_hostname, now: Clock.now, accepted_at: Async::Clock.now }
           if accept? socket, info
             accept_connection socket, info
           else
@@ -22,10 +22,15 @@ module RSMP
 
         def report_connection_rejection(error, remote_ip, remote_port)
           log "Rejected connection from #{remote_ip}:#{remote_port}, #{error}", level: :warning
+          code = case error
+                 when HandshakeTimeout then :handshake_timeout
+                 when HandshakeError then :handshake_failed
+                 else :connection_rejected
+                 end
           failure = Failure.new(
-            code: error.is_a?(HandshakeError) ? :handshake_failed : :connection_rejected,
+            code: code,
             message: error.message,
-            source: :peer,
+            source: error.is_a?(HandshakeTimeout) ? :timeout : :peer,
             context: { ip: remote_ip, port: remote_port }
           )
           publish_event(
@@ -92,6 +97,8 @@ module RSMP
             site_id: site_id,
             site_settings: site_settings
           }
+        rescue HandshakeTimeout
+          raise
         rescue HandshakeError => e
           reject_initial_version(protocol, e)
           raise
@@ -148,7 +155,10 @@ module RSMP
 
           authorize_ip info[:ip]
 
-          settings = build_proxy_settings(socket, info)
+          timeout = @supervisor_settings.dig('default', 'timeouts', 'ready')
+          settings = Async::Task.current.with_timeout(timeout, HandshakeTimeout, 'Timed out waiting for Version') do
+            build_proxy_settings(socket, info)
+          end
           id = settings[:site_id]
           proxy = setup_proxy(find_site(id), settings, id)
 

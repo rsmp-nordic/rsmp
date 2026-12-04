@@ -17,6 +17,27 @@ module RSMP
           connect.value!
         end
 
+        def run_connection_session(accepted: false)
+          if accepted
+            begin_session
+            self.state = :connected
+          end
+          accepted_at = @connection_info&.dig(:accepted_at) if accepted
+          with_handshake_deadline(accepted_at) do
+            unless accepted
+              result = connect
+              return publish_connection_attempt_failure(result.failure) if result.failure?
+            end
+            start_reader
+            yield if block_given?
+            close_from_result(wait_for_reader)
+          end
+        rescue HandshakeTimeout => e
+          handshake_timed_out(e)
+        ensure
+          close(reason: $ERROR_INFO ? :internal_failure : :peer_closed)
+        end
+
         def wait_for_reader
           wait_for_session
         end
@@ -115,6 +136,28 @@ module RSMP
         end
 
         private
+
+        def handshake_timed_out(error)
+          failure = Failure.new(code: :handshake_timeout, source: :timeout, message: error.message, cause: error)
+          if session_active?
+            close(reason: :handshake_timeout, failure: failure)
+          else
+            publish_connection_attempt_failure(failure)
+          end
+        end
+
+        def with_handshake_deadline(accepted_at)
+          timeout = @site_settings&.dig('timeouts', 'ready') || Options::DEFAULT_READY_TIMEOUT
+          remaining = accepted_at ? timeout - (Async::Clock.now - accepted_at) : timeout
+          raise HandshakeTimeout, 'Connection establishment timed out' unless remaining.positive?
+
+          @task.with_timeout(remaining, HandshakeTimeout, 'Connection establishment timed out') do |timer|
+            @handshake_timer = timer
+            yield
+          end
+        ensure
+          @handshake_timer = nil
+        end
 
         def publish_connection_end(reason, failure, session_id)
           failure ||= connection_end_failure(reason)

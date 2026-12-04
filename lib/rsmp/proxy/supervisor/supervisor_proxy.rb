@@ -36,32 +36,13 @@ module RSMP
       end
 
       loop do
-        connected = connect
-        unless connected.success?
-          publish_connection_attempt_failure(connected.failure)
-          break unless reconnect_delay?
-
-          next
-        end
-        start_reader
-        start_handshake
-        close_from_result(wait_for_reader)
+        run_connection_session { start_handshake }
         break unless reconnect_delay?
-      ensure
-        close(reason: :internal_failure) if $ERROR_INFO
-        close
       end
     end
 
     def run_accepted_connection
-      begin_session
-      self.state = :connected
-      start_reader
-      start_handshake
-      close_from_result(wait_for_reader)
-    ensure
-      close(reason: :internal_failure) if $ERROR_INFO
-      close
+      run_connection_session(accepted: true) { start_handshake }
     end
 
     def close(...)

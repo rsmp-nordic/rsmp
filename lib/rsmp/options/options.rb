@@ -7,6 +7,7 @@ module RSMP
   class Options
     include SxlOptions
 
+    DEFAULT_READY_TIMEOUT = 30
     SCHEMAS_PATH = File.expand_path('schemas', __dir__)
 
     attr_reader :data, :log_settings, :source

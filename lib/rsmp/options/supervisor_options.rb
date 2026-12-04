@@ -16,6 +16,7 @@ module RSMP
               'watchdog' => 1
             },
             'timeouts' => {
+              'ready' => DEFAULT_READY_TIMEOUT,
               'watchdog' => 2,
               'acknowledgement' => 2,
               'command' => 10,

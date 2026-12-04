@@ -117,6 +117,12 @@ Set `use_alarms: false` in the supervisor's `default` or per-site configuration 
 disable every Alarm message in both directions on a 3.3.0 connection. The default
 is true.
 
+The `timeouts.ready` setting gives each connection 30 seconds by default to
+reach the ready state. For an incoming supervisor connection, the default site
+settings bound the wait for the first Version frame. Once the site is identified,
+its configured deadline is measured from the original accept time. A timeout
+closes the session and emits a failure with code `handshake_timeout`.
+
 The 3.3.0 handshake ends with ComponentList followed by a site-wide AggregatedStatus.
 Readiness follows acknowledgement of that status; either MessageAck or MessageNotAck
 completes this step. The initial status is mandatory even with `send_after_connect: false`.

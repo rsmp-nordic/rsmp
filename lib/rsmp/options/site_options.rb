@@ -47,7 +47,7 @@ module RSMP
       end
 
       def default_timeouts
-        { 'watchdog' => 2, 'acknowledgement' => 2 }
+        { 'ready' => DEFAULT_READY_TIMEOUT, 'watchdog' => 2, 'acknowledgement' => 2 }
       end
 
       def default_components

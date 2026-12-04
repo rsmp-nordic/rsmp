@@ -783,3 +783,4 @@ Initial release.
 - Validate alarm return names and values against the alarm code in every bundled TLC schema.
 - Enforce SXL numeric bounds on wire numbers, numeric strings and lists, and validate base64 fields.
 - Isolate message arguments during encoding and preserve immutable request and collection evidence.
+- Bound connection establishment with the configured ready timeout in both connection roles.

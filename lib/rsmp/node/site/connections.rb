@@ -68,7 +68,7 @@ module RSMP
         socket: socket,
         stream: stream,
         protocol: build_protocol(stream),
-        info: { ip: remote_ip, port: remote_port, hostname: remote_ip, now: Clock.now }
+        info: { ip: remote_ip, port: remote_port, hostname: remote_ip, now: Clock.now, accepted_at: Async::Clock.now }
       )
     end
   end
