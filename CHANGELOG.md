@@ -791,3 +791,4 @@ Initial release.
 - Restart the TLC only after successfully writing the requesting peer’s command response.
 - Isolate deferred message notifications across fibers and preserve their order in nested operations.
 - Persist site event queues per supervisor and preserve FIFO order across interrupted replay and restarts.
+- Measure ACK deadlines from transmission and use monotonic time for watchdogs, subscriptions and timer scheduling.

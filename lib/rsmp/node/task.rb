@@ -56,6 +56,17 @@ module RSMP
 
     def stop_subtasks; end
 
+    def each_tick(task, interval)
+      next_tick = Async::Clock.now
+      loop do
+        yield Async::Clock.now
+        next_tick += interval
+        now = Async::Clock.now
+        next_tick = now + interval if next_tick < now
+        task.sleep(next_tick - now)
+      end
+    end
+
     def stop_task
       task = @task
       return unless task&.running?

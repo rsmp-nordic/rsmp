@@ -183,14 +183,7 @@ module RSMP
     end
 
     def run_status_timer(task, interval)
-      next_time = Time.now.to_f
-      loop do
-        now = Clock.now
-        tick_status_subscriptions now
-        next_time += interval
-        duration = [next_time - Time.now.to_f, 0].max
-        task.sleep duration
-      end
+      each_tick(task, interval) { |now| tick_status_subscriptions(now) }
     end
 
     def tick_status_subscriptions(now)

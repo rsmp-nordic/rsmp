@@ -93,21 +93,7 @@ module RSMP
       end
 
       def run_tlc_timer(task)
-        next_time = Time.now.to_f
-        loop do
-          timer(@clock.now)
-          # adjust sleep duration to avoid drift. so wake up always happens on the
-          # same fractional second.
-          # note that Time.now is not monotonic. If the clock is changed,
-          # either manaully or via NTP, the sleep interval might jump.
-          # an alternative is to use ::Process.clock_gettime(::Process::CLOCK_MONOTONIC),
-          # to get the current time. this ensures a constant interval, but
-          # if the clock is changed, the wake up would then happen on a different
-          # fractional second
-          next_time += @interval
-          duration = [next_time - Time.now.to_f, 0].max
-          task.sleep duration
-        end
+        each_tick(task, @interval) { timer(@clock.now) }
       end
 
       def stop_tlc_timer

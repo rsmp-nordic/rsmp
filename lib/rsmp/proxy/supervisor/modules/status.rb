@@ -77,7 +77,7 @@ module RSMP
           component_id = message.attributes['cId']
           @status_subscriptions[component_id] ||= {}
           update_list[component_id] ||= {}
-          now = Time.now
+          now = Async::Clock.now
           subs = @status_subscriptions[component_id]
 
           message.attributes['sS'].each do |arg|
@@ -109,12 +109,13 @@ module RSMP
 
         def update_core_3_3_subscriptions(id, args, values, subs)
           updates = { id => {} }
+          now = Async::Clock.now
           values.each_with_index do |value, index|
             arg = args[index]
             if %w[unknown undefined].include?(value['q'])
               remove_status_subscription(subs, arg)
             else
-              add_status_subscription(id, subs, updates, arg, Time.now)
+              add_status_subscription(id, subs, updates, arg, now)
             end
           end
         end

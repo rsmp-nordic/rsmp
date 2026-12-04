@@ -1,3 +1,4 @@
+require 'timecop'
 require_relative '../support/proxy_helper'
 require_relative '../support/site_proxy_stub'
 
@@ -255,15 +256,33 @@ describe RSMP::Proxy do
   end
 
   with 'timer termination' do
+    it 'keeps watchdog timing independent of the timestamps sent on the wire' do
+      site = build_site(core_version: '3.2.2')
+      peer = build_supervisor_proxy(site, core_version: '3.2.2')
+      started = Async::Clock.now
+      Timecop.freeze(Time.utc(2001)) do
+        peer.start_watchdog
+        peer.send_watchdog
+        peer.process_watchdog(RSMP::Watchdog.new('wTs' => site.clock.to_s))
+      end
+      Timecop.freeze(Time.utc(2099)) do
+        peer.watchdog_send_timer(started + 0.1)
+        expect(peer.check_watchdog_timeout(started + 0.1)).to be_nil
+        peer.watchdog_send_timer(Async::Clock.now + 3)
+      end
+      timestamps = messages(peer).select { |message| message['type'] == 'Watchdog' }.map { |message| message['wTs'] }
+      expect(timestamps).to be == %w[2001-01-01T00:00:00.000Z 2099-01-01T00:00:00.000Z]
+    end
+
     it 'returns a missing acknowledgement failure without closing from the timer task' do
-      message = Struct.new(:timestamp, :type, :m_id_short).new(0, 'Watchdog', '1234')
+      message = RSMP::Watchdog.new
       proxy.instance_variable_set(:@site_settings, { 'timeouts' => { 'acknowledgement' => 0.5 } })
-      proxy.instance_variable_set(:@awaiting_acknowledgement, 'id' => message)
+      proxy.expect_acknowledgement(message)
       proxy.define_singleton_method(:log) { |_message, **_options| nil }
       proxy.define_singleton_method(:distribute_event) { |_event| nil }
       proxy.define_singleton_method(:close) { |**| raise 'timer must not own connection teardown' }
 
-      result = proxy.check_ack_timeout(1)
+      result = proxy.check_ack_timeout(Async::Clock.now + 1)
 
       expect(result.failure?).to be == true
       expect(result.failure.code).to be == :missing_acknowledgement
@@ -1189,6 +1208,25 @@ describe RSMP::Proxy do
   end
 
   with 'acknowledgement tracking during writes' do
+    it 'measures ACK expiry from the start of transmission even if the wall clock changes' do
+      site = build_site(core_version: '3.2.2')
+      peer = build_supervisor_proxy(site, core_version: '3.2.2')
+      message = Timecop.freeze(Time.utc(2001)) { RSMP::Watchdog.new('wTs' => site.clock.to_s) }
+      before = Async::Clock.now
+      peer.send_message!(message)
+      after = Async::Clock.now
+      timeout = peer.site_settings['timeouts']['acknowledgement']
+
+      Timecop.freeze(Time.utc(2099)) do
+        expect(peer.check_ack_timeout(before + timeout).success?).to be == true
+      end
+      Timecop.freeze(Time.utc(1999)) do
+        failure = peer.check_ack_timeout(after + timeout + 1).failure
+        expect(failure.code).to be == :missing_acknowledgement
+        expect(failure.context[:message]).to be == message
+      end
+    end
+
     it 'recognizes a Watchdog ACK received before the write returns' do
       site = build_site(core_version: '3.3.0')
       connection = build_supervisor_proxy(site, core_version: '3.3.0')
@@ -1203,7 +1241,7 @@ describe RSMP::Proxy do
       connection.send_message!(watchdog)
 
       expect(acknowledgement.original).to be == watchdog
-      deadline = watchdog.timestamp + connection.site_settings['timeouts']['acknowledgement']
+      deadline = Async::Clock.now + connection.site_settings['timeouts']['acknowledgement']
       expect(connection.check_ack_timeout(deadline + 1).success?).to be == true
     end
   end

@@ -38,7 +38,7 @@ module RSMP
           end
         end
 
-        def send_watchdog(now = Clock.now)
+        def send_watchdog(now = Async::Clock.now)
           message = RSMP::Watchdog.new({ 'wTs' => clock.to_s })
           send_generated_message message
           @latest_watchdog_send_at = now
@@ -70,7 +70,7 @@ module RSMP
 
         def process_watchdog(message)
           log "Received #{message.type}", message: message, level: :log
-          @latest_watchdog_received = Clock.now
+          @latest_watchdog_received = Async::Clock.now
           acknowledge message
         end
       end

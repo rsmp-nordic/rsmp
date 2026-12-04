@@ -72,7 +72,7 @@ module RSMP
           id = session_id
           # A peer can acknowledge while write_lines is still yielding.
           pending = @awaiting_acknowledgement
-          expect_acknowledgement(message)
+          entry = expect_acknowledgement(message)
           @protocol.write_lines(message.json)
           written = true
           Result.success(message)
@@ -82,7 +82,7 @@ module RSMP
         rescue IOError, SystemCallError => e
           failed_write(message, id, e)
         ensure
-          pending.delete(message.m_id) if !written && pending[message.m_id].equal?(message)
+          pending.delete(message.m_id) if !written && entry && pending[message.m_id].equal?(entry)
         end
 
         def recover_write_failure(message, result, buffer:)
