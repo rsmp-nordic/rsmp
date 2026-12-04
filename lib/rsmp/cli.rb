@@ -253,10 +253,11 @@ module RSMP
     end
 
     def run_site(site_class, settings, log_settings)
+      logger = Logger.new(log_settings)
       Sync do |task|
         task.annotate 'cli'
         loop do
-          site = site_class.new(site_settings: settings, log_settings: log_settings)
+          site = site_class.new(site_settings: settings, logger: logger)
           site.start
           termination = site.wait
           break unless termination&.success? && termination.value.reason == :restart
@@ -264,6 +265,8 @@ module RSMP
           site.stop
         end
       end
+    ensure
+      logger&.close
     end
 
     def run_node_command
@@ -305,12 +308,15 @@ module RSMP
     end
 
     def run_supervisor(settings, log_settings)
+      logger = Logger.new(log_settings)
       Sync do |task|
         task.annotate 'cli'
-        supervisor = RSMP::Supervisor.new(supervisor_settings: settings, log_settings: log_settings)
+        supervisor = RSMP::Supervisor.new(supervisor_settings: settings, logger: logger)
         supervisor.start
         supervisor.wait
       end
+    ensure
+      logger&.close
     end
 
     # avoid Thor returnin 0 on failures, see
