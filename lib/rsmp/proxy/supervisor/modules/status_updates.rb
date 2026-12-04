@@ -45,12 +45,12 @@ module RSMP
             by_code = @status_subscriptions[id]
             next unless by_code
 
-            if core_3_3_0_or_newer? && !@site.components.key?(id)
+            component = @site.find_component(id, build: false)
+            unless component
               @status_subscriptions.delete(id)
               next
             end
 
-            component = @site.find_component(id)
             samples = due_component_samples(component, by_code, now)
             deliver_status_samples(id, component, samples, now) unless samples.empty?
           end

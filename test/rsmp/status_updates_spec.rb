@@ -32,6 +32,30 @@ describe 'Site status updates' do
     expect(peer.method(:process_status_unsubcribe)).to be == peer.method(:process_status_unsubscribe)
   end
 
+  it 'keeps other legacy subscribers running after rejection and component removal' do
+    active, component = status_peer('3.2.2')
+    site = active.site
+    other = build_supervisor_proxy(site, core_version: '3.2.2').tap(&:build_sxl_interfaces)
+    site.proxies.push(other, active)
+    component.define_singleton_method(:get_status) { |*| %w[A recent] }
+    start = subscribe(active, '1', false)
+    arg = { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '1', 'sOc' => false }
+    missing = RSMP::StatusSubscribe.new('cId' => 'missing', 'sS' => [arg])
+    other.apply_nts_message_attributes(missing)
+    expect(other.process_packet(missing.attributes.to_json).failure?).to be == true
+    expect(messages(other).map { |reply| reply.values_at('type', 'oMId') }).to be == [['MessageNotAck', missing.m_id]]
+    expect(other.get_status_subscribe_interval('missing', 'S0001', 'signalgroupstatus')).to be_nil
+
+    temporary = RSMP::Component.new(node: site, id: 'temporary')
+    temporary.define_singleton_method(:get_status) { |*| %w[B recent] }
+    site.add_component(temporary)
+    other.process_status_subscribe(RSMP::StatusSubscribe.new('cId' => 'temporary', 'sS' => [arg]))
+    site.remove_component('temporary')
+    site.tick_status_subscriptions(start + 2)
+    expect(other.get_status_subscribe_interval('temporary', 'S0001', 'signalgroupstatus')).to be_nil
+    expect(updates(active)).to be == %w[A A]
+  end
+
   %w[3.1.4 3.2.2 3.3.0].each do |version|
     it "sends a quality change with an unchanged value once on Core #{version}" do
       peer, component = status_peer(version)
