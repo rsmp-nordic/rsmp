@@ -243,13 +243,11 @@ describe RSMP::TLC::SupervisorInterface do
       expect(result.failure.code).to be == :not_ready
     end
 
-    it 'raises error when main component is missing for set_timeplan' do
+    it 'reports a missing default component when setting a time plan' do
       connection_proxy.instance_variable_set(:@main, nil)
       connection_proxy.instance_variable_set(:@state, :ready)
 
-      expect do
-        proxy.set_timeplan(3, within: 1)
-      end.to raise_exception(RuntimeError, message: be == 'TLC main component not found')
+      expect(proxy.set_timeplan(3, within: 1).failure.code).to be == :missing_component
     end
 
     it 'validates proxy is ready before request_status' do

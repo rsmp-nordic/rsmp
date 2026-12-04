@@ -43,7 +43,7 @@ module RSMP
         ]
         status_list.each { |item| item['sOc'] = true } if use_soc?
 
-        raise 'TLC main component not found' unless main
+        return proxy.missing_component_result unless main
 
         subscribe_to_status status_list, component: main.c_id
       end

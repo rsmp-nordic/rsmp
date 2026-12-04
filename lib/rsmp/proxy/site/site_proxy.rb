@@ -132,6 +132,10 @@ module RSMP
       validate_ready(action).value!
     end
 
+    def missing_component_result
+      Result.failure(:missing_component, source: :local, message: 'Site has no main component. Supply a component ID.')
+    end
+
     def version_acknowledged; end
 
     def site_ids_changed

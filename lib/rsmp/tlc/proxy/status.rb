@@ -26,7 +26,9 @@ module RSMP
           readiness = validate_ready 'wait for status'
           return readiness if readiness.failure?
 
-          component_id ||= main.c_id
+          component_id ||= main&.c_id
+          return proxy.missing_component_result unless component_id
+
           timeout ||= @timeouts['command']
 
           subscribe_list = status_list.map do |item|

@@ -30,7 +30,7 @@ module RSMP
           readiness = validate_ready 'set trigger level'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 

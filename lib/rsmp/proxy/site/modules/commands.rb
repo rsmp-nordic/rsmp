@@ -8,7 +8,9 @@ module RSMP
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id = RSMP::Message.make_m_id
           message = RSMP::CommandRequest.new({
                                                'cId' => component,
@@ -28,7 +30,9 @@ module RSMP
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id = RSMP::Message.make_m_id
           collector_list = command_collector_list(command_list)
           collector_list.each { |item| item['age'] = 'recent' } if require_recent

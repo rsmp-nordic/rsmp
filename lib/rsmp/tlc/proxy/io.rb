@@ -9,7 +9,7 @@ module RSMP
           readiness = validate_ready 'set input'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -41,7 +41,7 @@ module RSMP
           readiness = validate_ready 'set inputs'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -68,7 +68,7 @@ module RSMP
           readiness = validate_ready 'force input'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           command_list = force_input_command_list(input, status, value)
           confirm_status = force_input_confirm_status(input, status, value)
@@ -84,7 +84,7 @@ module RSMP
           readiness = validate_ready 'force output'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           send_command_and_collect(force_output_command_list(output, status, value), within: within)
         end
