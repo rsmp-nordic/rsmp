@@ -5,7 +5,6 @@ module RSMP
       class Resolver
         def initialize(catalogue)
           @catalogue = catalogue
-          @diagnostics = []
         end
 
         def resolve(root_requirements)
@@ -16,33 +15,34 @@ module RSMP
           end
           raise Error, 'At least one root SXL is required' if constraints.empty?
 
-          solution = search({}, constraints)
+          diagnostics = []
+          solution = search({}, constraints, diagnostics)
           return sorted(solution.values) if solution
 
-          detail = @diagnostics.uniq.first(3).join('; ')
+          detail = diagnostics.uniq.first(3).join('; ')
           raise Error, "Cannot resolve SXL dependencies#{": #{detail}" unless detail.empty?}"
         end
 
         private
 
-        def search(selected, constraints)
-          return nil unless selected_versions_valid?(selected, constraints)
+        def search(selected, constraints, diagnostics)
+          return nil unless selected_versions_valid?(selected, constraints, diagnostics)
 
           unresolved = NaturalSort.sort(constraints.keys.reject { |name| selected.key?(name) })
           return selected if unresolved.empty?
 
           name = unresolved.first
           candidates = @catalogue.candidates(name, constraints[name])
-          record_missing_candidate(name, constraints[name]) if candidates.empty?
+          diagnostics << missing_candidate_reason(name, constraints[name]) if candidates.empty?
 
           candidates.each do |document|
-            solution = search_candidate(name, document, selected, constraints)
+            solution = search_candidate(name, document, selected, constraints, diagnostics)
             return solution if solution
           end
           nil
         end
 
-        def search_candidate(name, document, selected, constraints)
+        def search_candidate(name, document, selected, constraints, diagnostics)
           next_selected = selected.merge(name => document)
           next_constraints = copy_constraints(constraints)
           document.dependencies.each_pair do |dependency_name, requirement|
@@ -51,31 +51,31 @@ module RSMP
 
           cycle = DependencyGraph.cycle(next_selected.values)
           if cycle
-            @diagnostics << "cyclic dependency #{cycle.join(' -> ')}"
+            diagnostics << "cyclic dependency #{cycle.join(' -> ')}"
             return nil
           end
 
-          search(next_selected, next_constraints)
+          search(next_selected, next_constraints, diagnostics)
         end
 
-        def selected_versions_valid?(selected, constraints)
+        def selected_versions_valid?(selected, constraints, diagnostics)
           selected.each_pair do |name, document|
             next if constraints[name].all? { |requirement| requirement.satisfied_by?(document.version) }
 
             requirements = constraints[name].map(&:source).join(', ')
-            @diagnostics << "#{name} #{document.version_string} does not satisfy #{requirements}"
+            diagnostics << "#{name} #{document.version_string} does not satisfy #{requirements}"
             return false
           end
           true
         end
 
-        def record_missing_candidate(name, requirements)
+        def missing_candidate_reason(name, requirements)
           available = @catalogue.versions(name)
           if available.empty?
-            @diagnostics << "no versions available for #{name}"
+            "no versions available for #{name}"
           else
             expected = requirements.map(&:source).join(', ')
-            @diagnostics << "no version of #{name} satisfies #{expected} (available: #{available.join(', ')})"
+            "no version of #{name} satisfies #{expected} (available: #{available.join(', ')})"
           end
         end
 

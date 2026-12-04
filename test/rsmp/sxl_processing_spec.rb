@@ -29,6 +29,41 @@ describe RSMP::SXL::Processing do
     RSMP::SXL::Processing::VersionRequirement.new(source)
   end
 
+  it 'reports only diagnostics from the current resolution' do
+    resolver = RSMP::SXL::Processing::Resolver.new(RSMP::SXL::Processing::Catalogue.new([]))
+    %w[first second].each do |name|
+      expect { resolver.resolve([[name, requirement('1.0.0')]]) }.to raise_exception(
+        RSMP::SXL::Processing::Error, message: be == "Cannot resolve SXL dependencies: no versions available for #{name}"
+      )
+    end
+  end
+
+  it 'publishes a single complete manifest when two writers race and preserves it on a failed overwrite' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'manifest.yaml')
+      manifest = RSMP::SXL::Processing::Manifest
+      start = Queue.new
+      writers = %w[first second].map do |name|
+        Thread.new do
+          start.pop
+          manifest.write(path, { 'winner' => name })
+          name
+        rescue RSMP::SXL::Processing::Error
+          nil
+        end
+      end
+      2.times { start.push(true) }
+      winners = writers.map(&:value).compact
+      expect(winners.size).to be == 1
+      expect(Psych.safe_load_file(path)).to be == { 'winner' => winners.first }
+      expect { manifest.write(path, Object.new, force: true) }.to raise_exception(Psych::DisallowedClass)
+      expect(Psych.safe_load_file(path)).to be == { 'winner' => winners.first }
+      manifest.write(path, { 'replacement' => true }, force: true)
+      expect(Psych.safe_load_file(path)).to be == { 'replacement' => true }
+      expect(Dir.children(dir)).to be == ['manifest.yaml']
+    end
+  end
+
   it 'implements exact, comparison, combined, and compatibility requirements' do
     expect(requirement('1.3.1').satisfied_by?('1.3.1')).to be == true
     expect(requirement('>=1.3.0 and <2.0.0').satisfied_by?('1.9.0')).to be == true

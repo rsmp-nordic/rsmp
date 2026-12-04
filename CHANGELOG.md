@@ -841,3 +841,4 @@ Initial release.
 - Return the specified “Incorrect security code” reason when a TLC command supplies invalid credentials.
 - Exit unsuccessfully with a diagnostic on stderr when a site or supervisor fails during CLI startup.
 - Stage and validate all schema versions before replacing the vendored tree, including when upstream paths contain spaces.
+- Publish complete manifests atomically, protect existing output from competing writers and isolate diagnostics per resolution.
