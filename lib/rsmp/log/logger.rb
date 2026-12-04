@@ -136,11 +136,7 @@ module RSMP
     end
 
     def self.shorten_message_id(m_id, length = 4)
-      if m_id
-        m_id[0..(length - 1)].ljust(length)
-      else
-        ' ' * length
-      end
+      Message.shorten_m_id(m_id, length).to_s.ljust(length)
     end
 
     def dump(archive, num: nil)

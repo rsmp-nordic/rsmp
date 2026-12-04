@@ -34,14 +34,18 @@ module RSMP
           return missing_component_result unless component
 
           m_id = RSMP::Message.make_m_id
-          collector_list = command_collector_list(command_list)
-          collector_list.each { |item| item['age'] = 'recent' } if require_recent
           message = RSMP::CommandRequest.new({
                                                'cId' => component,
                                                'arg' => command_list,
                                                'mId' => m_id
                                              })
           apply_nts_message_attributes message
+          unless command_list.is_a?(Array) && command_list.all?(Hash)
+            return invalid_outbound_result(message, 'arg must be an array of command items')
+          end
+
+          collector_list = command_collector_list(command_list)
+          collector_list.each { |item| item['age'] = 'recent' } if require_recent
           collector = CommandResponseCollector.new(self, collector_list, timeout: within, initiator: message,
                                                                          component: component)
           keys = collector_list.map { |item| [:command, component, *item.values_at('cCI', 'n')] }

@@ -110,7 +110,7 @@ module RSMP
     end
 
     def self.shorten_m_id(m_id, length = 4)
-      return nil unless m_id
+      return unless m_id.is_a?(String)
 
       m_id[0..(length - 1)]
     end
@@ -208,11 +208,14 @@ module RSMP
     end
 
     def validate_id?
-      !(@attributes['mId'] =~ /[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}/i).nil?
+      Message.valid_m_id?(@attributes['mId'])
     end
 
-    def valid?
-      true
+    # Without a schema selection, check the envelope against the latest Core.
+    def valid?(schemas = nil)
+      return validate(schemas).valid? if schemas
+
+      Schema.validate_core(attributes, { core: Schema.latest_core_version }, {}).empty?
     end
 
     def generate_json
@@ -382,7 +385,7 @@ module RSMP
     end
 
     def validate_id?
-      true
+      Message.valid_m_id?(@attributes['oMId'])
     end
   end
 

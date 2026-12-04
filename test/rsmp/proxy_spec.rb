@@ -1345,6 +1345,36 @@ describe RSMP::Proxy do
     end
   end
 
+  with 'malformed outbound items' do
+    { RSMP::StatusUpdate => 'sS', RSMP::CommandRequest => 'arg', RSMP::CommandResponse => 'rvs',
+      RSMP::AlarmIssue => 'rvs', RSMP::StatusRequest => 'sS' }.each do |klass, field|
+      it "reports invalid #{klass} item lists as local failures" do
+        peer = build_site_proxy(core_version: '3.3.0')
+        [42, ['bad'], [nil], {}].each do |items|
+          message = klass.new('cId' => 'C1', field => items)
+          result = peer.send_message(message)
+          expect(result.failure.code).to be == :invalid_outbound_message
+          expect(result.failure.context.fetch(:validation).invalid?).to be == true
+        end
+        expect(messages(peer)).to be == []
+      end
+    end
+
+    it 'can log a local validation failure with a non-string message ID' do
+      peer = build_site_proxy(core_version: '3.3.0')
+      peer.instance_variable_set(:@logger, RSMP::Logger.new('stream' => StringIO.new))
+      result = peer.send_message(RSMP::Watchdog.new('mId' => 42, 'wTs' => RSMP::Clock.to_s))
+      expect(result.failure.code).to be == :invalid_outbound_message
+    end
+
+    it 'rejects malformed command collection before installing its collector' do
+      peer = build_site_proxy(core_version: '3.3.0')
+      result = peer.send_command_and_collect([nil], component: 'C1', within: 1)
+      expect(result.failure.code).to be == :invalid_outbound_message
+      expect(messages(peer)).to be == []
+    end
+  end
+
   with 'write failures' do
     let(:site) { build_site(core_version: '3.2.2') }
     let(:connection) { build_supervisor_proxy(site, core_version: '3.2.2', session_closed: false) }
