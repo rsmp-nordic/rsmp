@@ -59,13 +59,10 @@ module RSMP
         @dynamic_bands_timeout = 0
       end
 
-      def timer(_now)
-        # TODO: use monotone timer, to avoid jumps in case the user sets the system time
-        return unless move_cycle_counter
-
-        check_functional_position_timeout
-        @startup_sequence.advance if @startup_sequence.active?
-
+      def timer(now)
+        move_cycle_counter(now)
+        check_functional_position_timeout(now)
+        @startup_sequence.advance(now)
         @signal_groups.each(&:timer)
         @signal_priorities.each(&:timer)
 
@@ -78,10 +75,10 @@ module RSMP
         prune_priorities
       end
 
-      def move_cycle_counter
+      def move_cycle_counter(now = clock.now)
         plan = current_plan
         counter = if plan
-                    Time.now.to_i % plan.cycle_time
+                    now.to_i % plan.cycle_time
                   else
                     0
                   end

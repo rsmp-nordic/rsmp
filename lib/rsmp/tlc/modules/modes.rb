@@ -24,9 +24,9 @@ module RSMP
           @police_key = 0
         end
 
-        def check_functional_position_timeout
+        def check_functional_position_timeout(now = clock.now)
           return unless @functional_position_timeout
-          return unless clock.now >= @functional_position_timeout
+          return unless now >= @functional_position_timeout
 
           switch_functional_position @previous_functional_position, reverting: true, source: 'calendar_clock'
           @functional_position_timeout = nil
