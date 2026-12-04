@@ -784,3 +784,4 @@ Initial release.
 - Enforce SXL numeric bounds on wire numbers, numeric strings and lists, and validate base64 fields.
 - Isolate message arguments during encoding and preserve immutable request and collection evidence.
 - Bound connection establishment with the configured ready timeout in both connection roles.
+- Give alarm matcher tests enough time to exercise matching under scheduler load.
