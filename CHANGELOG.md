@@ -797,3 +797,4 @@ Initial release.
 - Report a missing watchdog once per silent period and rearm detection on recovery or a new connection.
 - Require complete form-feed-delimited frames and bound incoming payload size and assembly time.
 - Report invalid first frames as rejected handshakes and correlate wire rejections only to eligible messages.
+- Bind the supervisor listener to the configured IP address.

@@ -315,7 +315,7 @@ The following lists the top-level supervisor settings and the keys available for
 Top-level supervisor settings
 
 - `port`: integer|string - TCP port the supervisor listens on (default: `12111`).
-- `ip`: string - address to bind to.
+- `ip` sets the listener address in server role and defaults to `0.0.0.0`.
 - `connection_role`: string - `server` to listen for sites, or `client` to connect to configured site endpoints (default: `server`).
 - `ips`: string or array - `'all'` or a list of allowed IP addresses.
 - `site_id`: string - optional site identifier for the supervisor itself.

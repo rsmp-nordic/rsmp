@@ -1,4 +1,23 @@
 describe RSMP::Supervisor do
+  it 'binds the configured listener address' do
+    bound = Async::Promise.new
+    wrapper = IO::Endpoint::Wrapper.new
+    accept = wrapper.method(:accept)
+    mock(wrapper).replace(:accept) do |socket, **options, &handler|
+      bound.resolve(socket.local_address)
+      accept.call(socket, **options, &handler)
+    end
+    mock(IO::Endpoint::Wrapper).replace(:default) { wrapper }
+    supervisor = RSMP::Supervisor.new(supervisor_settings: { 'ip' => '127.0.0.1', 'port' => 0 },
+                                      log_settings: { 'active' => false })
+    supervisor.start
+    address = bound.wait(timeout: 1)
+    expect(address.ip_address).to be == '127.0.0.1'
+    expect(address.ip_port).to be > 0
+  ensure
+    supervisor&.stop
+  end
+
   def start_socket_supervisor
     supervisor = RSMP::Supervisor.new(
       supervisor_settings: { 'port' => 13_119, 'ips' => 'all',

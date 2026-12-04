@@ -4,6 +4,7 @@ module RSMP
     class Options < RSMP::Options
       def defaults
         {
+          'ip' => '0.0.0.0',
           'port' => 12_111,
           'connection_role' => 'server',
           'ips' => 'all',
