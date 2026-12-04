@@ -9,6 +9,7 @@ PATH
       json_schemer (~> 2.5)
       logger (~> 1.7)
       ostruct (~> 0.6)
+      sqlite3 (~> 2.0)
       thor (~> 1.5)
 
 GEM
@@ -44,6 +45,7 @@ GEM
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
     logger (1.7.0)
+    mini_portile2 (2.8.9)
     openssl (4.0.2)
     ostruct (0.6.3)
     parallel (2.3.0)
@@ -80,6 +82,12 @@ GEM
       rubocop (>= 1.72.1)
     ruby-progressbar (1.13.0)
     simpleidn (0.3.0)
+    sqlite3 (2.10.2)
+      mini_portile2 (~> 2.8.0)
+    sqlite3 (2.10.2-arm64-darwin)
+    sqlite3 (2.10.2-x64-mingw-ucrt)
+    sqlite3 (2.10.2-x86_64-darwin)
+    sqlite3 (2.10.2-x86_64-linux-gnu)
     sus (0.38.0)
     sus-fixtures-async (0.2.0)
       async

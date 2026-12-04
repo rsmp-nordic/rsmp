@@ -29,17 +29,17 @@ module RSMP
           handshake_complete unless ready?
         end
 
-        def send_all_aggregated_status
-          return send_site_aggregated_status if core_3_3_0_or_newer?
+        def send_all_aggregated_status(buffer: true)
+          return send_site_aggregated_status(buffer: buffer) if core_3_3_0_or_newer?
 
           @site.components.each_pair do |_c_id, component|
-            send_aggregated_status component if component.grouped
+            send_aggregated_status(component, buffer: buffer) if component.grouped
           end
         end
 
         # Send aggregated status for a component
-        def send_aggregated_status(component = nil, m_id: nil)
-          return send_site_aggregated_status(m_id: m_id) if core_3_3_0_or_newer?
+        def send_aggregated_status(component = nil, m_id: nil, buffer: true)
+          return send_site_aggregated_status(m_id: m_id, buffer: buffer) if core_3_3_0_or_newer?
 
           m_id ||= RSMP::Message.make_m_id
 
@@ -59,7 +59,7 @@ module RSMP
                                                })
 
           apply_nts_message_attributes message
-          send_generated_message message
+          send_generated_message(message, buffer: buffer)
         end
 
         def send_changed_site_status
@@ -72,12 +72,12 @@ module RSMP
           result
         end
 
-        def send_site_aggregated_status(m_id: nil)
+        def send_site_aggregated_status(m_id: nil, buffer: true)
           message = RSMP::AggregatedStatus.new(
             'mId' => m_id, 'aSTS' => clock.to_s, 'se' => @site.site_aggregated_status
           )
           apply_nts_message_attributes message
-          result = send_generated_message message
+          result = send_generated_message(message, buffer: buffer)
           @last_site_status = message.attributes['se'].dup if result.success?
           result
         end

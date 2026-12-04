@@ -239,7 +239,22 @@ message_buffer:
 
 Use `statuses: false` or an empty list to avoid buffering status updates. Subscriptions for statuses that are not buffered are removed when the connection is lost.
 
-The current implementation uses an in-memory buffer per supervisor connection. Buffered messages survive reconnects while the process keeps running, but are lost if the process exits, crashes, or the host loses power. The RSMP core specification requires the outgoing communication buffer to survive communication failure and power outage, so this is not yet a complete persistent buffer implementation.
+By default the site stores each supervisor’s queue in a separate SQLite database under
+`$XDG_STATE_HOME/rsmp/buffers`, or `~/.local/state/rsmp/buffers` when the variable is unset.
+Set `message_buffer.directory` in the site configuration or set `RSMP_BUFFER_DIRECTORY` for the
+process. The configuration value takes precedence. Give parallel simulations of the same equipment
+separate directories. Use `":memory:"` for a disposable queue in an isolated test.
+
+A queue belongs to the site ID and supervisor endpoint. In server role the source IP identifies
+the supervisor across changes of source port. A site takes exclusive ownership of an existing
+queue when it opens it and releases it on stop or process exit.
+
+The site commits each buffered event before reporting it buffered. On reconnect it sends the
+current state required by the negotiated Core version, then replays queued events in FIFO order.
+It removes each eligible event after its socket write succeeds. An interrupted write leaves the
+event available for replay with its original ID and timestamp. A crash between writing to the
+socket and committing removal can cause the supervisor to receive the same event twice.
+Restarting the site clears its subscriptions and preserves its on-disk queue.
 
 ## Example: supervisor YAML
 

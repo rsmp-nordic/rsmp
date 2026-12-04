@@ -790,3 +790,4 @@ Initial release.
 - Release acknowledged and rejected messages when they leave the bounded log archive.
 - Restart the TLC only after successfully writing the requesting peer’s command response.
 - Isolate deferred message notifications across fibers and preserve their order in nested operations.
+- Persist site event queues per supervisor and preserve FIFO order across interrupted replay and restarts.

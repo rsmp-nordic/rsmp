@@ -1,8 +1,35 @@
 module RSMP
   class SupervisorProxy < Proxy
     module Modules
-      # In-memory outgoing communication buffer for site-originated messages.
+      # Outage buffering and ordered replay of site-originated messages.
       module MessageBuffer
+        def initialize_message_buffer
+          endpoint = @site.server_role? ? [@ip] : [@ip, @port]
+          directory = message_buffer_settings.fetch('directory') { OutgoingBuffer.default_directory }
+          @message_buffer = OutgoingBuffer.new(directory: directory, peer: [@site.site_id, *endpoint],
+                                               limit: message_buffer_max_messages)
+          @replay_finished = Async::Notification.new
+        end
+
+        def send_message(message, reason = nil, validate: true, force: false, buffer: true)
+          if buffer && replay_blocks?(message)
+            flush_message_buffer unless @replay_fiber
+            @replay_finished.wait if @replay_fiber && @replay_fiber != Fiber.current && !fully_bufferable?(message)
+            return buffer_or_fail(message, buffer: true) if @replay_pending
+          end
+          super
+        end
+
+        def replay_blocks?(message)
+          @replay_pending && ready? && site_originated_buffer_candidate?(message)
+        end
+
+        def fully_bufferable?(message)
+          !message.is_a?(StatusUpdate) || message.attributes['sS'].all? do |item|
+            status_buffer_selector?(message.attributes['cId'], item)
+          end
+        end
+
         def message_buffer_settings
           @site_settings['message_buffer'] || {}
         end
@@ -101,27 +128,33 @@ module RSMP
         end
 
         def enqueue_buffered_message(message)
-          while @message_buffer.size >= message_buffer_max_messages
-            dropped = @message_buffer.shift
+          @message_buffer.store(message).each do |dropped|
             log "Dropped buffered #{dropped.type}; message buffer is full", message: dropped, level: :warning
           end
-          @message_buffer << message
-          log "Buffered #{message.type}; #{message_buffer.size} message(s) queued", message: message, level: :warning
+          log "Buffered #{message.type}; #{@message_buffer.size} message(s) queued", message: message, level: :warning
           message
         end
 
         def flush_message_buffer
-          return if @message_buffer.empty?
+          return if @replay_fiber
 
-          queued = @message_buffer
-          @message_buffer = []
-          log "Sending #{queued.size} buffered message(s)", level: :info
-          queued.each_with_index do |message, index|
-            break unless flush_buffered_message?(message, queued, index)
+          @replay_fiber = Fiber.current
+          @replay_pending = true
+          begin
+            yield if block_given?
+            while (entry = @message_buffer.first_entry)
+              return unless flush_buffered_message?(entry.message)
+
+              @message_buffer.remove(entry.id)
+            end
+            @replay_pending = false
+          ensure
+            @replay_fiber = nil
+            @replay_finished.signal
           end
         end
 
-        def flush_buffered_message?(message, queued, index)
+        def flush_buffered_message?(message)
           if core_3_3_0_or_newer? && message.is_a?(Alarm) && @initial_alarm_events&.include?(alarm_event_key(message))
             return true
           end
@@ -132,9 +165,8 @@ module RSMP
           result = send_message(prepared, 'from buffer', buffer: false)
           return true if result.success?
 
-          @message_buffer = queued[index..] + @message_buffer
           log "Stopped sending buffered messages (#{result.failure.code}); " \
-              "#{message_buffer.size} message(s) remain queued", level: :warning
+              "#{@message_buffer.size} message(s) remain queued", level: :warning
           false
         end
       end

@@ -115,6 +115,7 @@
       "type": "object",
       "properties": {
         "max_messages": { "type": "integer", "minimum": 1 },
+        "directory": { "type": "string", "minLength": 1 },
         "statuses": {
           "oneOf": [
             { "type": "boolean" },
