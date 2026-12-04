@@ -850,3 +850,4 @@ Initial release.
 - Run CI on Ruby 3.4 and 4.0 and isolate integration tests with per-example loopback listeners and readiness waits.
 - Correct alarm chronology, isolate individual state changes and use compatible versions in legacy aggregate fixtures.
 - Clarify input precedence and acknowledgement ownership, remove stale comments and simplify the lint configuration.
+- Share connection loops, matching, sorting and version checks, and accept the historical spellings of corrected public names.

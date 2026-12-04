@@ -181,7 +181,7 @@ describe RSMP::SiteProxy do
           site.components['a'].define_singleton_method(:get_status) { |*_args| %w[A recent] }
           arg = { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => interval }
           arg['sOc'] = false if Gem::Version.new(core_version) >= Gem::Version.new('3.1.5')
-          connection.process_status_subcribe(RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [arg]))
+          connection.process_status_subscribe(RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [arg]))
           subscription = connection.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')
           start = subscription[:last_sent_at]
           period = interval.to_f
@@ -310,14 +310,14 @@ describe RSMP::SiteProxy do
       request = RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [
                                             { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '5', 'sOc' => true }
                                           ])
-      2.times { proxy.process_status_subcribe(request) }
+      2.times { proxy.process_status_subscribe(request) }
       expect(messages(proxy).map { |message| message['type'] }).to be ==
                                                                    %w[MessageAck StatusUpdate MessageAck StatusUpdate]
       subscription = proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')
       expect(subscription[:interval]).to be == 5
       expect(subscription[:on_change]).to be == true
       request.attributes['sS'].first.merge!('uRt' => '0', 'sOc' => false)
-      expect { proxy.process_status_subcribe(request) }.to raise_exception(RSMP::MessageRejected)
+      expect { proxy.process_status_subscribe(request) }.to raise_exception(RSMP::MessageRejected)
     end
 
     it 'preserves fractional intervals when scheduling periodic updates' do
@@ -326,7 +326,7 @@ describe RSMP::SiteProxy do
       request = RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [
                                             { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '0.5', 'sOc' => false }
                                           ])
-      proxy.process_status_subcribe(request)
+      proxy.process_status_subscribe(request)
       subscription = proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')
       expect(subscription[:interval]).to be_within(Float::EPSILON).of(0.5)
       start = subscription[:last_sent_at]
@@ -335,7 +335,7 @@ describe RSMP::SiteProxy do
         expect(messages(proxy).count { |item| item['type'] == 'StatusUpdate' }).to be == total
       end
       request.attributes['sS'].first.merge!('uRt' => '-0.5', 'sOc' => true)
-      expect { proxy.process_status_subcribe(request) }.to raise_exception(RSMP::MessageRejected)
+      expect { proxy.process_status_subscribe(request) }.to raise_exception(RSMP::MessageRejected)
       expect(proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')[:interval]).to be_within(Float::EPSILON).of(0.5)
     end
 
@@ -344,7 +344,7 @@ describe RSMP::SiteProxy do
       value = 'A'
       site.components['a'].define_singleton_method(:get_status) { |*| [value, 'recent'] }
       arg = { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '5', 'sOc' => true }
-      proxy.process_status_subcribe(RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [arg]))
+      proxy.process_status_subscribe(RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [arg]))
       start = proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus').fetch(:last_sent_at)
       value = 'B'
       [2, 6, 7].zip([2, 2, 3]).each do |offset, total|

@@ -4,6 +4,7 @@ require_relative 'modules/sxl_hints'
 module RSMP
   # Proxy used by sites to connect to a remote supervisor.
   class SupervisorProxy < Proxy
+    include Proxy::Modules::PeerConnection
     include Modules::Status
     include Modules::Commands
     include Modules::Alarms
@@ -31,24 +32,6 @@ module RSMP
     def clear
       super
       @supervisor_id = nil
-    end
-
-    # handle communication
-    # if disconnected, then try to reconnect
-    def run
-      if @protocol
-        run_accepted_connection
-        return
-      end
-
-      loop do
-        run_connection_session { start_handshake }
-        break unless reconnect_delay?
-      end
-    end
-
-    def run_accepted_connection
-      run_connection_session(accepted: true) { start_handshake }
     end
 
     # connect to the supervisor and initiate handshake supervisor
@@ -150,9 +133,9 @@ module RSMP
       when StatusRequest
         process_status_request message
       when StatusSubscribe
-        process_status_subcribe message
+        process_status_subscribe message
       when StatusUnsubscribe
-        process_status_unsubcribe message
+        process_status_unsubscribe message
       when Alarm, AlarmAcknowledged, AlarmSuspend, AlarmResume, AlarmRequest
         process_alarm message
       end

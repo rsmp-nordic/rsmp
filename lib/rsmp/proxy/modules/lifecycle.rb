@@ -1,6 +1,29 @@
 module RSMP
   class Proxy
     module Modules
+      # Runs accepted sessions once and reconnects outbound peers according to their settings.
+      module PeerConnection
+        def run
+          @protocol ? run_accepted_connection : run_outbound_connection
+        end
+
+        def run_accepted_connection
+          run_connection_session(accepted: true) { start_handshake }
+        end
+
+        def run_outbound_connection
+          loop do
+            prepare_outbound_connection
+            run_connection_session { start_handshake }
+            break unless reconnect_delay?
+          end
+        end
+
+        def prepare_outbound_connection; end
+
+        def start_handshake; end
+      end
+
       # Owns one connection session and translates expected termination into
       # lifecycle events without swallowing unexpected task exceptions.
       module Lifecycle

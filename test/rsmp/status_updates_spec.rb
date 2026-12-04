@@ -26,6 +26,12 @@ describe 'Site status updates' do
     messages(peer).select { |message| message['type'] == 'StatusUpdate' }.map { |message| message['sS'].first['s'] }
   end
 
+  it 'retains both historical subscription method names' do
+    peer, = status_peer('3.2.2')
+    expect(peer.method(:process_status_subcribe)).to be == peer.method(:process_status_subscribe)
+    expect(peer.method(:process_status_unsubcribe)).to be == peer.method(:process_status_unsubscribe)
+  end
+
   %w[3.1.4 3.2.2 3.3.0].each do |version|
     it "sends a quality change with an unchanged value once on Core #{version}" do
       peer, component = status_peer(version)
@@ -66,7 +72,7 @@ describe 'Site status updates' do
     state = { 'signalgroupstatus' => 'A', 'cyclecounter' => 1 }
     component.define_singleton_method(:get_status) { |_code, name, *_| [state.fetch(name), 'recent'] }
     items = state.keys.map { |name| { 'sCI' => 'S0001', 'n' => name, 'uRt' => '0', 'sOc' => true } }
-    peer.process_status_subcribe(RSMP::StatusSubscribe.new('cId' => 'C1', 'sS' => items))
+    peer.process_status_subscribe(RSMP::StatusSubscribe.new('cId' => 'C1', 'sS' => items))
     start = peer.get_status_subscribe_interval('C1', 'S0001', 'cyclecounter').fetch(:last_sent_at)
     state.merge!('signalgroupstatus' => 'B', 'cyclecounter' => 2)
     protocol = peer.instance_variable_get(:@protocol)

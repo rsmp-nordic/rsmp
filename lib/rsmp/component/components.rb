@@ -71,9 +71,7 @@ module RSMP
     end
 
     def natural_sort_key(value)
-      value.to_s.split(/(\d+)/).map do |part|
-        part.match?(/\A\d+\z/) ? [0, part.to_i, part.length] : [1, part]
-      end
+      NaturalSort.key(value.to_s)
     end
 
     def component_list

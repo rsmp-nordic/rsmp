@@ -73,7 +73,7 @@ module RSMP
           send_generated_message response
         end
 
-        def process_status_subcribe(message)
+        def process_status_subscribe(message)
           log "Received #{message.type}", message: message, level: :log
           modern = core_3_3_0_or_newer?
           validate_core_3_3_subscription!(message) if modern
@@ -84,6 +84,8 @@ module RSMP
 
           deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
         end
+
+        alias process_status_subcribe process_status_subscribe
 
         def initial_status_samples(component, id, items)
           measurements, args = items.partition { |item| component&.measurement_status?(item['sCI']) }
@@ -143,7 +145,7 @@ module RSMP
           subs.delete(sci) if subs[sci].empty?
         end
 
-        def process_status_unsubcribe(message)
+        def process_status_unsubscribe(message)
           log "Received #{message.type}", message: message, level: :log
           component = message.attributes['cId']
 
@@ -154,6 +156,8 @@ module RSMP
           end
           acknowledge message
         end
+
+        alias process_status_unsubcribe process_status_unsubscribe
 
         def prune_unbuffered_status_subscriptions
           @status_subscriptions.each_key.to_a.each do |component_id|

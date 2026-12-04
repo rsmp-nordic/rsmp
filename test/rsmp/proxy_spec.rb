@@ -1423,7 +1423,7 @@ describe RSMP::Proxy do
         'cId' => 'C1',
         'sS' => [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '1' }]
       )
-      proxy.process_status_subcribe(subscription)
+      proxy.process_status_subscribe(subscription)
       due_at = proxy.get_status_subscribe_interval('C1', 'S0001', 'signalgroupstatus')[:last_sent_at] + 1
 
       proxy.disconnect!

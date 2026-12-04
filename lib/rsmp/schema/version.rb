@@ -15,14 +15,18 @@ module RSMP
 
       normalized = "#{version}.0"
       return unless core_versions.include? normalized
-      return unless Gem::Version.new(normalized) < Gem::Version.new('3.3.0')
+      return unless version_meets_requirement?(normalized, '<3.3.0')
 
       normalized
     end
 
     def self.sxl_supports_core?(name, version, core)
       minimum = sxl_metadata(name, version)['minimum_core_version']
-      !minimum || Gem::Version.new(core) >= Gem::Version.new(minimum)
+      !minimum || version_meets_requirement?(core, ">=#{minimum}")
+    end
+
+    def self.version_meets_requirement?(version, requirement)
+      Gem::Requirement.new(requirement).satisfied_by?(Gem::Version.new(version))
     end
 
     def self.strict_version?(version)

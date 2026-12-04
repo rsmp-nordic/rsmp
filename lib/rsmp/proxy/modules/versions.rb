@@ -168,7 +168,7 @@ module RSMP
         def wire_core_version_aliases(version)
           normalized = RSMP::Schema.normalize_core_version(version)
           return [version] unless normalized
-          return [normalized] if Gem::Version.new(normalized) >= Gem::Version.new('3.3.0')
+          return [normalized] if version_meets_requirement?(normalized, '>=3.3.0')
           return [normalized] unless normalized.end_with?('.0')
 
           [normalized, normalized.delete_suffix('.0')]
@@ -195,7 +195,7 @@ module RSMP
         # Requirement must be a string like '1.1.0', '>=1.0.3' or '<2.1.4',
         # or list of strings, like ['<=1.4.0','<1.5.0']
         def self.version_meets_requirement?(version, requirement)
-          Gem::Requirement.new(requirement).satisfied_by?(Gem::Version.new(version))
+          Schema.version_meets_requirement?(version, requirement)
         end
 
         def version_meets_requirement?(version, requirement)

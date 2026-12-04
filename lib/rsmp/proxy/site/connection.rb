@@ -1,26 +1,10 @@
 module RSMP
   # Connection management for supervisor-side site proxies.
   module SiteProxyConnection
-    # handle communication
-    # when we're created, the socket is already open
-    def run
-      if @protocol
-        run_accepted_connection
-      else
-        run_outbound_connection
-      end
-    end
+    include Proxy::Modules::PeerConnection
 
-    def run_accepted_connection
-      run_connection_session(accepted: true)
-    end
-
-    def run_outbound_connection
-      loop do
-        setup_site_settings
-        run_connection_session
-        break unless reconnect_delay?
-      end
+    def prepare_outbound_connection
+      setup_site_settings
     end
 
     def connect
