@@ -770,3 +770,6 @@ Initial release.
 
 ## 0.55.0
 - Add an optional per-node observer for plain RSMP message types and frame sizes.
+
+## Unreleased
+- Match status requests and subscriptions by component and expected reply type.

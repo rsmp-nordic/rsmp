@@ -970,6 +970,29 @@ describe RSMP::Proxy do
       expect(result.value).to be_a(RSMP::CommandRequest)
     end
 
+    {
+      request_status_and_collect!: [RSMP::StatusResponse, RSMP::StatusUpdate],
+      subscribe_to_status_and_collect!: [RSMP::StatusUpdate, RSMP::StatusResponse]
+    }.each do |operation, (expected_type, unrelated_type)|
+      it "#{operation} collects only the expected status type from the requested component" do
+        proxy = ready_site_proxy(ProxyHelper::CapturingProtocol.new)
+        list = [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '1' }]
+        exchange = Async do
+          proxy.public_send(operation, list, component: 'C1', within: 1, validate: false)
+        end
+
+        received = [[unrelated_type, 'C1'], [expected_type, 'C2'], [expected_type, 'C1']].map do |type, component|
+          message = type.new('cId' => component, 'sS' => [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus',
+                                                            's' => 'G', 'q' => 'recent' }])
+          message.direction = :in
+          proxy.distribute(message)
+          message
+        end
+
+        expect(exchange.wait.collection.messages).to be == [received.last]
+      end
+    end
+
     it 'starts collection before sending and returns an immutable Exchange' do
       proxy = nil
       protocol = ProxyHelper::CapturingProtocol.new do |_line|

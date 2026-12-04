@@ -60,7 +60,8 @@ module RSMP
                                               'mId' => m_id
                                             })
           apply_nts_message_attributes message
-          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id)
+          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id,
+                                                           component: component, updates: false)
           send_message_and_collect(message, collector, validate: validate)
         end
 
@@ -138,7 +139,8 @@ module RSMP
                                                 'mId' => m_id
                                               })
           apply_nts_message_attributes message
-          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id)
+          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id,
+                                                           component: component, responses: false)
           send_message_and_collect(message, collector, validate: validate)
         end
 
