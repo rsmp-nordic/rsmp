@@ -56,6 +56,29 @@ describe 'Site status updates' do
     expect(updates(active)).to be == %w[A A]
   end
 
+  it 'routes legacy alarms only to the primary while all three supervisors retain independent subscriptions' do
+    endpoints = %w[secondary primary secondary].map.with_index do |role, i|
+      { 'ip' => '127.0.0.1', 'port' => 12_120 + i, 'role' => role }
+    end
+    site = build_site(core_version: '3.2.2', 'supervisors' => endpoints)
+    site.main.define_singleton_method(:get_status) { |*| %w[A recent] }
+    starts = site.proxies.map.with_index do |peer, i|
+      configure_proxy(peer, core_version: '3.2.2').build_sxl_interfaces
+      subscribe(peer, (i + 1).to_s, false)
+    end
+    site.send_alarm(RSMP::AlarmIssue.new(site.main.get_alarm_state('A0001').to_hash))
+    expect(site.proxies.map { |peer| messages(peer).count { |m| m['type'] == 'Alarm' } }).to be == [0, 1, 0]
+    site.tick_status_subscriptions(starts.max + 1)
+    expect(site.proxies.map { |peer| updates(peer).size }).to be == [2, 1, 1]
+    secondary = site.proxies.first
+    configure_proxy(secondary, core_version: '3.3.0', use_alarms: true)
+    expect(secondary.use_alarms?).to be == true
+    configure_proxy(secondary, core_version: '3.1.5')
+    expect(secondary.use_alarms?).to be == true
+    endpoints.first['role'] = 'primary'
+    expect { build_site(core_version: '3.2.2', 'supervisors' => endpoints) }.to raise_exception(RSMP::ConfigurationError)
+  end
+
   %w[3.1.4 3.2.2 3.3.0].each do |version|
     it "sends a quality change with an unchanged value once on Core #{version}" do
       peer, component = status_peer(version)

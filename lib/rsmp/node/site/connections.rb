@@ -39,11 +39,11 @@ module RSMP
       proxy = incoming_supervisor(remote_ip, peer_key)
       return socket.close if proxy&.task&.running?
 
-      options = accepted_supervisor_options(socket, remote_ip, remote_port).merge(peer_key: peer_key)
+      transport = accepted_supervisor_transport(socket, remote_ip, remote_port)
       if proxy
-        proxy.attach_transport(options)
+        proxy.attach_transport(transport)
       else
-        proxy = SupervisorProxy.new(options)
+        proxy = new_incoming_supervisor(transport, peer_key)
         @proxies << proxy
       end
       proxy.start
@@ -53,8 +53,13 @@ module RSMP
 
     def connect_to_supervisor(task, supervisor_settings)
       proxy = SupervisorProxy.new(supervisor_proxy_options(supervisor_settings))
-      proxy.start(parent: task)
       @proxies << proxy
+      begin
+        proxy.start(parent: task)
+      rescue ArgumentError
+        @proxies.delete(proxy)
+        raise
+      end
       @proxies_condition.signal
       proxy
     end
@@ -92,11 +97,30 @@ module RSMP
       @proxies.find { |peer| peer.peer_key.nil? && peer.ip == ip }
     end
 
+    def new_incoming_supervisor(transport, peer_key)
+      ip = transport.fetch(:ip)
+      endpoints = @site_settings['supervisors'].select { |peer| peer['ip'] == ip }
+      settings = { 'ip' => ip, 'port' => transport.fetch(:port) }
+      settings['role'] = endpoints.first['role'] if endpoints.one?
+      SupervisorProxy.new(supervisor_proxy_options(settings).merge(transport, peer_key: peer_key))
+    end
+
+    def primary_supervisor?(settings)
+      role = settings['role']
+      if role == 'primary' && @proxies.any?(&:primary_supervisor?)
+        raise ConfigurationError, 'Only one primary supervisor can be configured'
+      end
+      return role == 'primary' if role
+
+      @site_settings['supervisors'].none? { |peer| peer['role'] == 'primary' } && @proxies.none?(&:primary_supervisor?)
+    end
+
     def supervisor_proxy_options(supervisor_settings)
       {
         site: self,
         task: @task,
         settings: @site_settings,
+        primary: primary_supervisor?(supervisor_settings),
         ip: supervisor_settings['ip'],
         port: supervisor_settings['port'],
         logger: @logger,
@@ -105,14 +129,15 @@ module RSMP
       }
     end
 
-    def accepted_supervisor_options(socket, remote_ip, remote_port)
+    def accepted_supervisor_transport(socket, remote_ip, remote_port)
       stream = IO::Stream::Buffered.new(socket)
-      supervisor_proxy_options('ip' => remote_ip, 'port' => remote_port).merge(
+      {
+        ip: remote_ip, port: remote_port,
         socket: socket,
         stream: stream,
         protocol: build_protocol(stream),
         info: { ip: remote_ip, port: remote_port, hostname: remote_ip, now: Clock.now, accepted_at: Async::Clock.now }
-      )
+      }
     end
   end
 end

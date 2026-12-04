@@ -93,7 +93,7 @@ module RSMP
           raise MessageRejected, "Unknown alarm #{code} on #{component.c_id}" unless state
 
           acknowledge message
-          send_generated_message(AlarmIssue.new(state.to_hash))
+          send_generated_message(AlarmIssue.new(state.to_hash)) if use_alarms?
         end
       end
     end

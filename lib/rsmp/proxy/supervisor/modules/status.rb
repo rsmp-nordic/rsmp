@@ -94,12 +94,16 @@ module RSMP
           started_at = clock.now
           measurements.each { |item| subscribe_measurement(subscriptions, item, started_at) }
           samples = values.map { |value| subscribe_status_item(subscriptions, value, core_3_3_0_or_newer?) }
+          store_status_subscriptions(id, subscriptions)
+          samples
+        end
+
+        def store_status_subscriptions(id, subscriptions)
           if subscriptions.empty?
             @status_subscriptions.delete(id)
           else
             @status_subscriptions[id] = subscriptions
           end
-          samples
         end
 
         def subscribe_measurement(subscriptions, item, started_at)

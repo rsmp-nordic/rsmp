@@ -11,7 +11,14 @@
     "port": { "type": ["integer", "string"] },
     "supervisors": {
       "type": "array",
-      "items": { "$ref": "config_common.json#/$defs/endpoint" }
+      "items": {
+        "$ref": "config_common.json#/$defs/endpoint_address",
+        "properties": { "role": { "enum": ["primary", "secondary"] } },
+        "unevaluatedProperties": false
+      },
+      "contains": { "required": ["role"], "properties": { "role": { "const": "primary" } } },
+      "minContains": 0,
+      "maxContains": 1
     },
     "sxls": {
       "type": "object",

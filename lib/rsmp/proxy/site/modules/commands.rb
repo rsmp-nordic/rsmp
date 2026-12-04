@@ -33,19 +33,13 @@ module RSMP
           component ||= main&.c_id
           return missing_component_result unless component
 
-          m_id = RSMP::Message.make_m_id
-          message = RSMP::CommandRequest.new({
-                                               'cId' => component,
-                                               'arg' => command_list,
-                                               'mId' => m_id
-                                             })
+          message = CommandRequest.new('cId' => component, 'arg' => command_list)
           apply_nts_message_attributes message
           unless command_list.is_a?(Array) && command_list.all?(Hash)
             return invalid_outbound_result(message, 'arg must be an array of command items')
           end
 
-          collector_list = command_collector_list(command_list)
-          collector_list.each { |item| item['age'] = 'recent' } if require_recent
+          collector_list = command_collector_list(command_list, require_recent: require_recent)
           collector = CommandResponseCollector.new(self, collector_list, timeout: within, initiator: message,
                                                                          component: component)
           keys = collector_list.map { |item| [:command, component, *item.values_at('cCI', 'n')] }
@@ -56,8 +50,9 @@ module RSMP
           send_command_and_collect(...).value!
         end
 
-        def command_collector_list(command_list)
+        def command_collector_list(command_list, require_recent: false)
           list = JSON.parse(JSON.generate(command_list))
+          list.each { |item| item['age'] = 'recent' } if require_recent
           resolved = RSMP::Schema.resolve_sxl({ 'type' => 'CommandRequest', 'arg' => list }, schemas: schemas)
           return list unless resolved
 

@@ -858,3 +858,4 @@ Initial release.
 - Return local validation failures for malformed outbound item lists and validate complete message envelopes and UUIDs.
 - Use effective per-site TLC timeouts and report current plans only from recent main-controller status.
 - Report configured site Core versions and configuration filenames, and reject obsolete supervisor settings.
+- Support one primary and multiple secondary Core 3.2 supervisors with independent subscriptions and primary-only alarm delivery.

@@ -16,6 +16,7 @@ module RSMP
 
     def initialize(options)
       super(options.merge(node: options[:site]))
+      @primary_supervisor = options.fetch(:primary, true)
       @site = options[:site]
       @site_id = @site.site_id
       @peer_key = options[:peer_key]&.dup&.freeze
@@ -27,6 +28,17 @@ module RSMP
       @accepted_sxls = @sxls.dup
       @rejected_sxls = []
       initialize_message_buffer
+    end
+
+    def primary_supervisor?
+      @primary_supervisor
+    end
+
+    def use_alarms?
+      version = core_version || Schema.normalize_core_version(@site_settings['core_version'])
+      return primary_supervisor? if version && version_meets_requirement?(version, ['>=3.2.0', '<3.3.0'])
+
+      super
     end
 
     def clear
