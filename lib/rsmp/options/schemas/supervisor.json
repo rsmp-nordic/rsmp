@@ -9,8 +9,11 @@
     "proxy_type": { "type": "string" },
     "ips": {
       "oneOf": [
-        { "type": "string" },
-        { "type": "array", "items": { "type": "string" } }
+        { "const": "all" },
+        {
+          "type": "array",
+          "items": { "type": "string", "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }] }
+        }
       ]
     },
     "site_id": { "type": "string" },

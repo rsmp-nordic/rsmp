@@ -854,3 +854,4 @@ Initial release.
 - Stage status subscriptions before acknowledgement and retire removed components without interrupting other peers’ updates.
 - Give every alarm recipient an independent message and acknowledgement ID before encoding its negotiated SXL values.
 - Reject overlapping message-code ownership during SXL negotiation on both connection roles.
+- Validate supervisor IP allowlists and compare complete normalized IPv4 and IPv6 peer addresses.

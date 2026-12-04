@@ -56,10 +56,10 @@ module RSMP
         end
 
         def authorize_ip(ip)
-          return if @supervisor_settings['ips'] == 'all'
-          return if @supervisor_settings['ips'].include? ip
+          return unless @allowed_ips
+          return if @allowed_ips.include?(IPAddr.new(ip).native)
 
-          raise ConnectionError, 'default ip not allowed'
+          raise ConnectionError, "Peer address #{ip} is not allowed"
         end
 
         def check_max_sites

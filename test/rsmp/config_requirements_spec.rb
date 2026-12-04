@@ -73,6 +73,21 @@ describe 'Required configuration settings' do
     end.to raise_exception(RSMP::ConfigurationError, message: be =~ %r{/sites/example/components/main})
   end
 
+  it 'requires the all sentinel or a list of individual IP addresses' do
+    ['127.0.0.1', ['host'], ['127.0.0.1/24'], ['999.0.0.1']].each do |ips|
+      expect { RSMP::Config.validate({ 'ips' => ips }, type: 'supervisor') }.to raise_exception(RSMP::ConfigurationError)
+    end
+  end
+
+  it 'matches complete normalized peer addresses' do
+    supervisor = RSMP::Supervisor.new(supervisor_settings: { 'ips' => ['127.0.0.12', '2001:0db8::1'] })
+    expect { supervisor.authorize_ip('127.0.0.1') }.to raise_exception(RSMP::ConnectionError)
+    expect { supervisor.authorize_ip('::ffff:127.0.0.12') }.not.to raise_exception
+    expect { supervisor.authorize_ip('2001:db8:0:0:0:0:0:1') }.not.to raise_exception
+    expect { RSMP::Supervisor.new(supervisor_settings: { 'ips' => [] }).authorize_ip('::1') }.to raise_exception(RSMP::ConnectionError)
+    expect { RSMP::Supervisor.new.authorize_ip('::1') }.not.to raise_exception
+  end
+
   it 'requires a port for a server site without supervisor endpoints' do
     expect do
       RSMP::Config.validate({ 'connection_role' => 'server', 'supervisors' => [] }, type: 'site')
