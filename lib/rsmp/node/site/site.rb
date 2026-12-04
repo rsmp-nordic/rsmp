@@ -54,6 +54,7 @@ module RSMP
       settings = denormalize_sxls(settings)
       @site_options = options_class.new(settings)
       @site_settings = @site_options.to_h
+      @framing_options = @site_settings.fetch('framing', {}).transform_keys(&:to_sym)
 
       check_sxls
       check_core_versions

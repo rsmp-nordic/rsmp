@@ -2,6 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "config_common.json",
   "$defs": {
+    "framing": {
+      "type": "object",
+      "properties": {
+        "max_payload_bytes": { "type": "integer", "minimum": 1 },
+        "frame_timeout": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
     "sxl_versions": {
       "oneOf": [
         { "type": "string" },

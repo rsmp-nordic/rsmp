@@ -127,6 +127,12 @@ settings bound the wait for the first Version frame. Once the site is identified
 its configured deadline is measured from the original accept time. A timeout
 closes the session and emits a failure with code `handshake_timeout`.
 
+Both nodes accept top-level `framing` settings. By default an incoming JSON payload may contain
+up to 16 MiB, excluding the terminating form-feed byte. Set `framing.max_payload_bytes` to
+accommodate larger component lists or status messages. The `framing.frame_timeout` deadline
+starts with the first byte and defaults to 30 seconds. EOF between frames ends the stream
+normally. An incomplete, oversized, or timed-out frame ends the connection before dispatch.
+
 The 3.3.0 handshake ends with ComponentList followed by a site-wide AggregatedStatus.
 Readiness follows acknowledgement of that status; either MessageAck or MessageNotAck
 completes this step. The initial status is mandatory even with `send_after_connect: false`.

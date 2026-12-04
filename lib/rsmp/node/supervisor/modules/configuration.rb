@@ -7,6 +7,7 @@ module RSMP
           supervisor_settings = denormalize_supervisor_sxls(supervisor_settings || {})
           options = RSMP::Supervisor::Options.new(supervisor_settings || {})
           @supervisor_settings = options.to_h
+          @framing_options = @supervisor_settings.fetch('framing', {}).transform_keys(&:to_sym)
           @core_version = @supervisor_settings.dig('default', 'core_version')
           check_site_sxls
         end

@@ -18,7 +18,7 @@ module RSMP
 
     # All connections of this node share its optional frame observer.
     def build_protocol(stream)
-      Protocol.new(stream, traffic_observer: @traffic_observer)
+      Protocol.new(stream, traffic_observer: @traffic_observer, **(@framing_options || {}))
     end
 
     def inspect

@@ -74,6 +74,8 @@ module RSMP
           json = protocol.peek_line
           attributes = Message.parse_attributes json
           Message.build attributes, json
+        rescue Protocol::FrameTimeout => e
+          raise HandshakeTimeout, e.message
         end
 
         def build_proxy_settings(socket, info)

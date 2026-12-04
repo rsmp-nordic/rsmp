@@ -36,6 +36,10 @@ module RSMP
           raise EOFError, 'Connection closed by peer' unless json
 
           Result.success(json)
+        rescue Protocol::FrameError => e
+          source = e.is_a?(Protocol::FrameTimeout) ? :timeout : :peer
+          Result.failure(:invalid_frame, message: e.message, source: source, cause: e,
+                                         context: { reason: :protocol_failure, session_id: session_id })
         rescue EOFError => e
           connection_read_failure(:peer_closed, 'Connection closed by peer', e)
         rescue IOError, Errno::ECONNRESET, Errno::EPIPE => e
