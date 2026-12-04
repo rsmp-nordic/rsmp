@@ -51,7 +51,7 @@ module RSMP
         defaults['sxls'] = default_sxls(options['core_version']) unless options.key?('sxls')
         defaults['components'] = {} if options['core_version'] == '3.3.0' && options.key?('components')
         defaults['components']['main'] = options['components']['main'] if options.dig('components', 'main')
-        data = defaults.deep_merge(options)
+        data = Config.merge(defaults, options)
         port = data.dig('supervisors', 0, 'port')
         data['port'] ||= port if port
         data

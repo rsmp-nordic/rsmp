@@ -842,3 +842,4 @@ Initial release.
 - Exit unsuccessfully with a diagnostic on stderr when a site or supervisor fails during CLI startup.
 - Stage and validate all schema versions before replacing the vendored tree, including when upstream paths contain spaces.
 - Publish complete manifests atomically, protect existing output from competing writers and isolate diagnostics per resolution.
+- Scope recursive option merging to RSMP configuration and preserve the host program’s Hash methods.

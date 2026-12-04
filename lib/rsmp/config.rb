@@ -2,6 +2,18 @@ module RSMP
   # Validation helpers for RSMP runtime configuration hashes and files.
   module Config
     class << self
+      def merge(base, overrides)
+        return base unless overrides
+
+        base.merge(overrides) do |key, original, replacement|
+          if key != 'sxls' && original.is_a?(Hash) && replacement.is_a?(Hash)
+            merge(original, replacement)
+          else
+            replacement
+          end
+        end
+      end
+
       def validate(settings = {}, type:, source: nil, log_settings: nil)
         options_class_for(type).new(settings, source: source, log_settings: log_settings)
       end

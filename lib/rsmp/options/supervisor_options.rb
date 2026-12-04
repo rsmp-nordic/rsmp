@@ -22,7 +22,7 @@ module RSMP
 
       def self.settings_for_site(config, id)
         sites = config.fetch('sites', {})
-        config.fetch('default', {}).deep_merge(sites.fetch(id) { sites['default'] })
+        Config.merge(config.fetch('default', {}), sites.fetch(id) { sites['default'] })
       end
 
       private

@@ -104,7 +104,7 @@ module RSMP
     def validate_effective!(_config); end
 
     def apply_defaults(options)
-      defaults.deep_merge(options)
+      Config.merge(defaults, options)
     end
 
     def normalize(value)

@@ -19,7 +19,7 @@ module RSMP
 
         options_object = options_class.load_file(options[:config])
         settings = options_object.to_h
-        log_settings = log_settings.deep_merge(options_object.log_settings)
+        log_settings = Config.merge(log_settings, options_object.log_settings)
         [settings, log_settings]
       end
     end
