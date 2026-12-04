@@ -60,10 +60,10 @@ module RSMP
         def add_status_subscription(component_id, subs, update_list, arg, now)
           sci = arg['sCI']
           name = arg['n']
-          subcription = { interval: arg['uRt'].to_f, last_sent_at: now }
-          subcription[:on_change] = arg['sOc'] if core_3_3_0_or_newer?
+          interval = arg['uRt'].to_f
+          on_change = use_soc? ? arg['sOc'] : interval.zero?
           subs[sci] ||= {}
-          subs[sci][name] = subcription
+          subs[sci][name] = { interval: interval, on_change: on_change, last_sent_at: now }
           update_list[component_id][sci] ||= []
           update_list[component_id][sci] << name
         end

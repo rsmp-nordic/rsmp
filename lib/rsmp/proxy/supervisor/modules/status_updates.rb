@@ -22,8 +22,7 @@ module RSMP
         end
 
         def check_on_change_update(subscription, component, code, name)
-          enabled = core_3_3_0_or_newer? ? subscription[:on_change] : subscription[:interval].zero?
-          return [nil, false] unless enabled
+          return [nil, false] unless subscription[:on_change]
 
           current = current_status_value(component, code, name)
           last_sent = fetch_last_sent_status component.c_id, code, name
