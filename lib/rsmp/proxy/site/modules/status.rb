@@ -3,13 +3,15 @@ module RSMP
     module Modules
       # Handles status requests, responses, subscriptions and updates
       module Status
+        PendingStatusChange = Data.define(:component, :items)
+
         def clear
           super
-          @pending_status_unsubscriptions = {}
+          @pending_status_changes = {}
         end
 
         def process_not_ack(message)
-          @pending_status_unsubscriptions.delete(message.attribute('oMId'))
+          @pending_status_changes.delete(message.attribute('oMId'))
           super
         end
 
@@ -76,20 +78,11 @@ module RSMP
           acknowledge message
         end
 
-        def ensure_subscription_path(component_id, code, name)
-          @status_subscriptions[component_id] ||= {}
-          @status_subscriptions[component_id][code] ||= {}
-          @status_subscriptions[component_id][code][name] ||= {}
-        end
-
-        def update_subscription(component_id, subscribe_list)
-          subscribe_list.each do |item|
-            code = item['sCI']
-            name = item['n']
-            ensure_subscription_path(component_id, code, name)
-            # Replace the record so an older unsubscribe ACK cannot remove it.
-            @status_subscriptions[component_id][code][name] = item.slice('uRt', 'sOc')
-          end
+        def status_subscribe_request(list, component, m_id)
+          items = list.map { |item| item.slice('sCI', 'n', 'uRt', 'sOc') }
+          request = StatusSubscribe.new('cId' => component, 'sS' => items, 'mId' => m_id || Message.make_m_id)
+          apply_nts_message_attributes(request)
+          request
         end
 
         # Build and send a StatusSubscribe. Returns Result<StatusSubscribe>.
@@ -98,20 +91,7 @@ module RSMP
           return readiness if readiness.failure?
 
           component ||= main.c_id
-          m_id ||= RSMP::Message.make_m_id
-
-          list = RSMP::StatusList.new(status_list)
-          subscribe_list = list.map { |item| item.slice('sCI', 'n', 'uRt', 'sOc') }
-
-          update_subscription(component, subscribe_list)
-          find_component component
-
-          message = RSMP::StatusSubscribe.new({
-                                                'cId' => component,
-                                                'sS' => subscribe_list,
-                                                'mId' => m_id
-                                              })
-          apply_nts_message_attributes message
+          message = status_subscribe_request(StatusList.new(status_list), component, m_id)
           send_message(message, validate: validate).map(&:message)
         end
 
@@ -125,21 +105,9 @@ module RSMP
           return readiness if readiness.failure?
 
           component ||= main.c_id
-          m_id ||= RSMP::Message.make_m_id
-
-          list = RSMP::StatusList.new(status_list)
-          subscribe_list = list.map { |item| item.slice('sCI', 'n', 'uRt', 'sOc') }
-
-          update_subscription(component, subscribe_list)
-          find_component component
-
-          message = RSMP::StatusSubscribe.new({
-                                                'cId' => component,
-                                                'sS' => subscribe_list,
-                                                'mId' => m_id
-                                              })
-          apply_nts_message_attributes message
-          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id,
+          list = StatusList.new(status_list)
+          message = status_subscribe_request(list, component, m_id)
+          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: message.m_id,
                                                            component: component, responses: false)
           send_message_and_collect(message, collector, validate: validate)
         end
@@ -173,32 +141,61 @@ module RSMP
                                                   'sS' => status_list
                                                 })
           apply_nts_message_attributes message
-          track_status_unsubscribe(message)
-          delivery = send_message(message, validate: validate)
-          delivery.map(&:message)
-        ensure
-          @pending_status_unsubscriptions.delete(message.m_id) if message && !delivery&.success?
+          send_message(message, validate: validate).map(&:message)
         end
 
-        def track_status_unsubscribe(message)
-          component = message.attribute('cId')
-          @pending_status_unsubscriptions[message.m_id] = message.attribute('sS').map do |item|
-            code = item['sCI']
-            name = item['n']
-            [code, name, @status_subscriptions.dig(component, code, name)]
+        def write_protocol(message)
+          return super unless message.is_a?(StatusSubscribe) || message.is_a?(StatusUnsubscribe)
+
+          change = pending_status_change(message)
+          return super unless change
+
+          pending = @pending_status_changes
+          id = message.m_id
+          pending[id] = change
+          delivery = super
+        ensure
+          pending.delete(id) if pending && !delivery&.success? && pending[id].equal?(change)
+        end
+
+        def pending_status_change(message)
+          wire = JSON.parse(message.json)
+          items = wire['sS']
+          return unless items.is_a?(Array) && items.all? { |item| item.is_a?(Hash) && item['sCI'] && item['n'] }
+
+          PendingStatusChange.new(wire['cId'], items.to_h { |item| [item.values_at('sCI', 'n'), item] })
+        end
+
+        def take_status_change(id)
+          change = @pending_status_changes[id]
+          return unless change
+
+          # A later confirmation supersedes only overlapping attributes of earlier requests.
+          @pending_status_changes.each_pair do |older_id, older|
+            break if older_id == id
+            next unless older.component == change.component
+
+            change.items.each_key { |key| older.items.delete(key) }
           end
+          @pending_status_changes.delete(id)
+        end
+
+        def status_subscribe_acknowledged(original)
+          change = take_status_change(original.m_id)
+          return if !change || change.items.empty?
+
+          by_code = (@status_subscriptions[change.component] ||= {})
+          change.items.each_pair do |(code, name), item|
+            (by_code[code] ||= {})[name] = item.slice('uRt', 'sOc')
+          end
+          find_component(change.component).allow_repeat_updates(change.items.values)
         end
 
         def status_unsubscribe_acknowledged(original)
-          component = original.attribute('cId')
-          subscriptions = @pending_status_unsubscriptions.delete(original.m_id)
-          return unless subscriptions
+          change = take_status_change(original.m_id)
+          return unless change
 
-          subscriptions.each do |code, name, subscription|
-            next unless @status_subscriptions.dig(component, code, name).equal?(subscription)
-
-            remove_subscription_item(component, code, name)
-          end
+          change.items.each_key { |code, name| remove_subscription_item(change.component, code, name) }
         end
 
         def unsubscribe_to_status!(...)
