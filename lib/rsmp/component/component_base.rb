@@ -55,8 +55,8 @@ module RSMP
       @alarms.each_value(&:clear_timestamp)
     end
 
-    def get_alarm_state(alarm_code)
-      @alarms[alarm_code] ||= RSMP::AlarmState.new component: self, code: alarm_code
+    def get_alarm_state(alarm_code, **defaults)
+      @alarms[alarm_code] ||= RSMP::AlarmState.new(component: self, code: alarm_code, **defaults)
     end
 
     def clear_aggregated_status

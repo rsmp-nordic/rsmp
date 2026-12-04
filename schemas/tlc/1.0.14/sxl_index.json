@@ -405,31 +405,79 @@
     }
   },
   "alarms" : {
-    "A0001" : {},
-    "A0002" : {},
-    "A0003" : {},
-    "A0004" : {},
-    "A0005" : {},
-    "A0006" : {},
-    "A0007" : {},
+    "A0001" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 2,
+      "category" : "D"
+    },
+    "A0002" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 3,
+      "category" : "D"
+    },
+    "A0003" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 2,
+      "category" : "D"
+    },
+    "A0004" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 3,
+      "category" : "D"
+    },
+    "A0005" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 3,
+      "category" : "D"
+    },
+    "A0006" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 2,
+      "category" : "D"
+    },
+    "A0007" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 3,
+      "category" : "D"
+    },
     "A0008" : {
+      "component" : "Signal group",
+      "priority" : 2,
+      "category" : "D",
       "required" : {
         "timeplan" : "integer_as_string"
       }
     },
-    "A0009" : {},
-    "A0101" : {},
+    "A0009" : {
+      "component" : "Traffic Light Controller",
+      "priority" : 3,
+      "category" : "D"
+    },
+    "A0101" : {
+      "component" : "Signal group",
+      "priority" : 3,
+      "category" : "D"
+    },
     "A0201" : {
+      "component" : "Signal group",
+      "priority" : 2,
+      "category" : "D",
       "required" : {
         "color" : "string"
       }
     },
     "A0202" : {
+      "component" : "Signal group",
+      "priority" : 3,
+      "category" : "D",
       "required" : {
         "color" : "string"
       }
     },
     "A0301" : {
+      "component" : "Detector logic",
+      "priority" : 3,
+      "category" : "D",
       "required" : {
         "detector" : "string",
         "errormode" : "string",
@@ -438,6 +486,9 @@
       }
     },
     "A0302" : {
+      "component" : "Detector logic",
+      "priority" : 3,
+      "category" : "D",
       "required" : {
         "detector" : "string",
         "errormode" : "string",

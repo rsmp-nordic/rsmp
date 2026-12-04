@@ -809,3 +809,4 @@ Initial release.
 - Acknowledge and report historical alarm events while preserving the newest alarm state.
 - Preserve acknowledged alarms on duplicate activation, suppress suspended issues, and recognize changed alarm return values.
 - Send supervisor alarm acknowledgements in request form and require the event timestamp on the site report.
+- Answer targeted alarm requests individually and synchronize each component’s supported alarms for the negotiated Core version.

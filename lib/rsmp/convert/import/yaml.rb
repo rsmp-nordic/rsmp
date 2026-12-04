@@ -33,13 +33,13 @@ module RSMP
         end
 
         def self.merge_components(sxl, components)
-          components.each_pair do |_type, component|
-            merge_component_items(sxl, component)
+          components.each_pair do |type, component|
+            merge_component_items(sxl, type, component)
           end
         end
 
-        def self.merge_component_items(sxl, component)
-          component['alarms']&.each { |id, item| sxl[:alarms][id] = item }
+        def self.merge_component_items(sxl, type, component)
+          component['alarms']&.each { |id, item| sxl[:alarms][id] = item.merge('component' => type) }
           component['statuses']&.each { |id, item| sxl[:statuses][id] = item }
           component['commands']&.each { |id, item| sxl[:commands][id] = item }
         end
