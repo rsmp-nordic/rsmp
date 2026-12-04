@@ -148,7 +148,7 @@ module RSMP
     end
 
     def alarm_activated_or_deactivated(alarm_state)
-      send_alarm AlarmIssue.new(alarm_state.to_hash)
+      send_alarm AlarmIssue.new(alarm_state.to_hash) unless alarm_state.suspended
       notify_site_status_change
     end
 

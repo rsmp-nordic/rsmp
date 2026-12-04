@@ -276,6 +276,21 @@ describe RSMP::AlarmState do
   end
 
   with '#differ_from_message?' do
+    it 'applies changed return values at the same timestamp and rejects an exact repeat' do
+      alarm = create_state(rvs: [{ 'n' => 'detector', 'v' => '1' }])
+      report = RSMP::AlarmIssue.new(alarm.to_hash.merge('rvs' => [{ 'n' => 'detector', 'v' => '2' }]))
+      expect(alarm.update_from_message(report)).to be == :current
+      expect(alarm.rvs).to be == [{ 'n' => 'detector', 'v' => '2' }]
+      expect { alarm.update_from_message(report) }.to raise_exception(RSMP::RepeatedAlarmError)
+    end
+
+    it 'preserves acknowledgement and timestamp on duplicate activation' do
+      alarm = create_state(active: true, acknowledged: true)
+      expect(alarm.activate).to be == false
+      expect(alarm.acknowledged).to be == true
+      expect(alarm.timestamp).to be == times[:now]
+    end
+
     it 'returns false if no attribute differs' do
       s = create_state
       message = RSMP::AlarmIssue.new(s.to_hash)

@@ -47,4 +47,24 @@ describe 'Incoming alarm history' do
       expect(state.to_hash).to be == snapshot
     end
   end
+
+  it 'reports suspension and resume while tracking activity without issuing suspended alarms' do
+    site = build_site(core_version: '3.3.0', 'components' => { 'main' => { 'C1' => {} } },
+                      'sxls' => { 'tlc' => '1.2.1' })
+    peer = build_supervisor_proxy(site, core_version: '3.3.0')
+    site.proxies << peer
+    component = site.main
+    code = 'A0301'
+    component.suspend_alarm(code)
+    component.activate_alarm(code)
+    expect(site.site_aggregated_status[3]).to be == true
+    component.deactivate_alarm(code)
+    expect(site.site_aggregated_status[3]).to be == false
+    component.activate_alarm(code)
+    component.resume_alarm(code)
+    component.deactivate_alarm(code)
+    alarms = messages(peer).select { |message| message['type'] == 'Alarm' }
+    expect(alarms.map { |alarm| alarm.values_at('aSp', 'sS', 'aS') }).to be ==
+                                                                         [%w[Suspend Suspended inActive], %w[Suspend notSuspended Active], %w[Issue notSuspended inActive]]
+  end
 end

@@ -807,3 +807,4 @@ Initial release.
 - Apply subscription changes only on acknowledgement and preserve confirmed settings across failed or reordered requests.
 - Decode Core 3.1.2 aggregate bits and keep component status flags consistent when setting or clearing them.
 - Acknowledge and report historical alarm events while preserving the newest alarm state.
+- Preserve acknowledged alarms on duplicate activation, suppress suspended issues, and recognize changed alarm return values.

@@ -67,15 +67,14 @@ module RSMP
       change
     end
 
-    # according to the rsmp core spec, the only time an alarm changes to unanknowledged,
-    # is when it's activated. See:
-    # https://rsmp-nordic.org/rsmp_specifications/core/3.2.0/applicability/basic_structure.html#alarm-status
     def activate
-      change = !@active
-      @active = true
-      @acknowledged = false
-      update_timestamp if change
-      change
+      changed = !@active
+      if changed
+        @active = true
+        @acknowledged = false
+        update_timestamp
+      end
+      changed
     end
 
     def deactivate
@@ -97,8 +96,7 @@ module RSMP
       return true if category_differs?(message)
       return true if priority_differs?(message)
 
-      # return true @rvs = message.attribute('rvs')
-      false
+      @rvs != message.attribute('rvs')
     end
 
     def clear_timestamp
