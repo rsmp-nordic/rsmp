@@ -832,3 +832,4 @@ Initial release.
 - Normalize configured dynamic-band IDs so changing a band replaces its original S0023 entry.
 - Validate complete M0014 batches before updating configured bands and document the simulator’s phase-timing limits.
 - Validate M0022 movement references before creating a priority and apply ETA and level updates to the existing request.
+- Retain terminal priorities until each S0033 subscriber receives its final state or drops its subscription.

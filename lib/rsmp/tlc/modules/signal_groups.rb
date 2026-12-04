@@ -18,11 +18,45 @@ module RSMP
           @signal_change_millisecond = current_plan&.cycle_millisecond(now)
         end
 
-        def signal_priority_changed(priority, state); end
+        def signal_priority_changed(priority, _state)
+          return unless priority.prune?
 
-        # remove all stale priority requests
+          subscribers = priority_subscribers
+          @terminal_recipients[priority.id] = subscribers unless subscribers.empty?
+        end
+
         def prune_priorities
-          @signal_priorities.delete_if(&:prune?)
+          return if @terminal_recipients.empty?
+
+          current = priority_subscribers
+          @terminal_recipients.delete_if do |id, waiting|
+            waiting.keep_if { |peer| current.include?(peer) }
+            @signal_priorities.delete_if { |priority| priority.id == id } if waiting.empty?
+            waiting.empty?
+          end
+        end
+
+        def priority_subscribers
+          node.proxies.select { |peer| peer.get_status_subscribe_interval(c_id, 'S0033', 'status') }.to_set
+        end
+
+        def subscription_value(code, name, value, peer)
+          return super unless code == 'S0033' && name == 'status'
+
+          value.reject { |item| (waiting = @terminal_recipients[item['r']]) && !waiting.include?(peer) }
+        end
+
+        def status_items_delivered(items, peer)
+          item = items.find { |entry| entry.values_at('sCI', 'n', 'q') == %w[S0033 status recent] }
+          return unless item
+
+          item.fetch('s').each do |report|
+            priority = find_priority(report['r'])
+            next unless priority&.terminal_report?(report)
+
+            (@terminal_recipients[priority.id] ||= priority_subscribers).delete(peer)
+          end
+          prune_priorities
         end
 
         def priority_list

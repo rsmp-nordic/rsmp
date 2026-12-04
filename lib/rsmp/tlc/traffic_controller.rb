@@ -58,6 +58,7 @@ module RSMP
         @time_int = nil
         @inputs.reset
         @signal_priorities = []
+        @terminal_recipients = {}
       end
 
       def timer(now)
@@ -67,14 +68,9 @@ module RSMP
         @startup_sequence.advance(now)
         update_signal_groups(now)
         @signal_priorities.each(&:timer)
+        prune_priorities
 
         output_states
-      end
-
-      # this method is called by the supervisor proxy each time status updates have been send
-      # we can then prune our priority request list
-      def status_updates_sent
-        prune_priorities
       end
 
       def move_cycle_counter(now = clock.now)

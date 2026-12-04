@@ -20,7 +20,7 @@ module RSMP
           periodic = subscription[:interval].positive? && (!last || now - last >= subscription[:interval])
           return unless periodic || subscription[:on_change]
 
-          item = fetch_status_value(component, { 'sCI' => code, 'n' => name })
+          item = fetch_status_value(component, { 'sCI' => code, 'n' => name }, subscription: true)
           return unless periodic || status_signature(item) != subscription[:last_sent]
 
           StatusSample.new(item, subscription)
@@ -65,6 +65,7 @@ module RSMP
 
             delivered = result.value!.message.attribute('sS')
             record_status_delivery(delivered, subscriptions, now)
+            component&.status_items_delivered(delivered, self)
             component&.status_updates_sent if delivered.size == samples.size
             result
           end

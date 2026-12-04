@@ -13,14 +13,15 @@ module RSMP
           end
         end
 
-        def fetch_status_values(component, args)
+        def fetch_status_values(component, args, subscription: false)
           args.map do |arg|
-            fetch_status_value component, arg
+            fetch_status_value(component, arg, subscription: subscription)
           end
         end
 
-        def fetch_status_value(component, arg)
+        def fetch_status_value(component, arg, subscription: false)
           value, quality = read_component_status(component, arg['sCI'], arg['n'])
+          value = component.subscription_value(arg['sCI'], arg['n'], value, self) if subscription
           { 's' => rsmpify_value(value, quality), 'q' => quality.to_s }.merge arg
         rescue UnknownStatus => e
           log e.to_s, level: :warning
@@ -79,7 +80,7 @@ module RSMP
           id = message.attributes['cId']
           component = @site.find_component(id, build: !modern)
           args = message.attributes['sS']
-          values = component ? fetch_status_values(component, args) : build_undefined_statuses(args)
+          values = component ? fetch_status_values(component, args, subscription: true) : build_undefined_statuses(args)
           samples = register_status_samples(id, values, modern)
           deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
         end

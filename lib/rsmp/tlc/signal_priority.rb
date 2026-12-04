@@ -23,6 +23,10 @@ module RSMP
         @state == 'stale' || @state == 'completed'
       end
 
+      def terminal_report?(report)
+        prune? && @state == report['s'] && Clock.to_s(@updated) == report['t']
+      end
+
       def cancel
         return unless @state == 'activated'
 

@@ -59,5 +59,11 @@ module RSMP
     end
 
     def status_updates_sent; end
+
+    def subscription_value(_code, _name, value, _peer)
+      value
+    end
+
+    def status_items_delivered(_items, _peer); end
   end
 end
