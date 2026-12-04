@@ -11,7 +11,13 @@ module RSMP
         @number = number
         @offset = 0
         @states = states
-        @dynamic_bands = dynamic_bands || {}
+        @dynamic_bands = (dynamic_bands || {}).each_with_object({}) do |(band, value), bands|
+          id = Integer(band.to_s, 10, exception: false)
+          raise ConfigurationError, "Invalid dynamic band #{band.inspect}" unless id
+          raise ConfigurationError, "Duplicate dynamic band #{id} in plan #{number}" if bands.key?(id)
+
+          bands[id] = value
+        end
         self.cycle_time = cycle_time
       end
 
