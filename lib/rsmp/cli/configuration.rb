@@ -21,9 +21,6 @@ module RSMP
         settings = options_object.to_h
         log_settings = log_settings.deep_merge(options_object.log_settings)
         [settings, log_settings]
-      rescue RSMP::ConfigurationError => e
-        puts "Error: #{e}"
-        exit
       end
     end
   end

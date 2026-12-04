@@ -839,3 +839,4 @@ Initial release.
 - Preserve existing status subscription settings and release temporary subscriptions only after their last waiter exits.
 - Build TLCs from validated defaults in any component-group order and report a missing default command or status target.
 - Return the specified “Incorrect security code” reason when a TLC command supplies invalid credentials.
+- Exit unsuccessfully with a diagnostic on stderr when a site or supervisor fails during CLI startup.
