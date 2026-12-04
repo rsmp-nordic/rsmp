@@ -28,6 +28,7 @@
     "core_version": { "type": "string" },
     "intervals": { "$ref": "config_common.json#/$defs/intervals" },
     "timeouts": { "$ref": "config_common.json#/$defs/timeouts" },
+    "sync_clock_from_watchdog": { "type": "boolean" },
     "send_after_connect": { "type": "boolean" },
     "message_buffer": { "$ref": "config_common.json#/$defs/message_buffer" },
     "components": { "$ref": "config_common.json#/$defs/components" },

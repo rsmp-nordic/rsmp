@@ -132,6 +132,8 @@ Read `site.core_version` for the configured selection (including a historical sp
 
 For Core 3.2.x, site `supervisors` entries accept `role: primary` or `role: secondary`. Only the primary receives alarms. All peers can use commands and status subscriptions independently. With no explicit primary, the first endpoint without a role becomes primary. Core 3.3 uses the negotiated `useAlarms` setting.
 
+Set `sync_clock_from_watchdog: true` on a site to set its simulated clock from each legacy primary-supervisor watchdog, including the first at establishment. The default is disabled. Secondary supervisors and Core 3.3 connections leave the simulated clock alone. Connection deadlines use monotonic time.
+
 Every accepted SXL must support the selected Core version according to its `minimum_core_version`.
 With a pinned Core and no explicit SXL setting, the default is the newest compatible bundled TLC.
 For legacy version lists, the site starts with the first compatible configured version. A supervisor

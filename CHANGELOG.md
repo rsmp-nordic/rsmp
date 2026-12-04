@@ -859,3 +859,4 @@ Initial release.
 - Use effective per-site TLC timeouts and report current plans only from recent main-controller status.
 - Report configured site Core versions and configuration filenames, and reject obsolete supervisor settings.
 - Support one primary and multiple secondary Core 3.2 supervisors with independent subscriptions and primary-only alarm delivery.
+- Allow opt-in simulated clock synchronization from legacy primary watchdogs while preserving Core 3.3 clock behavior.

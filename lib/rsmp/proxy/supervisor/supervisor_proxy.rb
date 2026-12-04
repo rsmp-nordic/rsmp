@@ -34,6 +34,13 @@ module RSMP
       @primary_supervisor
     end
 
+    def process_watchdog(message)
+      if @site_settings['sync_clock_from_watchdog'] && primary_supervisor? && core_version && !core_3_3_0_or_newer?
+        synchronize_clock(message)
+      end
+      super
+    end
+
     def use_alarms?
       version = core_version || Schema.normalize_core_version(@site_settings['core_version'])
       return primary_supervisor? if version && version_meets_requirement?(version, ['>=3.2.0', '<3.3.0'])
@@ -199,6 +206,12 @@ module RSMP
     end
 
     private
+
+    def synchronize_clock(message)
+      clock.set(Time.iso8601(message.wire_timestamp('wTs')))
+    rescue ArgumentError
+      raise InvalidMessage, 'Invalid watchdog timestamp'
+    end
 
     def accepted_legacy_sxl(message)
       primary = @initial_version_request ? @initial_version_request.sxls.first : @sxls.first
