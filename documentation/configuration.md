@@ -435,3 +435,7 @@ Errors include the failing JSON pointer and helpful type hints, for example:
 ## Defaults and overrides
 
 Configuration values override defaults via deep merge. A notable exception is `components.main`, which replaces the default component list when provided.
+
+## TLC dynamic-band timeout
+
+The simulator has no designated fallback plan for a lost supervisor connection. S0034 reports the disabled timeout (zero minutes). M0023 accepts zero and returns unknown quality for requests to enable the timeout.

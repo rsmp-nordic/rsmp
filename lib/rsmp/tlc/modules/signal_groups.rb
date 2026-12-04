@@ -8,6 +8,15 @@ module RSMP
           @signal_groups << group
         end
 
+        def update_signal_groups(now)
+          previous = format_signal_group_status
+          @signal_groups.each(&:timer)
+          return if previous == format_signal_group_status
+
+          cycle = current_plan&.cycle_time
+          @signal_change_millisecond = cycle && ((now.to_r * 1000).floor % (cycle * 1000))
+        end
+
         def signal_priority_changed(priority, state); end
 
         # remove all stale priority requests
@@ -79,6 +88,10 @@ module RSMP
             TrafficControllerSite.make_status format_signal_group_status
           when 'cyclecounter', 'basecyclecounter'
             TrafficControllerSite.make_status @cycle_counter.to_s
+          when 'millisecond'
+            return [nil, 'unknown'] unless @signal_change_millisecond&.between?(0, 999_999)
+
+            TrafficControllerSite.make_status @signal_change_millisecond
           when 'stage'
             TrafficControllerSite.make_status 0.to_s
           end

@@ -122,13 +122,9 @@ module RSMP
         # M0023 - Dynamic bands timeout
         def handle_m0023(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          timeout = dynamic_bands_timeout(arg)
-          if timeout.zero?
-            log 'Dynamic bands timeout disabled', level: :info
-          else
-            log "Dynamic bands timeout set to #{timeout}min", level: :info
-          end
-          @dynamic_bands_timeout = timeout
+          return if dynamic_bands_timeout(arg).zero?
+
+          raise UnknownCommand, 'The TLC simulator has no designated fallback plan for dynamic bands'
         end
 
         def dynamic_bands_timeout(arg)
@@ -136,6 +132,10 @@ module RSMP
           return timeout if timeout.between?(0, 65_535)
 
           raise MessageRejected, "Timeout must be in the range 0-65535, got #{timeout}"
+        end
+
+        def handle_s0034(_status_code, _status_name = nil, _options = {})
+          TrafficControllerSite.make_status 0
         end
 
         def status_items(status)

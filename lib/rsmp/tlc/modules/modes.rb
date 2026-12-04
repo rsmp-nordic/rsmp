@@ -240,8 +240,7 @@ module RSMP
           @previous_functional_position = @functional_position_timeout && previous
           @functional_position = mode
           @functional_position_source = source
-          # Update signal group states immediately to reflect new functional position
-          @signal_groups.each(&:timer)
+          update_signal_groups(clock.now)
           mode
         end
       end

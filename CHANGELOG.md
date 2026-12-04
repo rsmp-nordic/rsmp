@@ -825,3 +825,4 @@ Initial release.
 - Advance controller timeouts, startup and priorities on every tick, including when the plan counter stays at zero.
 - Apply M0001 timeouts in minutes, replace the previous deadline and reject unsupported intersection targets.
 - Report the active startup sequence in S0005 and preserve independent control modes when returning to normal operation.
+- Sample S0001 milliseconds at signal changes and report the disabled dynamic-band timeout accurately through S0034 and M0023.
