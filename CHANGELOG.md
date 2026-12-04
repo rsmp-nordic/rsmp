@@ -845,3 +845,4 @@ Initial release.
 - Scope recursive option merging to RSMP configuration and preserve the host program’s Hash methods.
 - Repair direct supervisor connections and apply one-based input changes through the same path as TLC commands.
 - Preserve archive text and event times, format timestamps in UTC and release file logs when CLI fixtures exit.
+- Correct the site, concurrency and archive examples, CLI defaults and connection roles in the documentation.
