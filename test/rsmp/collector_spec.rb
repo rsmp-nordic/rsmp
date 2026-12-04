@@ -147,10 +147,11 @@ describe RSMP::Collector do
         expect(result.success?).to be == true
         expect(collector.messages).to be_a(Array)
         expect(collector.messages.size).to be == 1
-        expect(collector.messages.first).to be_a(RSMP::StatusUpdate)
+        expect(collector.messages.first.attributes['cId']).to be == 'good'
       end
-      proxy.distribute RSMP::StatusUpdate.new(cId: 'bad')
-      proxy.distribute RSMP::StatusUpdate.new(cId: 'good')
+      proxy.distribute RSMP::StatusUpdate.new
+      proxy.distribute RSMP::StatusUpdate.new('cId' => 'bad')
+      proxy.distribute RSMP::StatusUpdate.new('cId' => 'good')
       collect_task.wait
     end
 
@@ -159,6 +160,22 @@ describe RSMP::Collector do
       proxy = RSMP::SiteProxyStub.new task
       collector = subject.new proxy
       expect { collector.collect }.to raise_exception(ArgumentError)
+    end
+
+    it 'only collects an aggregated status for the requested component' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      request_id = RSMP::Message.make_m_id
+      collector = RSMP::AggregatedStatusCollector.new(proxy, component: 'C1', m_id: request_id, num: 1)
+      collector.start
+      proxy.distribute RSMP::MessageNotAck.new('oMId' => RSMP::Message.make_m_id)
+      outgoing = RSMP::MessageNotAck.new('oMId' => request_id)
+      outgoing.direction = :out
+      proxy.distribute outgoing
+      proxy.distribute RSMP::AggregatedStatus.new
+      reply = RSMP::AggregatedStatus.new('cId' => 'C1')
+      proxy.distribute reply
+
+      expect(collector.wait!).to be == [reply]
     end
 
     it 'can cancel on MessageNotAck' do

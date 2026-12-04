@@ -129,10 +129,9 @@ collector = RSMP::Collector.new(
 )
 ```
 
-Predicates also work with `StatusCollector`. They do not suppress failures such
-as a rejection of the initiating request or an invalid peer message. `Filter`
-admits `MessageNotAck` even when a different message type is requested, so a
-predicate that accesses type-specific attributes should check the message type.
+Predicates also work with `StatusCollector`. A peer rejection of the initiating
+request fails the collection before the predicate runs. Other negative
+acknowledgements go through the ordinary type, direction and component filters.
 
 ### Status collection
 

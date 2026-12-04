@@ -106,6 +106,7 @@ module RSMP
     def reject_not_ack?(message)
       return false unless @m_id
       return false unless message.is_a?(MessageNotAck)
+      return false if message.direction == :out
       return false unless message.attribute('oMId') == @m_id
 
       m_id_short = RSMP::Message.shorten_m_id(@m_id, 8)
