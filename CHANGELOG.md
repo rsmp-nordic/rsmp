@@ -852,3 +852,4 @@ Initial release.
 - Clarify input precedence and acknowledgement ownership, remove stale comments and simplify the lint configuration.
 - Share connection loops, matching, sorting and version checks, and accept the historical spellings of corrected public names.
 - Stage status subscriptions before acknowledgement and retire removed components without interrupting other peers’ updates.
+- Give every alarm recipient an independent message and acknowledgement ID before encoding its negotiated SXL values.

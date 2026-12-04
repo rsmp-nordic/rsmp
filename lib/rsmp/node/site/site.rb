@@ -163,20 +163,16 @@ module RSMP
     end
 
     def send_alarm(alarm)
-      # Snapshot before any connection encodes the message for its SXL version.
-      independent = @proxies.any? { |proxy| proxy.respond_to?(:core_3_3_0_or_newer?) && proxy.core_3_3_0_or_newer? }
-      attributes = JSON.parse(JSON.generate(alarm.attributes)) if independent
       @proxies.each do |proxy|
         next unless proxy.use_alarms?
+        next if proxy.core_3_3_0_or_newer? && !proxy.sxl_message_allowed?(alarm)
 
-        send_connection_alarm(proxy, alarm, attributes)
+        copy = alarm.class.new(alarm.attributes.except('mId'))
+        send_connection_alarm(proxy, copy)
       end
     end
 
-    def send_connection_alarm(proxy, alarm, attributes)
-      return if proxy.core_3_3_0_or_newer? && !proxy.sxl_message_allowed?(alarm)
-
-      alarm = alarm.class.new(JSON.parse(JSON.generate(attributes)).merge('mId' => Message.make_m_id)) if attributes
+    def send_connection_alarm(proxy, alarm)
       if proxy.core_3_3_0_or_newer? && !proxy.ready?
         proxy.buffer_message alarm
       else
