@@ -785,3 +785,4 @@ Initial release.
 - Isolate message arguments during encoding and preserve immutable request and collection evidence.
 - Bound connection establishment with the configured ready timeout in both connection roles.
 - Give alarm matcher tests enough time to exercise matching under scheduler load.
+- Retain supervisor subscriptions and replay queued site events across reverse-role reconnects.

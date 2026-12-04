@@ -33,10 +33,18 @@ module RSMP
     def accept_supervisor_connection(socket)
       remote_port = socket.remote_address.ip_port
       remote_ip = socket.remote_address.ip_address
-      proxy = SupervisorProxy.new(accepted_supervisor_options(socket, remote_ip, remote_port))
-      @proxies << proxy
-      @proxies_condition.signal
+      proxy = @proxies.find { |peer| peer.ip == remote_ip }
+      return socket.close if proxy&.task&.running?
+
+      options = accepted_supervisor_options(socket, remote_ip, remote_port)
+      if proxy
+        proxy.attach_transport(options)
+      else
+        proxy = SupervisorProxy.new(options)
+        @proxies << proxy
+      end
       proxy.start
+      @proxies_condition.signal
       proxy.wait
     end
 

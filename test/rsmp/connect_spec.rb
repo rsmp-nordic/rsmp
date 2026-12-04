@@ -308,6 +308,47 @@ describe 'Connecting' do
     expect(supervisor.proxies.first.site_id).to be == config[:site_id]
   end
 
+  it 'replays outage events to the same supervisor after reverse-role reconnects' do
+    ip = '127.0.0.1'
+    config[:site_settings].merge!('connection_role' => 'server', 'ip' => ip, 'port' => config[:port],
+                                  'core_version' => '3.3.0', 'components' => { 'device' => { 'a' => {} } })
+    config[:supervisor_settings].merge!(
+      'connection_role' => 'client',
+      'sites' => { config[:site_id] => { 'supervisors' => [{ 'ip' => ip, 'port' => config[:port] }],
+                                         'core_version' => '3.3.0', 'sxls' => { 'tlc' => '1.3.0' },
+                                         'intervals' => { 'reconnect' => 0.1 } } }
+    )
+    site.start
+    site.ready_condition.wait
+    supervisor.start
+    peer = supervisor.proxies.first
+    peer.wait_for_state!(:ready, timeout: config[:timeout])
+    proxy = site.wait_for_supervisor!(ip, timeout: config[:timeout])
+    proxy.wait_for_state!(:ready, timeout: config[:timeout])
+    TCPSocket.open(ip, config[:port]) { |duplicate| expect(duplicate.read(1)).to be_nil }
+
+    2.times do
+      session = proxy.session_id
+      proxy.disconnect!
+      proxy.wait
+      peer.wait_for_state!(:disconnected, timeout: config[:timeout])
+      expect(site.find_supervisor(ip)).to be_nil
+      id = RSMP::Message.make_m_id
+      collector = RSMP::Collector.new(peer, num: 1, timeout: config[:timeout],
+                                            predicate: ->(message) { message.m_id == id })
+      collector.start
+      expect(proxy.send_site_aggregated_status(m_id: id).value!.buffered?).to be == true
+      expect(collector.wait!.first.m_id).to be == id
+      expect(site.find_supervisor(ip)).to be == proxy
+      expect(proxy.session_id).to be == session + 1
+      expect(proxy.message_buffer).to be == []
+      expect(site.proxies).to be == [proxy]
+    end
+  ensure
+    supervisor.stop
+    site.stop
+  end
+
   it 'stores useAlarms false from a 3.3.0 Version response' do
     config[:site_settings]['core_version'] = '3.3.0'
     config[:site_settings]['components'] = { 'device' => { 'sensor/1' => {} } }

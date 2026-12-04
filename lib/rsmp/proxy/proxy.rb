@@ -99,14 +99,18 @@ module RSMP
       setup options
     end
 
-    def setup(options)
-      @settings = options[:settings]
+    def attach_transport(options)
       @socket = options[:socket]
       @stream = options[:stream]
       @protocol = options[:protocol]
       @ip = options[:ip]
       @port = options[:port]
       @connection_info = options[:info]
+    end
+
+    def setup(options)
+      @settings = options[:settings]
+      attach_transport(options)
       @sxls = []
       @accepted_sxls = []
       @rejected_sxls = []

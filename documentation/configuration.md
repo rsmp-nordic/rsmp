@@ -94,6 +94,10 @@ For sites in server role, selections are keyed by the supervisor's source IP bec
 on reconnect. When switching versions, the connection's subscriptions and buffered messages are cleared;
 the supervisor must subscribe again after reconnection.
 
+A site in server role retains buffered events and subscriptions for each supervisor across reconnects.
+It accepts one connection per source IP at a time. Supervisors connecting to the same site listener
+must use distinct source IP addresses.
+
 On a supervisor, a version list means that any listed version is supported. A legacy SXL mismatch is rejected
 with a hint for the first version in that list (or the single configured version). A supported offer is accepted
 even if it is not the first entry. All listed versions must have schemas available locally.

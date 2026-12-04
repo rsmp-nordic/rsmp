@@ -234,10 +234,9 @@ module RSMP
     end
 
     def find_supervisor(ip)
-      @proxies.each do |supervisor|
-        return supervisor if ip == :any || supervisor.ip == ip
+      @proxies.find do |supervisor|
+        (ip == :any || supervisor.ip == ip) && (!server_role? || supervisor.connected?)
       end
-      nil
     end
 
     def build_component(id:, type:, settings:)
