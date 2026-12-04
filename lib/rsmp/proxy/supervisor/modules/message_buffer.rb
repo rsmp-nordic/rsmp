@@ -122,6 +122,7 @@ module RSMP
             enqueue_buffered_message prepared
           elsif site_originated_buffer_candidate? message
             log "Discarded #{message.type}; it is not configured for buffering", message: message, level: :warning
+            nil
           else
             super
           end

@@ -3,158 +3,95 @@ module RSMP
     module Modules
       # Periodic and on-change status update handling.
       module StatusUpdates
-        PrecomputedStatusValue = Struct.new(:value)
+        StatusSample = Data.define(:item, :subscription)
 
-        def fetch_last_sent_status(component, code, name)
-          @last_status_sent&.dig component, code, name
-        end
-
-        def store_last_sent_status(message)
-          component_id = message.attribute('cId')
-          @last_status_sent ||= {}
-          @last_status_sent[component_id] ||= {}
-          message.attribute('sS').each { |item| store_last_sent_status_item(component_id, item) }
-        end
-
-        def store_last_sent_status_item(component_id, item)
-          @last_status_sent[component_id][item['sCI']] ||= {}
-          @last_status_sent[component_id][item['sCI']][item['n']] = item['s']
-        end
-
-        def check_on_change_update(subscription, component, code, name)
-          return [nil, false] unless subscription[:on_change]
-
-          current = current_status_value(component, code, name)
-          last_sent = fetch_last_sent_status component.c_id, code, name
-          [current, encode_status_value(code, name, current) != last_sent]
-        end
-
-        def current_status_value(component, code, name)
-          return unless component
-
-          value, quality = read_component_status(component, code, name)
-          rsmpify_value(value, quality)
-        rescue UnknownStatus
-          raise unless core_3_3_0_or_newer?
-
-          nil
-        end
-
-        def encode_status_value(code, name, value)
+        def status_signature(item)
+          code = item['sCI']
           type, version = status_schema(code)
-          descriptor = RSMP::Schema.sxl_argument_descriptor(type, version, :statuses, code, name)
-          descriptor ? RSMP::Message.encode_sxl_value(value, descriptor) : value
+          descriptor = RSMP::Schema.sxl_argument_descriptor(type, version, :statuses, code, item['n'])
+          value = item['s']
+          [descriptor ? Message.encode_sxl_value(value, descriptor) : value, item['q']]
         end
 
-        def interval_update_due?(subscription, now)
-          return true if subscription[:last_sent_at].nil?
+        def due_status_sample(component, code, name, subscription, now)
+          return if subscription[:sending]
 
-          (now - subscription[:last_sent_at]) >= subscription[:interval]
-        end
+          last = subscription[:last_sent_at]
+          periodic = subscription[:interval].positive? && (!last || now - last >= subscription[:interval])
+          return unless periodic || subscription[:on_change]
 
-        def check_status_subscription(subscription, component, code, name, now)
-          current, should_send = check_on_change_update(subscription, component, code, name)
-          should_send ||= interval_update_due?(subscription, now) if subscription[:interval].positive?
-          return [nil, false] unless should_send
+          item = fetch_status_value(component, { 'sCI' => code, 'n' => name })
+          return unless periodic || status_signature(item) != subscription[:last_sent]
 
-          subscription[:last_sent_at] = now
-          [current, true]
+          StatusSample.new(item, subscription)
         end
 
         def status_update_timer(now)
           return if state == :connected
 
-          send_status_updates status_updates_due(now)
+          component_ids = @status_subscriptions.keys
+          component_ids.each do |id|
+            by_code = @status_subscriptions[id]
+            next unless by_code
+
+            if core_3_3_0_or_newer? && !@site.components.key?(id)
+              @status_subscriptions.delete(id)
+              next
+            end
+
+            component = @site.find_component(id)
+            samples = due_component_samples(component, by_code, now)
+            deliver_status_samples(id, component, samples, now) unless samples.empty?
+          end
         end
 
-        def status_updates_due(now)
-          update_list = {}
-          @status_subscriptions.each_pair do |component_id, by_code|
-            collect_component_status_updates(update_list, component_id, by_code, now)
-          end
-          update_list
-        end
-
-        def collect_component_status_updates(update_list, component_id, by_code, now)
-          if core_3_3_0_or_newer? && !@site.components.key?(component_id)
-            @status_subscriptions.delete(component_id)
-            return
-          end
-          component = @site.find_component component_id
-          by_code.each_pair do |code, by_name|
+        def due_component_samples(component, by_code, now)
+          by_code.each_with_object([]) do |(code, by_name), samples|
             probe = StatusUpdate.new('sS' => [{ 'sCI' => code }])
             next if core_3_3_0_or_newer? && !sxl_message_allowed?(probe)
 
             by_name.each_pair do |name, subscription|
-              current, should_send = check_status_subscription(subscription, component, code, name, now)
-              next unless should_send
-
-              value = precomputed_status_value(subscription, current)
-              add_status_update(update_list, component.c_id, code, name, value)
+              sample = due_status_sample(component, code, name, subscription, now)
+              samples << sample if sample
             end
           end
         end
 
-        def add_status_update(update_list, component_id, code, name, value)
-          update_list[component_id] ||= {}
-          update_list[component_id][code] ||= {}
-          update_list[component_id][code][name] = value
-        end
+        def deliver_status_samples(id, component, samples, now)
+          with_pending_status_samples(samples) do |subscriptions|
+            yield if block_given?
+            result = send_status_samples(id, samples)
+            return result if result.failure?
 
-        def precomputed_status_value(subscription, current)
-          return if core_3_3_0_or_newer? # Fetch value and quality together; do not replace quality with recent.
-
-          PrecomputedStatusValue.new(current) if subscription[:interval].zero?
-        end
-
-        def build_status_list(component, by_code)
-          by_code.each_pair.with_object([]) do |(code, names), ss|
-            each_status_name(names) do |status_name, value|
-              ss << build_status_item(component, code, status_name, value)
-            end
+            delivered = result.value!.message.attribute('sS')
+            record_status_delivery(delivered, subscriptions, now)
+            component&.status_updates_sent if delivered.size == samples.size
+            result
           end
         end
 
-        def each_status_name(names, &block)
-          if names.respond_to?(:each_pair)
-            names.each_pair(&block)
-          else
-            names.each { |status_name| block.call(status_name, nil) }
+        def with_pending_status_samples(samples)
+          subscriptions = samples.to_h { |sample| [sample.item.values_at('sCI', 'n'), sample.subscription] }.compact
+          subscriptions.each_value { |sub| sub[:sending] = true }
+          yield subscriptions
+        ensure
+          subscriptions&.each_value { |sub| sub.delete(:sending) }
+        end
+
+        def send_status_samples(id, samples)
+          update = StatusUpdate.new('cId' => id, 'sTs' => clock.to_s, 'sS' => samples.map(&:item))
+          apply_nts_message_attributes(update)
+          send_generated_message(update)
+        end
+
+        def record_status_delivery(items, subscriptions, now)
+          items.each do |item|
+            sub = subscriptions[item.values_at('sCI', 'n')]
+            next unless sub
+
+            sub[:last_sent] = status_signature(item)
+            sub[:last_sent_at] = now
           end
-        end
-
-        def build_status_item(component, code, status_name, value)
-          value, quality = status_item_value(component, code, status_name, value)
-          { 'sCI' => code, 'n' => status_name, 's' => rsmpify_value(value, quality), 'q' => quality }
-        end
-
-        def status_item_value(component, code, status_name, value)
-          return [value.value, 'recent'] if value.is_a?(PrecomputedStatusValue)
-
-          read_component_status(component, code, status_name)
-        rescue UnknownStatus => e
-          log e.to_s, level: :warning
-          [nil, 'unknown']
-        end
-
-        def send_status_updates(update_list)
-          now = clock.to_s
-          update_list.each_pair do |component_id, by_code|
-            send_component_status_update(component_id, by_code, now)
-          end
-        end
-
-        def send_component_status_update(component_id, by_code, now)
-          component = @site.find_component component_id
-          update = StatusUpdate.new({
-                                      'cId' => component_id,
-                                      'sTs' => now,
-                                      'sS' => build_status_list(component, by_code)
-                                    })
-          apply_nts_message_attributes update
-          send_generated_message update
-          store_last_sent_status update
-          component.status_updates_sent
         end
       end
     end

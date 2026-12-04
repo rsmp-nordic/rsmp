@@ -72,67 +72,35 @@ module RSMP
           send_generated_message response
         end
 
-        def add_status_subscription(component_id, subs, update_list, arg, now)
-          sci = arg['sCI']
-          name = arg['n']
-          interval = arg['uRt'].to_f
-          on_change = use_soc? ? arg['sOc'] : interval.zero?
-          subs[sci] ||= {}
-          subs[sci][name] = { interval: interval, on_change: on_change, last_sent_at: now }
-          update_list[component_id][sci] ||= []
-          update_list[component_id][sci] << name
-        end
-
         def process_status_subcribe(message)
           log "Received #{message.type}", message: message, level: :log
-
-          return process_core_3_3_subscription(message) if core_3_3_0_or_newer?
-
-          update_list = {}
-          component_id = message.attributes['cId']
-          @status_subscriptions[component_id] ||= {}
-          update_list[component_id] ||= {}
-          now = Async::Clock.now
-          subs = @status_subscriptions[component_id]
-
-          message.attributes['sS'].each do |arg|
-            add_status_subscription(component_id, subs, update_list, arg, now)
-          end
-          acknowledge message
-          send_status_updates update_list
-        end
-
-        def process_core_3_3_subscription(message)
-          validate_core_3_3_subscription!(message)
+          modern = core_3_3_0_or_newer?
+          validate_core_3_3_subscription!(message) if modern
           id = message.attributes['cId']
+          component = @site.find_component(id, build: !modern)
           args = message.attributes['sS']
-          component = @site.find_component(id, build: false)
           values = component ? fetch_status_values(component, args) : build_undefined_statuses(args)
+          samples = register_status_samples(id, values, modern)
+          deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
+        end
+
+        def register_status_samples(id, values, modern)
           subs = (@status_subscriptions[id] ||= {})
-          update_core_3_3_subscriptions(id, args, values, subs)
+          samples = values.map { |value| subscribe_status_item(subs, value, modern) }
           @status_subscriptions.delete(id) if subs.empty?
-          acknowledge message
-          update = core_3_3_subscription_update(id, values)
-          send_generated_message update
-          store_last_sent_status update
+          samples
         end
 
-        def core_3_3_subscription_update(id, values)
-          values = values.map { |value| value.except('uRt', 'sOc') }
-          StatusUpdate.new('cId' => id, 'sTs' => clock.to_s, 'sS' => values)
-        end
-
-        def update_core_3_3_subscriptions(id, args, values, subs)
-          updates = { id => {} }
-          now = Async::Clock.now
-          values.each_with_index do |value, index|
-            arg = args[index]
-            if %w[unknown undefined].include?(value['q'])
-              remove_status_subscription(subs, arg)
-            else
-              add_status_subscription(id, subs, updates, arg, now)
-            end
+        def subscribe_status_item(subs, value, modern)
+          if modern && %w[unknown undefined].include?(value['q'])
+            remove_status_subscription(subs, value)
+          else
+            interval = value['uRt'].to_f
+            on_change = use_soc? ? value['sOc'] : interval.zero?
+            subscription = { interval: interval, on_change: on_change }
+            (subs[value['sCI']] ||= {})[value['n']] = subscription
           end
+          StatusSample.new(value.except('uRt', 'sOc'), subscription)
         end
 
         def validate_core_3_3_subscription!(message)

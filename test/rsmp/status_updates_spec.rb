@@ -3,8 +3,9 @@ require_relative '../support/proxy_helper'
 describe 'Site status updates' do
   include ProxyHelper
 
-  def status_peer(version)
+  def status_peer(version, buffer: false)
     site = build_site(core_version: version, 'sxls' => { 'tlc' => '1.0.7' },
+                      'message_buffer' => { 'directory' => ':memory:', 'statuses' => buffer },
                       'components' => { 'device' => { 'C1' => {} } })
     peer = build_supervisor_proxy(site, core_version: version,
                                         accepted_sxls: [{ 'name' => 'tlc', 'version' => '1.0.7' }])
@@ -23,6 +24,81 @@ describe 'Site status updates' do
 
   def updates(peer)
     messages(peer).select { |message| message['type'] == 'StatusUpdate' }.map { |message| message['sS'].first['s'] }
+  end
+
+  %w[3.1.4 3.2.2 3.3.0].each do |version|
+    it "sends a quality change with an unchanged value once on Core #{version}" do
+      peer, component = status_peer(version)
+      quality = 'recent'
+      component.define_singleton_method(:get_status) { |*| ['A', quality] }
+      start = subscribe(peer, '0', version == '3.1.4' ? nil : true)
+      quality = 'old'
+      peer.status_update_timer(start + 1)
+      peer.status_update_timer(start + 2)
+      quality = 'recent'
+      peer.status_update_timer(start + 3)
+      values = messages(peer).select { |message| message['type'] == 'StatusUpdate' }
+      expect(values.map { |message| message['sS'].first.values_at('s', 'q') }).to be ==
+                                                                                  [%w[A recent], %w[A old], %w[A recent]]
+    end
+  end
+
+  it 'retries a failed periodic sample on the next tick and notifies the component only on delivery' do
+    peer, component = status_peer('3.3.0')
+    component.define_singleton_method(:get_status) { |*| %w[A recent] }
+    callbacks = []
+    component.define_singleton_method(:status_updates_sent) { callbacks << :sent }
+    start = subscribe(peer, '10', false)
+    callbacks.clear
+    protocol = peer.instance_variable_get(:@protocol)
+    peer.instance_variable_set(:@protocol, nil)
+    peer.status_update_timer(start + 10)
+    expect(callbacks).to be == []
+    peer.instance_variable_set(:@protocol, protocol)
+    peer.status_update_timer(start + 11)
+    peer.status_update_timer(start + 12)
+    expect(updates(peer)).to be == %w[A A]
+    expect(callbacks).to be == [:sent]
+  end
+
+  it 'commits only the attributes accepted by the outage buffer' do
+    peer, component = status_peer('3.3.0', buffer: [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus' }])
+    state = { 'signalgroupstatus' => 'A', 'cyclecounter' => 1 }
+    component.define_singleton_method(:get_status) { |_code, name, *_| [state.fetch(name), 'recent'] }
+    items = state.keys.map { |name| { 'sCI' => 'S0001', 'n' => name, 'uRt' => '0', 'sOc' => true } }
+    peer.process_status_subcribe(RSMP::StatusSubscribe.new('cId' => 'C1', 'sS' => items))
+    start = peer.get_status_subscribe_interval('C1', 'S0001', 'cyclecounter').fetch(:last_sent_at)
+    state.merge!('signalgroupstatus' => 'B', 'cyclecounter' => 2)
+    protocol = peer.instance_variable_get(:@protocol)
+    peer.instance_variable_set(:@protocol, nil)
+    peer.status_update_timer(start + 1)
+    peer.status_update_timer(start + 2)
+    expect(peer.message_buffer.map { |message| message.attribute('sS').map { |item| item['n'] } }).to be == [['signalgroupstatus']]
+    peer.instance_variable_set(:@protocol, protocol)
+    peer.status_update_timer(start + 3)
+    expect(messages(peer).last.fetch('sS').map { |item| item.values_at('n', 's') }).to be == [%w[cyclecounter 2]]
+  end
+
+  it 'keeps a pending write from advancing a replacement subscription' do
+    peer, component = status_peer('3.3.0')
+    value = 'A'
+    component.define_singleton_method(:get_status) { |*| [value, 'recent'] }
+    start = subscribe(peer, '10', true)
+    gate = Async::Promise.new
+    protocol = ProxyHelper::CapturingProtocol.new { |line| gate.wait if JSON.parse(line).dig('sS', 0, 's') == 'B' }
+    peer.instance_variable_set(:@protocol, protocol)
+    value = 'B'
+    pending = Async { peer.status_update_timer(start + 1) }
+    peer.status_update_timer(start + 2)
+    expect(updates(peer)).to be == ['B']
+    value = 'C'
+    replacement = subscribe(peer, '10', true)
+    gate.resolve(true)
+    pending.wait
+    peer.status_update_timer(replacement + 1)
+    expect(updates(peer)).to be == %w[B C]
+  ensure
+    pending&.stop
   end
 
   RSMP::Schema.core_versions.each do |version|

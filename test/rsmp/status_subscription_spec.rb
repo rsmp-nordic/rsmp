@@ -116,10 +116,10 @@ describe RSMP::SiteProxy do
           subscription = connection.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')
           start = subscription[:last_sent_at]
           period = interval.to_f
-          expect(connection.status_updates_due(start + (period / 2))).to be == {}
-          expect(connection.status_updates_due(start + period).keys).to be == ['a']
-          expect(connection.status_updates_due(start + (period * 1.5))).to be == {}
-          expect(connection.status_updates_due(start + (period * 2)).keys).to be == ['a']
+          [0.5, 1, 1.5, 2].zip([1, 2, 2, 3]).each do |multiple, total|
+            connection.status_update_timer(start + (period * multiple))
+            expect(protocol.messages.count { |item| item['type'] == 'StatusUpdate' }).to be == total
+          end
         end
       end
     end
@@ -261,10 +261,10 @@ describe RSMP::SiteProxy do
       subscription = proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')
       expect(subscription[:interval]).to be_within(Float::EPSILON).of(0.5)
       start = subscription[:last_sent_at]
-      expect(proxy.status_updates_due(start + 0.25)).to be == {}
-      expect(proxy.status_updates_due(start + 0.5).keys).to be == ['a']
-      expect(proxy.status_updates_due(start + 0.75)).to be == {}
-      expect(proxy.status_updates_due(start + 1).keys).to be == ['a']
+      [0.25, 0.5, 0.75, 1].zip([1, 2, 2, 3]).each do |offset, total|
+        proxy.status_update_timer(start + offset)
+        expect(messages(proxy).count { |item| item['type'] == 'StatusUpdate' }).to be == total
+      end
       request.attributes['sS'].first.merge!('uRt' => '-0.5', 'sOc' => true)
       expect { proxy.process_status_subcribe(request) }.to raise_exception(RSMP::MessageRejected)
       expect(proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')[:interval]).to be_within(Float::EPSILON).of(0.5)
@@ -272,15 +272,16 @@ describe RSMP::SiteProxy do
 
     it 'honors on-change alongside intervals and resets the interval after a change' do
       proxy = build_supervisor_proxy(site, core_version: core_version).tap(&:build_sxl_interfaces)
-      proxy.define_singleton_method(:check_on_change_update) do |subscription, *_args|
-        [42, subscription[:on_change]]
+      value = 'A'
+      site.components['a'].define_singleton_method(:get_status) { |*| [value, 'recent'] }
+      arg = { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '5', 'sOc' => true }
+      proxy.process_status_subcribe(RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [arg]))
+      start = proxy.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus').fetch(:last_sent_at)
+      value = 'B'
+      [2, 6, 7].zip([2, 2, 3]).each do |offset, total|
+        proxy.status_update_timer(start + offset)
+        expect(messages(proxy).count { |item| item['type'] == 'StatusUpdate' }).to be == total
       end
-      subscription = { interval: 5, on_change: true, last_sent_at: Time.at(0) }
-      expect(proxy.check_status_subscription(subscription, nil, 'S0001', 'n', Time.at(2)).last).to be == true
-      expect(subscription[:last_sent_at]).to be == Time.at(2)
-      subscription[:on_change] = false
-      expect(proxy.check_status_subscription(subscription, nil, 'S0001', 'n', Time.at(6)).last).to be == false
-      expect(proxy.check_status_subscription(subscription, nil, 'S0001', 'n', Time.at(7)).last).to be == true
     end
   end
 end

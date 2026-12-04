@@ -803,3 +803,4 @@ Initial release.
 - Validate Core 3.3 commands before acknowledgement and return unknown values on execution failure.
 - Honor independent interval and send-on-change subscriptions from Core 3.1.5 onward.
 - Use the status code’s negotiated SXL version for direct reads and subscription updates.
+- Deliver status quality changes and retry samples until they are sent or durably buffered.
