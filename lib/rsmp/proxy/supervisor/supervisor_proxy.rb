@@ -200,7 +200,7 @@ module RSMP
     private
 
     def accepted_legacy_sxl(message)
-      primary = @sxls.first
+      primary = @initial_version_request ? @initial_version_request.sxls.first : @sxls.first
       raise HandshakeError, 'Legacy Version response received, but no SXL is configured' unless primary
 
       returned = message.attribute('SXL')

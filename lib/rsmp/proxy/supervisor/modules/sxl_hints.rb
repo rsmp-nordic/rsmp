@@ -25,7 +25,7 @@ module RSMP
 
         def process_not_ack(message)
           original = find_original_for_message(message)
-          initial = original.is_a?(Version) && original.m_id == @initial_version_request_id && !@version_determined
+          initial = original.is_a?(Version) && original.m_id == @initial_version_request&.m_id && !@version_determined
           super
           return unless initial
 

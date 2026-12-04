@@ -56,6 +56,8 @@ module RSMP
         raise RSMP::ConfigurationError, "sxls/#{name} must be a version string"
       when nil
         { 'name' => name }
+      when 'latest'
+        { 'name' => name, 'version' => Schema.latest_version(name) }
       else
         { 'name' => name, 'version' => details.to_s }
       end

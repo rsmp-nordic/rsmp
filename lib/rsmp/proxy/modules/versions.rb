@@ -54,9 +54,15 @@ module RSMP
           versions.select { |version| RSMP::Schema.sxl_supports_core?(sxl.fetch('name'), version, core) }
         end
 
-        def sxl_request_items
-          configured_sxls.map do |sxl|
-            version = sxl['version']
+        def sxl_request_items(modern: true)
+          configured_sxls.filter_map do |sxl|
+            version = if modern
+                        compatible_sxl_versions(sxl, Schema.latest_core_version).max_by { |candidate| Gem::Version.new(candidate) }
+                      else
+                        sxl['version']
+                      end
+            next unless version
+
             item = { 'name' => sxl['name'], 'version' => version }
             prefix = RSMP::Schema.sxl_prefix(sxl['name'], version)
             item['prefix'] = prefix if prefix
@@ -127,12 +133,10 @@ module RSMP
             @offered_core_versions = normalized_core_versions(core_versions).filter_map do |version|
               RSMP::Schema.normalize_core_version(version)
             end
-            legacy_sxl = attributes['SXL']
-            attributes.merge!(version_request_attributes)
-            attributes['SXL'] = legacy_sxl unless @offered_core_versions.include?('3.3.0')
+            attributes.merge!(version_request_attributes(modern: @offered_core_versions.include?('3.3.0')))
           end
           message = Version.new(attributes)
-          @initial_version_request_id = message.m_id if step == 'Request'
+          @initial_version_request = Ractor.make_shareable(message, copy: true) if step == 'Request'
           send_generated_message message, validate: false
         end
 
@@ -174,12 +178,9 @@ module RSMP
           [site_id].flatten.map { |id| { 'sId' => id } }
         end
 
-        def version_request_attributes
-          {
-            'step' => 'Request',
-            'SXL' => primary_configured_sxl ? sxl_request_items.first['version'] : '',
-            'SXLS' => sxl_request_items
-          }
+        def version_request_attributes(modern: true)
+          items = sxl_request_items(modern: modern)
+          { 'step' => 'Request', 'SXL' => items.first&.fetch('version').to_s, 'SXLS' => items }
         end
 
         def version_response_sxls

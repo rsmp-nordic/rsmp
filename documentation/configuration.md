@@ -38,6 +38,9 @@ Earlier Core versions retain their historical wire formats for compatibility. In
 
 Configured SXL versions must use `MAJOR.MINOR.PATCH`, for example `sxls: { tlc: '1.2.0' }`.
 Each SXL name maps to a version string or a non-empty, ordered list of distinct version strings.
+The scalar setting `latest` resolves to the newest installed release for that SXL. Core 3.3 requests
+offer the highest compatible version of each SXL regardless of the order of the list. A mixed Core
+offer uses the same primary SXL if the peer negotiates a legacy Core version.
 Abbreviated versions such as `1.2` and versions with suffixes are rejected in configuration and CLI overrides.
 For connections using a Core version before 3.3.0, equipment may still send legacy SXL strings such as `1.2`.
 The supervisor compares their three-part equivalents against the configured version and uses the original string in its response.

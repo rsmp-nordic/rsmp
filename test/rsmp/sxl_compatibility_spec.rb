@@ -68,12 +68,51 @@ describe 'Core and SXL version compatibility' do
     supervisor = build_site_proxy(core_version: '3.3.0', site_settings: settings)
     site = build_site(core_version: '3.3.0', 'sxls' => { 'tlc' => '1.3.0' })
     peer = build_supervisor_proxy(site, core_version: '3.3.0')
+    peer.start_handshake
     mock(RSMP::Schema).replace(:sxl_supports_core?) { |_name, version, _core| version == '1.2.1' }
     supervisor.check_sxl_version(version_message('3.3.0', '1.3.0', 'Request'))
     expect(supervisor.accepted_sxls).to be == []
     expect(supervisor.rejected_sxls).to be == [{ 'name' => 'tlc', 'status' => 'mismatch', 'supported' => ['1.2.1'] }]
     expect { peer.check_sxl_version(version_message('3.3.0', '1.3.0', 'Response')) }
       .to raise_exception(RSMP::HandshakeError, message: be =~ /does not support Core/)
+  end
+
+  it 'offers the highest supported SXL on modern connections regardless of preference order' do
+    versions = %w[1.0.8 1.0.15 1.0.9]
+    site = build_site(core_version: 'all', 'sxls' => { 'tlc' => versions })
+    peer = build_supervisor_proxy(site, core_version: nil, state: :connected, version_determined: false)
+    peer.start_handshake
+    request = messages(peer).first
+    expect(request['SXLS']).to be == [site_version('1.0.15')]
+    expect(request['SXL']).to be == '1.0.15'
+    configure_proxy(peer, core_version: '3.2.2')
+    peer.check_sxl_version(version_message('3.2.2', '1.0.15', 'Response'))
+    expect(peer.accepted_sxls.first.fetch('version')).to be == '1.0.15'
+    expect(site.sxls.first.fetch('versions')).to be == versions
+  end
+
+  it 'validates a modern response against the offer sent on this session' do
+    site = build_site(core_version: '3.3.0', 'sxls' => { 'tlc' => %w[1.2.0 1.2.1] })
+    peer = build_supervisor_proxy(site, core_version: '3.3.0')
+    peer.start_handshake
+    site.sxls.first.fetch('versions').replace(['1.3.0'])
+    expect { peer.check_sxl_version(version_message('3.3.0', '1.3.0', 'Response')) }
+      .to raise_exception(RSMP::HandshakeError)
+    peer.check_sxl_version(version_message('3.3.0', '1.2.1', 'Response'))
+    expect(peer.sxl_version).to be == '1.2.1'
+    peer.begin_session
+    peer.start_handshake
+    expect(messages(peer).last.fetch('SXL')).to be == '1.3.0'
+  end
+
+  it 'resolves a scalar latest SXL to the installed release in site and supervisor settings' do
+    latest = RSMP::Schema.latest_version(:tlc)
+    site = build_site(core_version: '3.3.0', 'sxls' => { 'tlc' => 'latest' })
+    peer = build_supervisor_proxy(site, core_version: nil, state: :connected, version_determined: false)
+    peer.start_handshake
+    expect(messages(peer).first.fetch('SXLS')).to be == [site_version(latest)]
+    supervisor = RSMP::Supervisor.new(supervisor_settings: { 'default' => { 'sxls' => { 'tlc' => 'latest' } } })
+    expect(supervisor.site_id_to_site_setting('A').fetch('sxls')).to be == [site_version(latest)]
   end
 
   it 'rejects a downgrade with an incompatible primary SXL before acknowledging the response' do
