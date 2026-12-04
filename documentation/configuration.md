@@ -441,3 +441,15 @@ Configuration values override defaults via deep merge. A notable exception is `c
 M0014 replaces extension values for the bands declared in each plan’s `dynamic_bands` mapping. S0023 reports the stored values. The simulator plays each signal group’s configured `states` string at one character per second. It models parameter exchange only for dynamic bands. Tests of physical phase redistribution require a controller that models the band boundaries.
 
 The simulator has no designated fallback plan for a lost supervisor connection. S0034 reports the disabled timeout (zero minutes). M0023 accepts zero and returns unknown quality for requests to enable the timeout.
+
+## TLC traffic measurements
+
+Subscribe to S0201–S0208 with a positive interval and send-on-change disabled. The first update covers the first complete, aligned window after subscription. Each detector accepts a callable that supplies a measurement for the half-open UTC interval from `from` up to `to`.
+
+```ruby
+site.find_component('D1').traffic_measurements = lambda do |code, name, from:, to:|
+  sample_counts.fetch([code, name, from, to], nil)
+end
+```
+
+A missing measurement has unknown quality for an individual detector and contributes `-1` in an aggregate report. Aggregate values follow configured detector order.

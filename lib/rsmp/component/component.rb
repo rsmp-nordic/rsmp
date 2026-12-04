@@ -60,6 +60,10 @@ module RSMP
 
     def status_updates_sent; end
 
+    def measurement_status?(_code)
+      false
+    end
+
     def subscription_value(_code, _name, value, _peer)
       value
     end

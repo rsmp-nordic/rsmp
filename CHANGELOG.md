@@ -834,3 +834,4 @@ Initial release.
 - Validate M0022 movement references before creating a priority and apply ETA and level updates to the existing request.
 - Retain terminal priorities until each S0033 subscriber receives its final state or drops its subscription.
 - Initialize detectors unforced, release timed forces to the live input and send duration only for TLC versions that define it.
+- Report traffic data for complete aligned subscription windows with individual detector measurements and explicit missing values.

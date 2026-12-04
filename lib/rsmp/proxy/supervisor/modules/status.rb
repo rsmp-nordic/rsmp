@@ -79,10 +79,27 @@ module RSMP
           validate_core_3_3_subscription!(message) if modern
           id = message.attributes['cId']
           component = @site.find_component(id, build: !modern)
-          args = message.attributes['sS']
-          values = component ? fetch_status_values(component, args, subscription: true) : build_undefined_statuses(args)
-          samples = register_status_samples(id, values, modern)
+          samples = initial_status_samples(component, id, message.attributes['sS'])
+          return acknowledge(message) if samples.empty?
+
           deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
+        end
+
+        def initial_status_samples(component, id, items)
+          measurements, args = items.partition { |item| component&.measurement_status?(item['sCI']) }
+          values = component ? fetch_status_values(component, args, subscription: true) : build_undefined_statuses(args)
+          started_at = clock.now
+          measurements.each { |item| subscribe_measurement(id, item, started_at) }
+          register_status_samples(id, values, core_3_3_0_or_newer?)
+        end
+
+        def subscribe_measurement(id, item, started_at)
+          interval = Rational(item.fetch('uRt'))
+          names = ((@status_subscriptions[id] ||= {})[item['sCI']] ||= {})
+          return if names.dig(item['n'], :interval) == interval
+
+          start = (started_at.to_r / interval).ceil * interval
+          names[item['n']] = { interval: interval, window_start: Time.at(start).utc }
         end
 
         def register_status_samples(id, values, modern)

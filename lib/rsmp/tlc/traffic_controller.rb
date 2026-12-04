@@ -118,8 +118,7 @@ module RSMP
              'S0015', 'S0016', 'S0017', 'S0018', 'S0019', 'S0020', 'S0021',
              'S0022', 'S0023', 'S0024', 'S0026', 'S0027', 'S0028',
              'S0029', 'S0030', 'S0031', 'S0032', 'S0033', 'S0034', 'S0035',
-             'S0091', 'S0092', 'S0095', 'S0096', 'S0097', 'S0098',
-             'S0205', 'S0206', 'S0207', 'S0208'
+             'S0091', 'S0092', 'S0095', 'S0096', 'S0097', 'S0098'
           send("handle_#{code.downcase}", code, name, options)
         else
           raise InvalidMessage, "unknown status code #{code}"
