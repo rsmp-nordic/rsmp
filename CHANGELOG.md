@@ -831,3 +831,4 @@ Initial release.
 - Document and test the supported Core 3.1.2 and TLC 1.0.7 baselines and identify bundled draft snapshots.
 - Normalize configured dynamic-band IDs so changing a band replaces its original S0023 entry.
 - Validate complete M0014 batches before updating configured bands and document the simulator’s phase-timing limits.
+- Validate M0022 movement references before creating a priority and apply ETA and level updates to the existing request.

@@ -4,6 +4,8 @@ module RSMP
       # Signal groups and signal priority management
       # Handles signal group status and priority requests
       module SignalGroups
+        REFERENCE_FIELDS = %w[signalGroupId inputId connectionId approachId laneInId laneOutId priorityId].freeze
+
         def add_signal_group(group)
           @signal_groups << group
         end
@@ -33,6 +35,10 @@ module RSMP
           end
         end
 
+        def find_priority(id)
+          @signal_priorities.find { |entry| entry.id == id }
+        end
+
         # M0022 - Signal priority request
         def handle_m0022(arg, _options = {})
           id = arg['requestId']
@@ -43,6 +49,7 @@ module RSMP
           when 'new'
             create_priority_request(id, arg)
           when 'update'
+            priority.update(**arg.slice('level', 'eta').transform_keys(&:to_sym))
             log "Updating Priority Request #{id}", level: :info
           when 'cancel'
             priority.cancel
@@ -54,30 +61,55 @@ module RSMP
 
         def validate_priority_request(arg)
           id = arg['requestId']
-          priority = @signal_priorities.find { |entry| entry.id == id }
+          priority = find_priority(id)
           case arg['type']
           when 'new'
             raise MessageRejected, "Priority Request #{id} already exists" if priority
 
-            node.find_component(arg['signalGroupId']) if arg['signalGroupId']
+            validate_priority_reference(arg)
           when 'update', 'cancel'
             raise MessageRejected, "Cannot #{arg['type']} priority request #{id}, not found" unless priority
+            raise MessageRejected, "Priority request #{id} has ended" if priority.prune?
+
+            allowed = %w[type requestId]
+            allowed += %w[eta level] if arg['type'] == 'update'
+            raise MessageRejected, "Unexpected #{arg['type']} arguments" unless (arg.keys - allowed).empty?
           else
             raise MessageRejected, "Unknown type #{arg['type']}"
           end
           priority
         end
 
+        def validate_priority_reference(arg)
+          targets = arg.slice(*REFERENCE_FIELDS).except('laneOutId', 'priorityId')
+          unless targets.one? || (targets.empty? && arg.key?('priorityId'))
+            raise MessageRejected, 'Specify one movement for the priority request'
+          end
+          raise MessageRejected, 'laneOutId requires laneInId' if arg.key?('laneOutId') && !arg.key?('laneInId')
+
+          validate_local_priority_target(arg)
+        end
+
+        def validate_local_priority_target(arg)
+          group_id = arg['signalGroupId']
+          if group_id && @signal_groups.none? { |group| group.c_id == group_id }
+            raise MessageRejected, "Unknown signal group #{group_id}"
+          end
+
+          input = arg['inputId']
+          raise MessageRejected, "Unknown priority input #{input}" if input && !input.to_i.between?(1, @inputs.size)
+        end
+
         def create_priority_request(id, arg)
-          signal_group = node.find_component arg['signalGroupId'] if arg['signalGroupId']
           @signal_priorities << SignalPriority.new(
             node: self,
             id: id,
             level: arg['level'],
             eta: arg['eta'],
-            vehicle_type: arg['vehicleType']
+            vehicle_type: arg['vehicleType'],
+            reference: arg.slice(*REFERENCE_FIELDS)
           )
-          log "Priority request #{id} for signal group #{signal_group.c_id} received.", level: :info
+          log "Priority request #{id} received", level: :info
         end
 
         # S0001 - Signal group status
