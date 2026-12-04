@@ -32,7 +32,7 @@ module RSMP
         def current_status_value(component, code, name)
           return unless component
 
-          value, quality = *(component.get_status code, name)
+          value, quality = read_component_status(component, code, name)
           rsmpify_value(value, quality)
         rescue UnknownStatus
           raise unless core_3_3_0_or_newer?
@@ -41,8 +41,7 @@ module RSMP
         end
 
         def encode_status_value(code, name, value)
-          message = { 'type' => 'StatusUpdate', 'sS' => [{ 'sCI' => code, 'n' => name }] }
-          type, version = RSMP::Schema.resolve_sxl(message, schemas: schemas)
+          type, version = status_schema(code)
           descriptor = RSMP::Schema.sxl_argument_descriptor(type, version, :statuses, code, name)
           descriptor ? RSMP::Message.encode_sxl_value(value, descriptor) : value
         end
@@ -132,7 +131,7 @@ module RSMP
         def status_item_value(component, code, status_name, value)
           return [value.value, 'recent'] if value.is_a?(PrecomputedStatusValue)
 
-          component.get_status code, status_name
+          read_component_status(component, code, status_name)
         rescue UnknownStatus => e
           log e.to_s, level: :warning
           [nil, 'unknown']

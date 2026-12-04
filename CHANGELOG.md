@@ -802,3 +802,4 @@ Initial release.
 - Preserve per-peer capture queues across reconnects and rearm completed configured collectors for the next session.
 - Validate Core 3.3 commands before acknowledgement and return unknown values on execution failure.
 - Honor independent interval and send-on-change subscriptions from Core 3.1.5 onward.
+- Use the status code’s negotiated SXL version for direct reads and subscription updates.

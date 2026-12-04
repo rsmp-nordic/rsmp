@@ -20,11 +20,26 @@ module RSMP
         end
 
         def fetch_status_value(component, arg)
-          value, quality = component.get_status arg['sCI'], arg['n'], { sxl_version: sxl_version }
+          value, quality = read_component_status(component, arg['sCI'], arg['n'])
           { 's' => rsmpify_value(value, quality), 'q' => quality.to_s }.merge arg
         rescue UnknownStatus => e
           log e.to_s, level: :warning
           { 's' => nil, 'q' => 'unknown' }.merge arg
+        end
+
+        def read_component_status(component, code, name)
+          reader = component.method(:get_status)
+          case reader.parameters.map(&:first) - [:block]
+          in [(:req | :opt), (:req | :opt)]
+            reader.call(code, name)
+          else
+            reader.call(code, name, sxl_version: status_schema(code).last)
+          end
+        end
+
+        def status_schema(code)
+          probe = { 'type' => 'StatusUpdate', 'sS' => [{ 'sCI' => code }] }
+          RSMP::Schema.resolve_sxl(probe, schemas: schemas)
         end
 
         def build_undefined_statuses(args)
