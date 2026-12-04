@@ -45,11 +45,12 @@ module RSMP
         end
 
         def check_watchdog_timeout(now)
-          timeout = @site_settings['timeouts']['watchdog']
-          latest = @latest_watchdog_received + timeout
-          left = latest - now
-          return unless left.negative?
+          return if @watchdog_missing || !@latest_watchdog_received
 
+          timeout = @site_settings['timeouts']['watchdog']
+          return unless now - @latest_watchdog_received > timeout
+
+          @watchdog_missing = true
           str = "No Watchdog received within #{timeout} seconds"
           log str, level: :warning
           failure = Failure.new(
@@ -71,6 +72,7 @@ module RSMP
         def process_watchdog(message)
           log "Received #{message.type}", message: message, level: :log
           @latest_watchdog_received = Async::Clock.now
+          @watchdog_missing = false
           acknowledge message
         end
       end

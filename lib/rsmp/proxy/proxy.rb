@@ -76,6 +76,7 @@ module RSMP
       @pending_reply_keys = []
       @awaiting_acknowledgement = {}
       @latest_watchdog_received = nil
+      @watchdog_missing = false
       @watchdog_started = false
       @version_determined = false
       @initial_version_request_id = nil

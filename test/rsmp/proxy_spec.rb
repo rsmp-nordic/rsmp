@@ -256,6 +256,29 @@ describe RSMP::Proxy do
   end
 
   with 'timer termination' do
+    it 'publishes one missing-watchdog event per silent period and rearms on a new session' do
+      site = build_site(core_version: '3.2.2')
+      peer = build_supervisor_proxy(site, core_version: '3.2.2', latest_watchdog_received: Async::Clock.now)
+      events = []
+      receiver = Object.new
+      receiver.define_singleton_method(:receive_event) { |event| events << event }
+      site.add_event_receiver(receiver)
+      overdue = Async::Clock.now + peer.site_settings['timeouts']['watchdog'] + 1
+      3.times { peer.check_watchdog_timeout(overdue) }
+      expect(events.map(&:type)).to be == [:missing_watchdog]
+      expect(peer.ready?).to be == true
+
+      peer.process_watchdog(RSMP::Watchdog.new('wTs' => site.clock.to_s))
+      2.times { peer.check_watchdog_timeout(overdue + 1) }
+      expect(events.map(&:session_id)).to be == [0, 0]
+
+      peer.begin_session
+      configure_proxy(peer, core_version: '3.2.2', latest_watchdog_received: Async::Clock.now)
+      2.times { peer.check_watchdog_timeout(overdue + 2) }
+      expect(events.map(&:session_id)).to be == [0, 0, 1]
+      expect(peer.archive.items.count { |item| item[:text].include?('No Watchdog received') }).to be == 3
+    end
+
     it 'keeps watchdog timing independent of the timestamps sent on the wire' do
       site = build_site(core_version: '3.2.2')
       peer = build_supervisor_proxy(site, core_version: '3.2.2')

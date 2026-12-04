@@ -794,3 +794,4 @@ Initial release.
 - Measure ACK deadlines from transmission and use monotonic time for watchdogs, subscriptions and timer scheduling.
 - Rebuild client connections and accept a fresh restart request when starting a stopped site again.
 - Finish closing transports and stopping session tasks even when cleanup or a disconnect observer raises.
+- Report a missing watchdog once per silent period and rearm detection on recovery or a new connection.

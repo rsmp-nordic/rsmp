@@ -88,6 +88,10 @@ error queue. Subscribers must have an owner that drains or handles them. A
 subscriber callback defect propagates unless the subscriber implements `crash`,
 in which case it receives that exception through its own completion mechanism.
 
+A missed incoming watchdog produces one `:missing_watchdog` event for the silent period.
+The session stays open. Receipt of a Watchdog or the start of a new session rearms detection.
+An unacknowledged outgoing message can still end the session through the acknowledgement timeout.
+
 ## Restart and shutdown
 
 `stop` cancels the owned main task and its descendants. A TLC restart request is
