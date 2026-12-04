@@ -82,6 +82,7 @@ module RSMP
         rescue IOError, SystemCallError => e
           failed_write(message, id, e)
         ensure
+          # A later write may already own the same ID when this fiber resumes.
           pending.delete(message.m_id) if !written && entry && pending[message.m_id].equal?(entry)
         end
 

@@ -245,7 +245,6 @@ describe RSMP::Supervisor do
         site_protocol = RSMP::Protocol.new(site_stream)
 
         site_interaction_logic(site_protocol)
-
       ensure
         site_socket&.close
       end

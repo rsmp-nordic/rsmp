@@ -66,7 +66,6 @@ module RSMP
           @awaiting_acknowledgement[message.attribute('oMId')]&.message
         end
 
-        # TODO: this might be better handled by a proper event machine using e.g. the EventMachine gem
         def check_outgoing_acknowledged(message)
           return if @outgoing_acknowledged[message.type]
 

@@ -33,11 +33,7 @@ module RSMP
     def run
       return connect_to_sites if client_role?
 
-      log "Starting supervisor on port #{@supervisor_settings['port']}",
-          level: :info,
-          timestamp: @clock.now
-
-      @endpoint = @listen_endpoint || IO::Endpoint.tcp(@supervisor_settings['ip'], @supervisor_settings['port'])
+      prepare_listener
       barrier = Async::Barrier.new(parent: @task)
       @accept_task = barrier.async do |task|
         task.annotate 'supervisor accept loop'
@@ -51,6 +47,14 @@ module RSMP
       barrier.wait
     ensure
       barrier.cancel if barrier && !barrier.empty?
+    end
+
+    def prepare_listener
+      log "Starting supervisor on port #{@supervisor_settings['port']}",
+          level: :info,
+          timestamp: @clock.now
+
+      @endpoint = @listen_endpoint || IO::Endpoint.tcp(@supervisor_settings['ip'], @supervisor_settings['port'])
     end
 
     def connect_to_sites

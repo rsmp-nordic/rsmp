@@ -2,7 +2,6 @@ module RSMP
   module TLC
     module Modules
       # Input programming, control, and status for traffic controllers
-      # Handles input commands and queries
       module Inputs
         def setup_inputs(inputs)
           if inputs
@@ -78,7 +77,6 @@ module RSMP
           raise MessageRejected, "Input must be in the range 1-#{@inputs.size}"
         end
 
-        # Helper: Parse input status string into set and clear arrays
         def parse_input_status(status_string)
           set = []
           clear = []
@@ -91,20 +89,18 @@ module RSMP
 
           set = set.uniq.sort
           clear = clear.uniq.sort
-          # if input is both activated and deactivated, there is no need to activate first
-          set -= (set & clear)
+          # A clear bit takes precedence over a set bit for the same input.
+          set -= clear
 
           [set, clear]
         end
 
-        # Helper: Extract individual input bits from a bit pattern
         def extract_input_bits(bits, offset, target_array)
           bits.to_s(2).reverse.each_char.with_index do |bit, i|
             target_array << (i + offset) if bit == '1'
           end
         end
 
-        # Helper: Validate that input indices are in valid range
         def validate_input_ranges(set, clear)
           [set, clear].each do |inputs|
             inputs.each do |input|
@@ -122,7 +118,6 @@ module RSMP
           end
         end
 
-        # Helper: Apply input changes (activate/deactivate)
         def apply_input_changes(set, clear)
           log "Activating inputs #{set} and deactivating inputs #{clear}", level: :info
 

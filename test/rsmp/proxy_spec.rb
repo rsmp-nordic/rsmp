@@ -1315,6 +1315,17 @@ describe RSMP::Proxy do
       end
     end
 
+    it 'runs the first outgoing acknowledgement hook once per type and session' do
+      connection = build_supervisor_proxy(build_site(core_version: '3.2.2'), core_version: '3.2.2')
+      observed = []
+      connection.define_singleton_method(:acknowledged_first_outgoing) { |message| observed << [session_id, message.type] }
+      2.times do
+        connection.begin_session
+        2.times { connection.check_outgoing_acknowledged(RSMP::Watchdog.new) }
+      end
+      expect(observed).to be == [[1, 'Watchdog'], [2, 'Watchdog']]
+    end
+
     it 'recognizes a Watchdog ACK received before the write returns' do
       site = build_site(core_version: '3.3.0')
       connection = build_supervisor_proxy(site, core_version: '3.3.0')
