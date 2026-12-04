@@ -88,6 +88,23 @@ describe 'Required configuration settings' do
     expect { RSMP::Supervisor.new.authorize_ip('::1') }.not.to raise_exception
   end
 
+  it 'reports the configured site Core version before negotiation' do
+    expect(RSMP::Site.new.core_version).to be_nil
+    expect(RSMP::Site.new(site_settings: { 'core_version' => '3.2' }).core_version).to be == '3.2'
+  end
+
+  it 'identifies the source of configuration and logging errors' do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'supervisor.yaml')
+      File.write(path, { 'default' => { 'core_version' => '3.2.2' } }.to_yaml)
+      expect(RSMP::Config.load_file(path, type: 'supervisor').source).to be == path
+      [{ 'default' => { 'rsmp_versions' => ['3.2.2'] } }, { 'one_shot' => true }, { 'log' => { 'typo' => true } }].each do |data|
+        File.write(path, data.to_yaml)
+        expect { RSMP::Config.load_file(path, type: 'supervisor') }.to raise_exception(RSMP::ConfigurationError, message: be(:include?, path))
+      end
+    end
+  end
+
   it 'requires a port for a server site without supervisor endpoints' do
     expect do
       RSMP::Config.validate({ 'connection_role' => 'server', 'supervisors' => [] }, type: 'site')

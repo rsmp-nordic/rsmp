@@ -172,7 +172,6 @@ module RSMP
           validate_and_start_proxy(proxy, settings[:protocol])
         ensure
           site_ids_changed
-          stop if @supervisor_settings['one_shot']
         end
 
         def reject_connection(_socket, info)

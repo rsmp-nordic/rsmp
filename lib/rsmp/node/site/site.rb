@@ -7,7 +7,7 @@ module RSMP
     include SiteStatus
     include SiteConnections
 
-    attr_reader :core_version, :site_settings, :logger, :proxies, :ready_condition
+    attr_reader :site_settings, :logger, :proxies, :ready_condition
 
     def self.options_class
       RSMP::Site::Options
@@ -107,6 +107,10 @@ module RSMP
 
       error_str = "Unknown core version: #{version}"
       raise RSMP::ConfigurationError, error_str
+    end
+
+    def core_version
+      @site_settings['core_version']
     end
 
     def site_type_name

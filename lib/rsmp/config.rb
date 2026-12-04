@@ -19,9 +19,9 @@ module RSMP
       end
 
       def load_file(path, type:)
-        raise RSMP::ConfigurationError, 'not found' unless File.exist?(path)
-        raise RSMP::ConfigurationError, 'is not a file' unless File.file?(path)
-        raise RSMP::ConfigurationError, 'must be a YAML file (.yml or .yaml)' unless yaml_file?(path)
+        raise RSMP::ConfigurationError, "Config #{path} not found" unless File.exist?(path)
+        raise RSMP::ConfigurationError, "Config #{path} is not a file" unless File.file?(path)
+        raise RSMP::ConfigurationError, "Config #{path} must be a YAML file (.yml or .yaml)" unless yaml_file?(path)
 
         raw = YAML.load_file(path)
         raise RSMP::ConfigurationError, "Config #{path} must be a hash" unless raw.is_a?(Hash) || raw.nil?
@@ -29,7 +29,7 @@ module RSMP
         raw ||= {}
         settings = raw.dup
         log_settings = settings.delete('log') || {}
-        validate(settings, type: resolve_type(type, settings), log_settings: log_settings)
+        validate(settings, type: resolve_type(type, settings), source: path, log_settings: log_settings)
       rescue Psych::SyntaxError => e
         raise RSMP::ConfigurationError, "Cannot read config file #{path}: #{e}"
       end

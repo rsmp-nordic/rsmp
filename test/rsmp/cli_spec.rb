@@ -591,7 +591,7 @@ describe RSMP::CLI do
       result = invoke_cli('config', 'check', 'missing.yaml')
 
       expect(result.status).to be == 1
-      expect(result.output).to be(:include?, 'Error: not found')
+      expect(result.output).to be(:include?, 'missing.yaml not found')
     end
 
     it 'reports directory paths' do
@@ -599,7 +599,7 @@ describe RSMP::CLI do
         result = invoke_cli('config', 'check', dir)
 
         expect(result.status).to be == 1
-        expect(result.output).to be(:include?, 'Error: is not a file')
+        expect(result.output).to be(:include?, "#{dir} is not a file")
       end
     end
 
@@ -608,7 +608,7 @@ describe RSMP::CLI do
         result = invoke_cli('config', 'check', path)
 
         expect(result.status).to be == 1
-        expect(result.output).to be(:include?, 'Error: must be a YAML file')
+        expect(result.output).to be(:include?, "#{path} must be a YAML file")
       end
     end
 

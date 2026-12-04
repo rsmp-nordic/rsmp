@@ -128,6 +128,8 @@ SXL responses use `ok`, `unsupported`, `mismatch` and `expected`. Only `ok` enab
 an SXL, at the exact offered version. `supported` is diagnostic and does not trigger
 fallback. A connection can become ready even if no SXL is accepted.
 
+Read `site.core_version` for the configured selection (including a historical spelling such as `3.2`), or `proxy.core_version` for the normalized version negotiated on that connection. A site with automatic selection and no configured value returns `nil` before and after connecting.
+
 Every accepted SXL must support the selected Core version according to its `minimum_core_version`.
 With a pinned Core and no explicit SXL setting, the default is the newest compatible bundled TLC.
 For legacy version lists, the site starts with the first compatible configured version. A supervisor
