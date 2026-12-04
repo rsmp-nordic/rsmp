@@ -23,21 +23,26 @@ module RSMP
 
         # convert alarms to json schema
         def self.output_alarms(out, items)
-          list = items.keys.sort.map do |key|
-            {
-              'if' => { 'required' => ['aCId'], 'properties' => { 'aCId' => { 'const' => key } } },
-              'then' => { '$ref' => "#{key}.json" }
-            }
-          end
+          codes = items.keys.sort
           json = {
             '$schema' => 'https://json-schema.org/draft/2020-12/schema',
-            'properties' => {
-              'aCId' => { 'enum' => items.keys.sort },
-              'rvs' => { 'items' => { 'allOf' => list } }
-            }
+            'properties' => { 'aCId' => { 'enum' => codes } }
           }
+          json['allOf'] = codes.map { |code| alarm_rule(code, items.fetch(code)) } unless codes.empty?
           out['alarms/alarms.json'] = output_json json
           items.each_pair { |key, item| output_alarm out, key, item }
+        end
+
+        def self.alarm_rule(code, alarm)
+          returns = if alarm.fetch('arguments', {}).empty?
+                      { 'maxItems' => 0 }
+                    else
+                      { 'items' => { '$ref' => "#{code}.json" } }
+                    end
+          {
+            'if' => { 'required' => ['aCId'], 'properties' => { 'aCId' => { 'const' => code } } },
+            'then' => { 'properties' => { 'rvs' => returns } }
+          }
         end
 
         # convert an alarm to json schema
@@ -67,7 +72,7 @@ module RSMP
 
         # convert a status to json schema
         def self.output_status(out, key, item)
-          json = build_item item, property_key: 's'
+          json = build_item item, property_key: 's', guard: 'q_unknown_or_undefined'
           out["statuses/#{key}.json"] = output_json json
         end
 
@@ -154,7 +159,7 @@ module RSMP
 
         # convert a command to json schema
         def self.output_command(out, key, item)
-          json = build_item item
+          json = build_item item, guard: 'age_unknown_or_undefined'
           json['properties'] ||= {}
           json['properties']['cO'] = { 'const' => item['command'] }
           out["commands/#{key}.json"] = output_json json

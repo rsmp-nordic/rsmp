@@ -780,3 +780,4 @@ Initial release.
 - Deliver each queued message to a single waiter while preserving the other waiters’ timeouts.
 - Apply one deadline to sending, collecting replies and confirming TLC command status.
 - Validate received messages with their original wire attributes and reject only correlatable frames on the wire.
+- Validate alarm return names and values against the alarm code in every bundled TLC schema.

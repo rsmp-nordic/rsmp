@@ -32,4 +32,34 @@ describe 'A0303' do
   it 'accepts valid alarm' do
     expect(validate(message)).to be_nil
   end
+
+  it 'rejects an unlisted detector type in an otherwise valid alarm' do
+    message.fetch('rvs').find { |item| item['n'] == 'type' }['v'] = 'unlisted'
+    expect(validate(message)).to be == [['/rvs/1/v', 'enum']]
+    expect(RSMP::Schema.validate(message, core: '3.3.0', tlc: '1.3.0').invalid?).to be == true
+  end
+
+  it 'checks alarm values even if the return item carries a command age' do
+    message.fetch('rvs')[1].merge!('v' => 'unlisted', 'age' => 'unknown')
+    expect(validate(message)).to be == [['/rvs/1/v', 'enum']]
+  end
+
+  it 'accepts only empty return lists for alarms without return arguments' do
+    message['aCId'] = 'A0001'
+    expect(validate(message)).to be == [['/rvs', 'maxItems']]
+    message['rvs'] = []
+    expect(validate(message)).to be_nil
+  end
+
+  RSMP::Schema.versions(:tlc).each do |version|
+    it "checks detector alarm names and values against TLC #{version}" do
+      message['aCId'] = 'A0301'
+      expect(RSMP::Schema.validate(message, core: '3.3.0', tlc: version).valid?).to be == true
+      item = message.fetch('rvs')[1]
+      item['v'] = 'unlisted'
+      expect(RSMP::Schema.validate(message, core: '3.3.0', tlc: version).invalid?).to be == true
+      item.merge!('v' => 'loop', 'n' => 'unexpected')
+      expect(RSMP::Schema.validate(message, core: '3.3.0', tlc: version).invalid?).to be == true
+    end
+  end
 end
