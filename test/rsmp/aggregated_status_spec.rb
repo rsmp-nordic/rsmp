@@ -5,9 +5,9 @@ describe 'Aggregated status' do
 
   (RSMP::Schema.core_versions - ['3.3.0']).each do |version|
     it "round-trips changes and clears component status on Core #{version}" do
-      site = build_site(core_version: version, 'components' => { 'main' => { 'C1' => {} } })
+      site = build_site(core_version: version, 'sxls' => { 'tlc' => '1.0.15' }, 'components' => { 'main' => { 'C1' => {} } })
       sender = build_supervisor_proxy(site, core_version: version)
-      receiver = build_site_proxy(core_version: version)
+      receiver = build_site_proxy(core_version: version, settings: { 'sxls' => { 'tlc' => '1.0.15' } })
       local = site.main
       remote = receiver.find_component('C1')
       expect(local.aggregated_status).to be == [:normal]
@@ -29,7 +29,7 @@ describe 'Aggregated status' do
 
   it 'ignores duplicate changes and takes ownership of an assigned bit vector' do
     changes = []
-    site = build_site(core_version: '3.2.2')
+    site = build_site(core_version: '3.2.2', 'sxls' => { 'tlc' => '1.2.1' })
     site.define_singleton_method(:aggregated_status_changed) { |_, options| changes << options }
     component = site.main
     component.set_aggregated_status(%i[rest local_control], source: :test)
@@ -45,7 +45,7 @@ describe 'Aggregated status' do
   end
 
   it 'rejects invalid legacy bit strings without replacing the last received status' do
-    receiver = build_site_proxy(core_version: '3.1.2')
+    receiver = build_site_proxy(core_version: '3.1.2', settings: { 'sxls' => { 'tlc' => '1.0.15' } })
     bits = Array.new(8, 'false')
     bits[0] = 'invalid'
     message = RSMP::AggregatedStatus.new('cId' => 'C1', 'aSTS' => RSMP::Clock.to_s(Time.now), 'se' => bits,
@@ -74,7 +74,7 @@ describe 'Aggregated status' do
 
     it 'derives site alarm bits from active priorities while preserving each legacy component vector' do
       modern = build_supervisor_proxy(site, core_version: core_version)
-      legacy = build_supervisor_proxy(site, core_version: '3.2.2')
+      legacy = build_supervisor_proxy(site, core_version: '3.2.2', accepted_sxls: [{ 'name' => 'tlc', 'version' => '1.2.1' }])
       site.proxies.push(modern, legacy)
       component = site.components.fetch('a')
       component.set_aggregated_status(%i[local_control high_priority_alarm medium_priority_alarm low_priority_alarm rest])
@@ -120,7 +120,7 @@ describe 'Aggregated status' do
     let(:core_version) { '3.2.2' }
 
     it 'keeps component-addressed aggregated status and normal bit on legacy connections' do
-      site = build_site(core_version: core_version, 'sxls' => { 'tlc' => '1.3.0' }, 'components' => { 'main' => { 'C1' => {} } })
+      site = build_site(core_version: core_version, 'sxls' => { 'tlc' => '1.2.1' }, 'components' => { 'main' => { 'C1' => {} } })
       proxy = build_supervisor_proxy(site, core_version: core_version).tap(&:build_sxl_interfaces)
       proxy.send_aggregated_status(site.main)
       status = messages(proxy).last

@@ -848,3 +848,4 @@ Initial release.
 - Correct the site, concurrency and archive examples, CLI defaults and connection roles in the documentation.
 - Exercise negotiated TLC cycle-time commands, rejection and readback over reverse connections and validate historical alarm schemas directly.
 - Run CI on Ruby 3.4 and 4.0 and isolate integration tests with per-example loopback listeners and readiness waits.
+- Correct alarm chronology, isolate individual state changes and use compatible versions in legacy aggregate fixtures.
