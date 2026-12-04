@@ -1053,6 +1053,29 @@ describe RSMP::Proxy do
       expect(protocol.messages.size).to be == 3
     end
 
+    it 'can require recent command values without sending the expected age to the peer' do
+      protocol = ProxyHelper::CapturingProtocol.new
+      proxy = ready_site_proxy(protocol)
+      command = [
+        { 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'status', 'v' => 'NormalControl' },
+        { 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'securityCode', 'v' => '0000' }
+      ]
+      pending = Async do
+        proxy.send_command_and_collect!(command, component: 'C1', within: 1, require_recent: true)
+      end
+
+      expect(protocol.messages.first.fetch('arg')).to be == command
+      recent = command.map { |item| item.except('cO').merge('age' => 'recent') }
+      unavailable = recent.map { |item| item.merge('v' => nil, 'age' => 'undefined') }
+      rejected = RSMP::CommandResponse.new('cId' => 'C1', 'rvs' => unavailable)
+      accepted = RSMP::CommandResponse.new('cId' => 'C1', 'rvs' => recent)
+      [rejected, accepted].each do |reply|
+        reply.direction = :in
+        proxy.distribute(reply)
+      end
+      expect(pending.wait.messages).to be == [accepted]
+    end
+
     it 'starts collection before sending and returns an immutable Exchange' do
       proxy = nil
       protocol = ProxyHelper::CapturingProtocol.new do |_line|

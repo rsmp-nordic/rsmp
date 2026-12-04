@@ -9,8 +9,12 @@ module RSMP
     end
 
     def match_value?(item)
+      if @want.key?('age')
+        return false unless item['age'] == @want['age']
+      elsif %w[undefined unknown].include?(item['age'])
+        return true
+      end
       return true unless @want.key?('v')
-      return true if %w[undefined unknown].include?(item['age'])
 
       want = @want['v']
       got = item['v']

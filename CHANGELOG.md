@@ -775,3 +775,4 @@ Initial release.
 - Match status requests and subscriptions by component and expected reply type.
 - Scope command and aggregated status replies and reject overlapping waits for the same reply.
 - Require positive collector matches to satisfy type and component filters and correlate peer rejections separately.
+- Allow command exchanges to require recent values and honor explicit ages in command matchers.

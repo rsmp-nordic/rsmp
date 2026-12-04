@@ -24,13 +24,14 @@ module RSMP
         end
 
         # Build, send a CommandRequest and collect its responses. Returns Result<Exchange>.
-        def send_command_and_collect(command_list, within:, component: nil, validate: true)
+        def send_command_and_collect(command_list, within:, component: nil, validate: true, require_recent: false)
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
           component ||= main.c_id
           m_id = RSMP::Message.make_m_id
           collector_list = command_collector_list(command_list)
+          collector_list.each { |item| item['age'] = 'recent' } if require_recent
           message = RSMP::CommandRequest.new({
                                                'cId' => component,
                                                'arg' => command_list,

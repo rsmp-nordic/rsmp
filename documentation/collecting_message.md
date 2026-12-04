@@ -246,6 +246,13 @@ if result.success?
 end
 ```
 
+By default, command collection retains `unknown` and `undefined` results so a
+test can inspect the peer's reply. Pass `require_recent: true` to
+`send_command_and_collect` or its bang variant to wait for every requested
+argument to have age `recent` and the expected value. The wait times out if the
+peer supplies only stale or unavailable values. To verify a physical effect,
+check the corresponding status as well.
+
 Command replies carry the component, command code and argument name. If two collecting calls
 on a connection expect the same argument for the same command code and
 component, the second returns an `exchange_in_progress` failure before sending.

@@ -65,6 +65,21 @@ describe RSMP::CommandResponseCollector do
       expect(collector.done?).to be == true
     end
 
+    it 'requires both the requested age and value when matching a command result' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      item = want[:m5].merge('age' => 'recent')
+      collector = subject.new(proxy, [item], timeout: collect_timeout)
+      collector.start
+      %w[unknown undefined old].each do |age|
+        collector.receive build_command_response(item.merge('age' => age))
+        expect(collector.active?).to be == true
+      end
+      collector.receive build_command_response(item.merge('v' => true))
+      expect(collector.active?).to be == true
+      collector.receive build_command_response(item)
+      expect(collector.wait.value!.reached).to be == [item]
+    end
+
     it 'completes with sequential command responses' do
       task = Async::Task.current
       proxy = RSMP::SiteProxyStub.new task
