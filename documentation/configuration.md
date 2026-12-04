@@ -436,6 +436,8 @@ Errors include the failing JSON pointer and helpful type hints, for example:
 
 Configuration values override defaults via deep merge. A notable exception is `components.main`, which replaces the default component list when provided.
 
-## TLC dynamic-band timeout
+## TLC dynamic bands
+
+M0014 replaces extension values for the bands declared in each plan’s `dynamic_bands` mapping. S0023 reports the stored values. The simulator plays each signal group’s configured `states` string at one character per second. It models parameter exchange only for dynamic bands. Tests of physical phase redistribution require a controller that models the band boundaries.
 
 The simulator has no designated fallback plan for a lost supervisor connection. S0034 reports the disabled timeout (zero minutes). M0023 accepts zero and returns unknown quality for requests to enable the timeout.

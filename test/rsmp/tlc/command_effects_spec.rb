@@ -7,7 +7,8 @@ describe 'TLC command effects' do
     settings = { 'core_version' => '3.3.0', 'sxls' => { 'tlc' => '1.3.0' },
                  'components' => { 'main' => { 'C1' => {} }, 'signal_group' => { 'G1' => {} } },
                  'security_codes' => { '2' => '4321' },
-                 'signal_plans' => { '1' => { 'cycle_time' => 60 }, '2' => { 'cycle_time' => 45 } } }
+                 'signal_plans' => { '1' => { 'cycle_time' => 60, 'dynamic_bands' => { '1' => 2, '2' => 3 } },
+                                     '2' => { 'cycle_time' => 45 } } }
     RSMP::TLC::TrafficControllerSite.new(site_settings: settings, log_settings: { 'active' => false })
   end
   let(:peer) { build_supervisor_proxy(site, core_version: '3.3.0').tap(&:build_sxl_interfaces) }
@@ -23,6 +24,16 @@ describe 'TLC command effects' do
     message = RSMP::StatusRequest.new('cId' => 'C1', 'sS' => [{ 'sCI' => code, 'n' => name }])
     expect(peer.process_packet(message.attributes.to_json).success?).to be == true
     messages(peer).last.fetch('sS').first.values_at('s', 'q')
+  end
+
+  it 'replaces only declared bands and rejects an invalid batch without applying any entry' do
+    command('C1', 'M0014', 'setCommands', plan: '1', status: '1-8,2-0')
+    expect(read('S0023')).to be == %w[1-1-8,1-2-0 recent]
+    ['9-0', '2-3x', '1-5', ''].each do |suffix|
+      bad = "1-4,#{suffix}"
+      expect(command('C1', 'M0014', 'setCommands', plan: '1', status: bad).fetch('type')).to be == 'MessageNotAck'
+      expect(read('S0023')).to be == %w[1-1-8,1-2-0 recent]
+    end
   end
 
   it 'applies a plan offset to both S0024 and the running cycle' do

@@ -88,7 +88,8 @@
           },
           "dynamic_bands": {
             "type": "object",
-            "additionalProperties": { "type": "integer" }
+            "propertyNames": { "pattern": "^(?:0?[1-9]|10)$" },
+            "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 99 }
           }
         },
         "additionalProperties": false

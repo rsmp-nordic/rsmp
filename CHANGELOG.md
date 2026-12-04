@@ -830,3 +830,4 @@ Initial release.
 - Restore programmed selections when forcing ends and apply validated M0017 switching times atomically on the local weekly schedule.
 - Document and test the supported Core 3.1.2 and TLC 1.0.7 baselines and identify bundled draft snapshots.
 - Normalize configured dynamic-band IDs so changing a band replaces its original S0023 entry.
+- Validate complete M0014 batches before updating configured bands and document the simulator’s phase-timing limits.

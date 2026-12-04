@@ -12,7 +12,8 @@ module RSMP
           case code
           when 'M0002'
             find_plan(arguments['timeplan']) if arguments['status'] && arguments['timeplan'].to_i.nonzero?
-          when 'M0014', 'M0015' then find_plan(arguments['plan'])
+          when 'M0014' then validate_band_command(arguments)
+          when 'M0015' then find_plan(arguments['plan'])
           when 'M0016' then week_table_entries(arguments)
           when 'M0017' then @schedule.switch_entries(status_items(arguments['status']))
           when 'M0018' then cycle_time_change(arguments)
@@ -73,13 +74,11 @@ module RSMP
         def handle_m0014(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
           plan = find_plan arg['plan']
-          status_items(arg['status']).each do |item|
-            matched = /(\d+)-(\d+)/.match item
-            band = matched[1].to_i
-            value = matched[2].to_i
-            log "Set plan #{arg['plan']} dynamic band #{band} to #{value}", level: :info
-            plan.set_band band, value
-          end
+          plan.update_bands(status_items(arg['status']))
+        end
+
+        def validate_band_command(arg)
+          find_plan(arg['plan']).band_changes(status_items(arg['status']))
         end
 
         # M0015 - Set offset time
@@ -153,7 +152,7 @@ module RSMP
         end
 
         def status_items(status)
-          status.is_a?(Array) ? status : status.split(',')
+          status.is_a?(Array) ? status : status.split(',', -1)
         end
 
         # S0014 - Current signal program

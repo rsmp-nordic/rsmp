@@ -150,7 +150,7 @@ module RSMP
       end
 
       def decode_sxl_list(value, type)
-        items = value.is_a?(String) ? value.split(',') : Array(value)
+        items = value.is_a?(String) ? value.split(',', -1) : Array(value)
         descriptor = list_item_descriptor(type)
         items.map { |item| decode_sxl_value(item, descriptor) }
       end
