@@ -811,3 +811,4 @@ Initial release.
 - Send supervisor alarm acknowledgements in request form and require the event timestamp on the site report.
 - Answer targeted alarm requests individually and synchronize each component’s supported alarms for the negotiated Core version.
 - Preserve current supervisor status and aggregate values when older observations arrive during replay.
+- Default an omitted site inventory to C1, reject duplicate IDs, and validate the initial Core 3.3 component list.

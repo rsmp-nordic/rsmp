@@ -59,6 +59,15 @@ module RSMP
       check_sxls
       check_core_versions
       setup_components @site_settings['components']
+      validate_component_list!
+    end
+
+    def validate_component_list!
+      version = @site_settings['core_version']
+      return unless version.nil? || %w[all latest 3.3.0].include?(version)
+
+      result = ComponentList.new('components' => component_list).validate(core: '3.3.0')
+      raise ConfigurationError, "Invalid Core 3.3 ComponentList: #{result.message}" if result.invalid?
     end
 
     def denormalize_sxls(settings)

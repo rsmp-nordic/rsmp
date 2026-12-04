@@ -13,6 +13,7 @@ module RSMP
     def setup_components(settings)
       return unless settings
 
+      check_component_ids(settings)
       check_main_component settings unless core_3_3_components?
       settings.each_pair do |type, components_by_type|
         next unless components_by_type
@@ -32,6 +33,12 @@ module RSMP
 
     def core_3_3_components?
       @site_settings && @site_settings['core_version'] == '3.3.0'
+    end
+
+    def check_component_ids(settings)
+      ids = settings.values.compact.flat_map(&:keys)
+      duplicates = ids.tally.select { |_id, count| count > 1 }.keys
+      raise ConfigurationError, "Duplicate component IDs: #{duplicates.join(', ')}" unless duplicates.empty?
     end
 
     def check_main_component(settings)

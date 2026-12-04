@@ -121,16 +121,32 @@ describe 'Required configuration settings' do
                  'components' => { 'device' => { 'a' => {}, 'b' => {} } })
     end
 
-    it 'does not add components when the component configuration is omitted' do
+    it 'provides a valid initial list when a Core 3.3 site omits its inventory' do
       site = build_site(core_version: core_version)
-      expect(site.site_settings['components']).to be == {}
-      expect(site.components).to be == {}
-      expect(site.main).to be_nil
+      expect(site.component_list).to be == [{ 'id' => 'C1', 'type' => 'main', 'name' => 'C1' }]
     end
 
-    it 'keeps an explicitly empty component configuration empty' do
-      options = RSMP::Site::Options.new('core_version' => core_version, 'components' => {})
-      expect(options.to_h['components']).to be == {}
+    it 'rejects an explicitly empty inventory before startup' do
+      [{ 'components' => {} }, { 'components' => { 'device' => {} } }].each do |settings|
+        expect { build_site(core_version: core_version, **settings) }
+          .to raise_exception(RSMP::ConfigurationError, message: be =~ /ComponentList/)
+      end
+    end
+
+    it 'rejects component IDs, types and names that cannot appear in the initial list' do
+      [{ 'device' => { 'a/' => {} } }, { 'device' => { 'a' => { 'type' => 'bad type' } } },
+       { 'device' => { 'a' => { 'name' => '' } } }].each do |components|
+        expect { build_site(core_version: core_version, 'components' => components) }
+          .to raise_exception(RSMP::ConfigurationError, message: be =~ /ComponentList/)
+      end
+    end
+
+    it 'rejects repeated IDs across configured groups on every Core version' do
+      components = { 'main' => { 'C1' => {} }, 'device' => { 'C1' => {} } }
+      RSMP::Schema.core_versions.each do |version|
+        expect { build_site(core_version: version, 'components' => components) }
+          .to raise_exception(RSMP::ConfigurationError, message: be =~ /Duplicate component ID.*C1/)
+      end
     end
 
     it 'allows a 3.3-only site without a main component and keeps legacy requirements' do

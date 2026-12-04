@@ -6,7 +6,7 @@ describe 'Site status updates' do
   def status_peer(version, buffer: false)
     site = build_site(core_version: version, 'sxls' => { 'tlc' => '1.0.7' },
                       'message_buffer' => { 'directory' => ':memory:', 'statuses' => buffer },
-                      'components' => { 'device' => { 'C1' => {} } })
+                      'components' => { 'main' => { 'C1' => {} } })
     peer = build_supervisor_proxy(site, core_version: version,
                                         accepted_sxls: [{ 'name' => 'tlc', 'version' => '1.0.7' }])
     peer.build_sxl_interfaces
