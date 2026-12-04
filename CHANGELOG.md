@@ -777,3 +777,4 @@ Initial release.
 - Require positive collector matches to satisfy type and component filters and correlate peer rejections separately.
 - Allow command exchanges to require recent values and honor explicit ages in command matchers.
 - Clear matched values and messages when restarting a status or command collector.
+- Deliver each queued message to a single waiter while preserving the other waiters’ timeouts.
