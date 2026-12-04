@@ -5,13 +5,12 @@ module RSMP
       # Handles mode switching (NormalControl/YellowFlash/Dark) and control modes
       module Modes
         def reset_modes
-          @function_position = 'NormalControl'
-          @function_position_source = 'startup'
+          @functional_position = 'NormalControl'
+          @functional_position_source = 'startup'
           @previous_functional_position = nil
           @functional_position_timeout = nil
 
           @booting = false
-          @is_starting = false
           @control_mode = 'control'
           @manual_control = false
           @manual_control_source = 'startup'
@@ -32,15 +31,15 @@ module RSMP
         end
 
         def dark?
-          @function_position == 'Dark'
+          @functional_position == 'Dark'
         end
 
         def yellow_flash?
-          @function_position == 'YellowFlash'
+          @functional_position == 'YellowFlash'
         end
 
         def normal_control?
-          @function_position == 'NormalControl'
+          @functional_position == 'NormalControl'
         end
 
         # M0001 - Set functional position
@@ -92,9 +91,9 @@ module RSMP
           when 'intersection'
             TrafficControllerSite.make_status @intersection
           when 'status'
-            TrafficControllerSite.make_status @function_position != 'Dark'
+            TrafficControllerSite.make_status @functional_position != 'Dark'
           when 'source'
-            TrafficControllerSite.make_status @function_position_source
+            TrafficControllerSite.make_status @functional_position_source
           end
         end
 
@@ -140,9 +139,9 @@ module RSMP
           when 'intersection'
             TrafficControllerSite.make_status @intersection
           when 'status'
-            TrafficControllerSite.make_status @function_position == 'YellowFlash'
+            TrafficControllerSite.make_status @functional_position == 'YellowFlash'
           when 'source'
-            TrafficControllerSite.make_status @function_position_source
+            TrafficControllerSite.make_status @functional_position_source
           end
         end
 
@@ -235,12 +234,12 @@ module RSMP
           else
             log "Switching to functional position #{mode}", level: :info
           end
-          previous = @function_position
-          initiate_startup_sequence if mode == 'NormalControl' && previous != mode
+          previous = @functional_position
+          update_startup_sequence(mode)
           @functional_position_timeout = timeout&.positive? ? clock.now + timeout : nil
           @previous_functional_position = @functional_position_timeout && previous
-          @function_position = mode
-          @function_position_source = source
+          @functional_position = mode
+          @functional_position_source = source
           # Update signal group states immediately to reflect new functional position
           @signal_groups.each(&:timer)
           mode

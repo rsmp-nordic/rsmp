@@ -51,14 +51,9 @@ module RSMP
         def handle_s0005(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status @is_starting
+            TrafficControllerSite.make_status @startup_sequence.active?
           when 'statusByIntersection' # from sxl 1.2.0
-            TrafficControllerSite.make_status([
-                                                {
-                                                  'intersection' => '1',
-                                                  'startup' => @is_starting
-                                                }
-                                              ])
+            TrafficControllerSite.make_status([{ 'intersection' => '1', 'startup' => @startup_sequence.active? }])
           end
         end
 

@@ -43,6 +43,7 @@ module RSMP
 
       def reset
         reset_modes
+        end_startup_sequence
         @cycle_counter = 0
         @plan = 1
         @plan_source = 'startup'

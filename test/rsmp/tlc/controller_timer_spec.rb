@@ -8,6 +8,25 @@ describe RSMP::TLC::TrafficController do
     RSMP::TLC::TrafficControllerSite.new(site_settings: settings, log_settings: { 'active' => false })
   end
 
+  it 'reports the active startup sequence and preserves fixed-time control when returning to normal' do
+    site = site_with_cycle(1)
+    controller = site.main
+    now = site.clock.now
+    controller.set_fixed_time_control(true, source: 'forced')
+    controller.switch_functional_position('Dark', source: 'forced')
+    expect(controller.functional_position).to be == 'Dark'
+    controller.switch_functional_position('NormalControl', source: 'forced')
+    site.timer(now)
+    expect(controller.functional_position).to be == 'NormalControl'
+    expect(controller.get_status('S0005', 'status')).to be == [true, 'recent']
+    expect(controller.get_status('S0005', 'statusByIntersection').first).to be == [{ 'intersection' => '1', 'startup' => true }]
+    expect(controller.get_status('S0009', 'status')).to be == [true, 'recent']
+    expect(site.find_component('G1').state).to be == 'e'
+    site.timer(now + 4)
+    expect(controller.get_status('S0005', 'status')).to be == [false, 'recent']
+    expect(site.find_component('G1').state).to be == 'a'
+  end
+
   [nil, 1, 5].each do |seconds|
     it "advances controller deadlines with a stationary counter (cycle #{seconds.inspect})" do
       site = site_with_cycle(seconds)
