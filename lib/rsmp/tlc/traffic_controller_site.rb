@@ -102,9 +102,9 @@ module RSMP
 
       def verify_security_code(level, code)
         raise ArgumentError, "Level must be 1-2, got #{level}" unless (1..2).include?(level)
-        return unless @security_codes[level] != code
+        return if !code.nil? && @security_codes[level] == code
 
-        raise MessageRejected, "Wrong security code for level #{level}"
+        raise MessageRejected, 'Incorrect security code'
       end
 
       def normalize_security_codes(codes)

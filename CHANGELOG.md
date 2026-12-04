@@ -838,3 +838,4 @@ Initial release.
 - Generate S0097 and S0098 from the same base64-downloadable traffic configuration with a SHA-256 checksum and stable change time.
 - Preserve existing status subscription settings and release temporary subscriptions only after their last waiter exits.
 - Build TLCs from validated defaults in any component-group order and report a missing default command or status target.
+- Return the specified “Incorrect security code” reason when a TLC command supplies invalid credentials.

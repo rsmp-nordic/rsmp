@@ -31,6 +31,15 @@ describe 'TLC command acceptance' do
     RSMP::CommandRequest.new('cId' => site.main.c_id, 'arg' => args.to_a).attributes.to_json
   end
 
+  it 'returns one correlated NotAck with the specified security-code reason before changing a plan' do
+    proxy, wire = peer
+    msg = request(code: '1234')
+    proxy.process_packet(msg.attributes.to_json)
+    expect(wire.map { |reply| reply.values_at('type', 'rea', 'oMId') }).to be == [['MessageNotAck', 'Incorrect security code', msg.m_id]]
+    expect(site.signal_plans.fetch(1).cycle_time).to be == 60
+    expect { site.verify_security_code(1, nil) }.to raise_exception(RSMP::MessageRejected, message: be == 'Incorrect security code')
+  end
+
   it 'reverts a timed mode at the specified minute and clears the deadline on an indefinite replacement' do
     proxy, = peer
     now = Time.utc(2025)
