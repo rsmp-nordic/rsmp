@@ -22,7 +22,8 @@ module RSMP
         @functional_position = nil
         @yellow_flash = nil
         @traffic_situation = nil
-        @timeouts = node.supervisor_settings.dig('default', 'timeouts') || {}
+        settings = proxy.site_settings || node.site_id_to_site_setting(proxy.site_id)
+        @timeouts = settings.fetch('timeouts', {})
       end
 
       def current_plan
@@ -56,10 +57,15 @@ module RSMP
         status_values = message.attribute('sS')
         return unless status_values
 
-        component = components[message.attribute('cId')]
+        component = main
+        return unless component && component.c_id == message.attribute('cId')
+
         timestamp = message.wire_timestamp('sTs')
         status_values.each do |item|
-          cache_status_item(item) unless component&.historical_status_item?(item, timestamp)
+          next unless item['q'] == 'recent' && !item['s'].nil?
+          next if component.historical_status_item?(item, timestamp)
+
+          cache_status_item(item)
         end
       end
 
@@ -141,7 +147,7 @@ module RSMP
 
       def cache_s0014_attribute(item)
         case item['n']
-        when 'status' then @timeplan = item['s'].to_i
+        when 'status' then @timeplan = Integer(item['s'].to_s, 10, exception: false)
         when 'source' then @timeplan_source = item['s']
         end
       end

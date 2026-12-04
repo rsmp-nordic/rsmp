@@ -856,3 +856,4 @@ Initial release.
 - Reject overlapping message-code ownership during SXL negotiation on both connection roles.
 - Validate supervisor IP allowlists and compare complete normalized IPv4 and IPv6 peer addresses.
 - Return local validation failures for malformed outbound item lists and validate complete message envelopes and UUIDs.
+- Use effective per-site TLC timeouts and report current plans only from recent main-controller status.
