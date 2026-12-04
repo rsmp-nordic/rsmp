@@ -151,6 +151,64 @@ describe 'Connecting' do
     site.start
   end
 
+  it 'wakes supervisor waiters when a site connects and disconnects' do
+    id = config[:site_id]
+    expect(supervisor.wait_for_site_disconnect!(id, timeout: 0)).to be == true
+    supervisor.start
+    supervisor.ready_condition.wait
+    connected = Async { supervisor.wait_for_site!(id, timeout: 1) }
+    site.start
+    proxy = connected.wait
+    proxy.wait_for_state!(:ready, timeout: 1)
+    expect(supervisor.site_connected?(id)).to be == true
+    disconnected = Async { supervisor.wait_for_site_disconnect!(id, timeout: 1) }
+    site.stop
+    expect(disconnected.wait).to be == true
+    expect(supervisor.find_site(:any)).to be_nil
+    expect(supervisor.site_connected?(id)).to be == false
+    expect(supervisor.wait_for_site_disconnect!(:any, timeout: 0)).to be == true
+  ensure
+    site.stop
+    supervisor.stop
+  end
+
+  it 'applies the site limit to live connections, including returning sites' do
+    config[:supervisor_settings]['max_sites'] = 1
+    first_id = config[:site_id]
+    other_id = 'RN+SI0002'
+    other = RSMP::Site.new(site_settings: config[:site_settings].merge('site_id' => other_id),
+                           log_settings: config[:log_settings])
+    returning = RSMP::Site.new(site_settings: config[:site_settings], log_settings: config[:log_settings])
+    supervisor.start
+    supervisor.ready_condition.wait
+    site.start
+    first = supervisor.wait_for_site!(first_id, timeout: 1)
+    first.wait_for_state!(:ready, timeout: 1)
+    site.stop
+    supervisor.wait_for_site_disconnect!(first_id, timeout: 1)
+
+    other.start
+    supervisor.wait_for_site!(other_id, timeout: 1).wait_for_state!(:ready, timeout: 1)
+    rejected = Async::Promise.new
+    receiver = Object.new
+    receiver.define_singleton_method(:receive_event) do |event|
+      rejected.resolve(event) if event.type == :connection_rejected
+    end
+    supervisor.add_event_receiver(receiver)
+    returning.start
+    expect(rejected.wait(timeout: 1).failure.message).to be == 'maximum of 1 sites already connected'
+    expect(supervisor.find_site(first_id)).to be_nil
+    other.stop
+    expect(supervisor.wait_for_site!(first_id, timeout: 2)).to be == first
+    first.wait_for_state!(:ready, timeout: 1)
+    expect(first.session_id).to be == 2
+  ensure
+    returning&.stop
+    other&.stop
+    site.stop
+    supervisor.stop
+  end
+
   def with_connected_site
     with_async_context(context: method(:start_reconnecting_site)) do |task|
       connection = site.proxies.first

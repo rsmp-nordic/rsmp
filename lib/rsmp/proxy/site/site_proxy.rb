@@ -164,6 +164,11 @@ module RSMP
       @supervisor.site_ids_changed
     end
 
+    def state_changed
+      super
+      site_ids_changed
+    end
+
     def watchdog_interval=(interval)
       @settings['intervals']['watchdog'] = interval
     end

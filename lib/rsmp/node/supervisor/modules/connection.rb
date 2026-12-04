@@ -65,7 +65,7 @@ module RSMP
         def check_max_sites
           max = @supervisor_settings['max_sites']
           return unless max
-          return unless @proxies.size >= max
+          return unless @proxies.count(&:connected?) >= max
 
           raise ConnectionError, "maximum of #{max} sites already connected"
         end
@@ -123,13 +123,14 @@ module RSMP
           ids.first['sId']
         end
 
-        def setup_proxy(proxy, settings, id)
-          if proxy
-            raise ConnectionError, "Site #{id} already connected from port #{proxy.port}" if proxy.connected?
+        def setup_proxy(settings, id)
+          proxy = @proxies.find { |site| site.site_id == id }
+          raise ConnectionError, "Site #{id} already connected from port #{proxy.port}" if proxy&.task&.running?
 
+          check_max_sites
+          if proxy
             proxy.revive settings
           else
-            check_max_sites
             proxy = build_proxy settings
             @proxies.push proxy
           end
@@ -160,7 +161,7 @@ module RSMP
             build_proxy_settings(socket, info)
           end
           id = settings[:site_id]
-          proxy = setup_proxy(find_site(id), settings, id)
+          proxy = setup_proxy(settings, id)
 
           validate_and_start_proxy(proxy, settings[:protocol])
         ensure
