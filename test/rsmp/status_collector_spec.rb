@@ -1,3 +1,5 @@
+require_relative '../support/site_proxy_stub'
+
 describe RSMP::StatusCollector do
   let(:collect_timeout) { 0.01 }
   let(:want) do
@@ -64,6 +66,28 @@ describe RSMP::StatusCollector do
       collector.receive build_status_message(ok[:s11])
       expect(collector.summary).to be == [true, true, true]
       expect(collector.done?).to be == true
+    end
+
+    it 'collects fresh evidence on each run after completion or a partial timeout' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      collector = subject.new(proxy, [want[:s5], want[:s7]], timeout: collect_timeout)
+      original = build_status_message([ok[:s5], ok[:s7]])
+      collector.start
+      proxy.distribute original
+      first = collector.wait.value!
+
+      collector.start
+      proxy.distribute build_status_message(ok[:s5])
+      expect(collector.wait.failure&.code).to be == :timeout
+
+      collector.start
+      second_item = build_status_message(ok[:s7])
+      proxy.distribute second_item
+      expect(collector.summary).to be == [false, true]
+      first_item = build_status_message(ok[:s5])
+      proxy.distribute first_item
+      expect(collector.wait!).to be == [first_item, second_item]
+      expect(first.messages).to be == [original]
     end
 
     it 'marks matchers as not done' do
