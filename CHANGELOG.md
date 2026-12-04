@@ -789,3 +789,4 @@ Initial release.
 - Use live site connections for supervisor lookups, disconnect waits and capacity limits.
 - Release acknowledged and rejected messages when they leave the bounded log archive.
 - Restart the TLC only after successfully writing the requesting peer’s command response.
+- Isolate deferred message notifications across fibers and preserve their order in nested operations.
