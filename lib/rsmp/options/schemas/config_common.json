@@ -81,7 +81,7 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "cycle_time": { "type": "number" },
+          "cycle_time": { "type": "integer", "minimum": 1 },
           "states": {
             "type": "object",
             "additionalProperties": { "type": "string" }

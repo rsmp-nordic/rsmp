@@ -10,7 +10,7 @@ module RSMP
         @number = number
         @states = states
         @dynamic_bands = dynamic_bands || {}
-        @cycle_time = cycle_time
+        self.cycle_time = cycle_time
       end
 
       def dynamic_bands_string
@@ -29,7 +29,9 @@ module RSMP
       end
 
       def cycle_time=(cycle_time)
-        raise ArgumentError if cycle_time.negative?
+        unless cycle_time.is_a?(Integer) && cycle_time.positive?
+          raise ArgumentError, 'Cycle time must be a positive whole number of seconds'
+        end
 
         @cycle_time = cycle_time
       end

@@ -20,14 +20,14 @@ describe 'TLC command acceptance' do
     [proxy, protocol.messages]
   end
 
-  def request(plan: '1', code: '4321')
+  def request(plan: '1', code: '4321', seconds: '45')
     RSMP::CommandRequest.new('cId' => site.main.c_id,
                              'arg' => RSMP::CommandList.new('M0018', 'setCycleTime',
-                                                            status: '45', plan: plan, securityCode: code).to_a)
+                                                            status: seconds, plan: plan, securityCode: code).to_a)
   end
 
-  [{ code: '0000' }, { plan: '2' }].each do |arguments|
-    it "rejects invalid command arguments once (#{arguments.keys.first})" do
+  [{ code: '0000' }, { plan: '2' }, { seconds: '0' }, { seconds: '256' }].each do |arguments|
+    it "rejects invalid command arguments once (#{arguments})" do
       proxy, wire = peer
       message = request(**arguments)
       expect(proxy.process_packet(message.attributes.to_json).failure?).to be == true

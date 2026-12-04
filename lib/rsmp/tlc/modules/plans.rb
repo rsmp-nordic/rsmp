@@ -17,7 +17,7 @@ module RSMP
             find_plan(arguments['timeplan']) if arguments['status'] && arguments['timeplan'].to_i.nonzero?
           when 'M0014' then find_plan(arguments['plan'])
           when 'M0017' then timetable_entries(arguments)
-          when 'M0018' then cycle_time_plan(arguments)
+          when 'M0018' then cycle_time_change(arguments)
           when 'M0023' then dynamic_bands_timeout(arguments)
           end
         end
@@ -103,19 +103,20 @@ module RSMP
         # M0018 - Set cycle time
         def handle_m0018(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          plan = cycle_time_plan(arg)
-          cycle_time = arg['status'].to_i
-          log "Set plan #{plan.number} cycle time to #{cycle_time}", level: :info
+          plan, cycle_time = cycle_time_change(arg)
           plan.cycle_time = cycle_time
+          log "Set plan #{plan.number} cycle time to #{cycle_time}", level: :info
         end
 
-        def cycle_time_plan(arg)
+        def cycle_time_change(arg)
           nr = arg['plan'].to_i
           plan = @plans[nr]
           raise RSMP::MessageRejected, "Plan '#{nr}' not found" unless plan
-          raise RSMP::MessageRejected, 'Cycle time must be greater or equal to zero' if arg['status'].to_i.negative?
 
-          plan
+          seconds = Integer(arg['status'].to_s, 10, exception: false)
+          raise MessageRejected, 'Cycle time must be between 1 and 255 seconds' unless seconds&.between?(1, 255)
+
+          [plan, seconds]
         end
 
         # M0023 - Dynamic bands timeout
