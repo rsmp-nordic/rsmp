@@ -130,14 +130,9 @@ module RSMP
         end
 
         def reject_received_message(message, text, reason)
-          return if message.is_a?(MessageAcking) || !valid_received_message_id?(message)
+          return if message.is_a?(MessageAcking) || !Message.valid_m_id?(message.m_id)
 
           dont_acknowledge(message, text, reason)
-        end
-
-        def valid_received_message_id?(message)
-          id = message.m_id
-          id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
         end
 
         def peer_failure(code, text, message: nil, **context)

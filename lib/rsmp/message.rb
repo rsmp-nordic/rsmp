@@ -15,6 +15,10 @@ module RSMP
       SecureRandom.uuid
     end
 
+    def self.valid_m_id?(id)
+      id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
+    end
+
     def self.parse_attributes(json)
       raise ArgumentError unless json
 

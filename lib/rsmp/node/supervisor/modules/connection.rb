@@ -70,14 +70,6 @@ module RSMP
           raise ConnectionError, "maximum of #{max} sites already connected"
         end
 
-        def peek_version_message(protocol)
-          json = protocol.peek_line
-          attributes = Message.parse_attributes json
-          Message.build attributes, json
-        rescue Protocol::FrameTimeout => e
-          raise HandshakeTimeout, e.message
-        end
-
         def build_proxy_settings(socket, info)
           stream = IO::Stream::Buffered.new(socket)
           protocol = build_protocol(stream)
@@ -99,27 +91,41 @@ module RSMP
             site_id: site_id,
             site_settings: site_settings
           }
-        rescue HandshakeTimeout
-          raise
-        rescue HandshakeError => e
-          reject_initial_version(protocol, e)
-          raise
         end
 
-        def reject_initial_version(protocol, error)
-          attributes = Message.parse_attributes(protocol.peek_line)
-          id = attributes['mId']
-          if id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
-            protocol.write_lines(JSON.generate('mType' => 'rSMsg', 'type' => 'MessageNotAck',
-                                               'oMId' => id, 'rea' => error.message))
-          end
+        def reject_initial_version(protocol, attributes, error)
+          return unless attributes.is_a?(Hash) && Message.valid_m_id?(attributes['mId'])
+          return unless attributes['mType'] == 'rSMsg' && attributes['type'].is_a?(String)
+          return if %w[MessageAck MessageNotAck].include?(attributes['type'])
+
+          protocol.write_lines(JSON.generate('mType' => 'rSMsg', 'type' => 'MessageNotAck',
+                                             'oMId' => attributes['mId'], 'rea' => error.message))
+        rescue Errno::EPIPE, Errno::ECONNRESET, Errno::ECONNABORTED
+          nil
         end
 
         def retrieve_site_id(protocol)
-          version_message = peek_version_message protocol
-          ids = version_message.attributes['siteId']
+          json = protocol.peek_line
+          raise HandshakeError, 'Connection closed before the first Version frame' unless json
+
+          attributes = Message.parse_attributes(json)
+          initial_site_id(attributes)
+        rescue Protocol::FrameTimeout => e
+          raise HandshakeTimeout, e.message
+        rescue InvalidPacket, MalformedMessage, Protocol::FrameError => e
+          reject_initial_version(protocol, attributes, e)
+          raise HandshakeError, e.message
+        rescue Errno::ECONNRESET, Errno::ECONNABORTED => e
+          raise ConnectionError, e.message
+        end
+
+        def initial_site_id(attributes)
+          Message.validate_message_type(attributes)
+          raise MalformedMessage, 'Expected Version as the first frame' unless attributes['type'] == 'Version'
+
+          ids = attributes['siteId']
           unless ids.is_a?(Array) && ids.first.is_a?(Hash) && ids.first['sId'].is_a?(String)
-            raise HandshakeError, 'Invalid siteId in Version request'
+            raise MalformedMessage, 'Invalid siteId in Version request'
           end
 
           ids.first['sId']
