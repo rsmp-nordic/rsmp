@@ -1,13 +1,16 @@
+require_relative '../support/listener_helper'
 require_relative '../support/proxy_helper'
 require_relative '../support/async_helper'
 
 describe RSMP::Site do
+  include ListenerHelper
+
   include ProxyHelper
 
-  let(:collect_timeout) { 1 }
+  let(:collect_timeout) { 5 }
 
-  let(:ip) { 'localhost' }
-  let(:port) { 13_111 }
+  let(:ip) { '127.0.0.1' }
+  let(:port) { listener_port }
   let(:site_settings) do
     {
       'site_id' => 'RN+SI0001',
@@ -97,8 +100,7 @@ describe RSMP::Site do
       with_async_context(context: lambda {
         # acts as a supervisor by listening for connections
         # and exchanging RSMP handshake
-        endpoint = IO::Endpoint.tcp('localhost', port)
-        endpoint.accept do |socket, _address|
+        listener.accept do |socket, _address|
           stream = IO::Stream::Buffered.new(socket)
           protocol = RSMP::Protocol.new(stream)
 

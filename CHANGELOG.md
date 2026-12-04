@@ -847,3 +847,4 @@ Initial release.
 - Preserve archive text and event times, format timestamps in UTC and release file logs when CLI fixtures exit.
 - Correct the site, concurrency and archive examples, CLI defaults and connection roles in the documentation.
 - Exercise negotiated TLC cycle-time commands, rejection and readback over reverse connections and validate historical alarm schemas directly.
+- Run CI on Ruby 3.4 and 4.0 and isolate integration tests with per-example loopback listeners and readiness waits.

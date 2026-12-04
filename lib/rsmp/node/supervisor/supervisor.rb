@@ -37,7 +37,7 @@ module RSMP
           level: :info,
           timestamp: @clock.now
 
-      @endpoint = IO::Endpoint.tcp(@supervisor_settings['ip'], @supervisor_settings['port'])
+      @endpoint = @listen_endpoint || IO::Endpoint.tcp(@supervisor_settings['ip'], @supervisor_settings['port'])
       barrier = Async::Barrier.new(parent: @task)
       @accept_task = barrier.async do |task|
         task.annotate 'supervisor accept loop'

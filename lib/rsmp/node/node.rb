@@ -12,6 +12,7 @@ module RSMP
       initialize_task
       initialize_event_source
       @clock = Clock.new
+      @listen_endpoint = options[:listen_endpoint]
       @collect = options[:collect]
       @traffic_observer = options[:traffic_observer]
     end

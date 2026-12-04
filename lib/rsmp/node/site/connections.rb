@@ -13,7 +13,7 @@ module RSMP
       ip = @site_settings['ip'] || '0.0.0.0'
       port = @site_settings['port']
       log "Starting #{site_type_name} listener on #{ip}:#{port}", level: :info, timestamp: @clock.now
-      @endpoint = IO::Endpoint.tcp(ip, port)
+      @endpoint = @listen_endpoint || IO::Endpoint.tcp(ip, port)
       @accept_task = parent.async do |task|
         task.annotate 'site accept loop'
         accept_supervisor_connections

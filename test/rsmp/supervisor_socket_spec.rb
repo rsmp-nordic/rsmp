@@ -1,25 +1,8 @@
+require_relative '../support/listener_helper'
 require_relative '../support/async_helper'
 
 describe RSMP::Supervisor do
-  let(:supervisor_settings) do
-    {
-      'port' => 13_111,
-      'default' => {
-        'sxls' => { 'tlc' => RSMP::Schema.latest_version(:tlc) }
-      }
-    }
-  end
-
-  let(:log_settings) do
-    {
-      'active' => false,
-      'hide_ip_and_port' => true,
-      'debug' => false,
-      'json' => true,
-      'acknowledgements' => true,
-      'watchdogs' => false
-    }
-  end
+  include ListenerHelper
 
   with 'connection handshake' do
     let(:test_data) do
@@ -249,40 +232,22 @@ describe RSMP::Supervisor do
       ].each
       mock(SecureRandom).replace(:uuid) { uuids.next }
 
-      ready = Async::Condition.new
-      accept_task = nil
-
       with_async_context(context: lambda {
-        endpoint = IO::Endpoint.tcp('localhost', 13_112)
-
-        accept_task = Async::Task.current.async do |task|
-          task.annotate 'test supervisor accept loop'
-
-          endpoint.accept do |socket, _address|
-            stream = IO::Stream::Buffered.new(socket)
-            protocol = RSMP::Protocol.new(stream)
-            supervisor_accept_logic(protocol)
-          end
-
-          ready.signal
-        rescue Async::Stop
-          break
+        listener.accept do |socket|
+          stream = IO::Stream::Buffered.new(socket)
+          supervisor_accept_logic(RSMP::Protocol.new(stream))
         end
+        Async::Task.current.wait_all
       }) do
-        site_endpoint = IO::Endpoint.tcp('localhost', 13_112)
-
-        ready.wait
-
+        site_endpoint = listener.local_address_endpoint
         site_socket = site_endpoint.connect
         site_stream = IO::Stream::Buffered.new(site_socket)
         site_protocol = RSMP::Protocol.new(site_stream)
 
         site_interaction_logic(site_protocol)
 
-        site_socket.close
       ensure
-        expect(accept_task).not.to be_nil
-        accept_task&.stop
+        site_socket&.close
       end
     end
   end
