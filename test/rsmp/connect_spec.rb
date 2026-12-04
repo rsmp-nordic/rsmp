@@ -441,6 +441,32 @@ describe 'Connecting' do
     site.stop
   end
 
+  it 'applies a plan command over a reverse TLC connection and preserves it after a rejected command' do
+    endpoint = { 'ip' => '127.0.0.1', 'port' => config[:port] }
+    settings = { 'core_version' => '3.3.0', 'sxls' => { 'tlc' => '1.3.0' },
+                 'components' => { 'main' => { 'C1' => {} } }, 'security_codes' => { '2' => '2222' } }
+    config[:supervisor_settings].merge!('connection_role' => 'client',
+                                        'sites' => { config[:site_id] => settings.merge('supervisors' => [endpoint]) })
+    controller = RSMP::TLC::TrafficControllerSite.new(
+      site_settings: settings.merge(endpoint, 'site_id' => config[:site_id], 'connection_role' => 'server',
+                                              'signal_plans' => { '1' => { 'cycle_time' => 60 } }),
+      log_settings: config[:log_settings]
+    )
+    controller.start
+    controller.ready_condition.wait
+    supervisor.start
+    peer = supervisor.proxies.first
+    peer.wait_for_state!(:ready, timeout: config[:timeout])
+    expect(peer.tlc.set_cycle_time(plan: 1, cycle_time: 75, within: config[:timeout]).success?).to be == true
+    failure = peer.tlc.set_cycle_time(plan: 2, cycle_time: 30, within: config[:timeout])
+    expect(failure.failure?).to be == true
+    exchange = peer.request_status_and_collect!({ S0028: [:status] }, within: config[:timeout])
+    expect(exchange.collection.messages.last.attributes['sS'].first.values_at('s', 'q')).to be == [%w[01-75], 'recent']
+  ensure
+    supervisor.stop
+    controller&.stop
+  end
+
   it 'replays outage events to the same supervisor after reverse-role reconnects' do
     ip = '127.0.0.1'
     config[:site_settings].merge!('connection_role' => 'server', 'ip' => ip, 'port' => config[:port],

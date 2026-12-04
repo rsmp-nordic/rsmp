@@ -846,3 +846,4 @@ Initial release.
 - Repair direct supervisor connections and apply one-based input changes through the same path as TLC commands.
 - Preserve archive text and event times, format timestamps in UTC and release file logs when CLI fixtures exit.
 - Correct the site, concurrency and archive examples, CLI defaults and connection roles in the documentation.
+- Exercise negotiated TLC cycle-time commands, rejection and readback over reverse connections and validate historical alarm schemas directly.
