@@ -459,3 +459,7 @@ end
 ```
 
 A missing measurement has unknown quality for an individual detector and contributes `-1` in an aggregate report. Aggregate values follow configured detector order.
+
+### Simulated equipment restart
+
+M0004 restarts the running TLC, closes its connections, clears alarms and runs the startup sequence. The CLI keeps the controller's security codes, input settings, plan parameters and schedules in memory across this restart. Timed commands keep their original expiry, and M0004 runs once after its response is written. Starting a new CLI process loads fresh settings from the configuration file.

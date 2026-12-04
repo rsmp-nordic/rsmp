@@ -860,3 +860,4 @@ Initial release.
 - Report configured site Core versions and configuration filenames, and reject obsolete supervisor settings.
 - Support one primary and multiple secondary Core 3.2 supervisors with independent subscriptions and primary-only alarm delivery.
 - Allow opt-in simulated clock synchronization from legacy primary watchdogs while preserving Core 3.3 clock behavior.
+- Retain controller command state across simulated restarts while clearing alarms and re-running the startup sequence.

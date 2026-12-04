@@ -127,6 +127,7 @@ module RSMP
 
       def restart
         log 'Restarting TLC', level: :info
+        components.each_value { |component| component.alarms.clear }
         super
       end
     end

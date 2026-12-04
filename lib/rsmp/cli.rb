@@ -256,9 +256,9 @@ module RSMP
       logger = Logger.new(log_settings)
       Sync do |task|
         task.annotate 'cli'
+        site = site_class.new(site_settings: settings, logger: logger)
         loop do
-          site = site_class.new(site_settings: settings, logger: logger)
-          site.start
+          site.start(parent: task)
           termination = site.wait
           break unless termination&.success? && termination.value.reason == :restart
 
