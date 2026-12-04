@@ -4,6 +4,45 @@ require 'tmpdir'
 load File.expand_path('../../Rakefile', __dir__)
 
 describe 'schemas:update' do
+  def git(repo, *)
+    output, status = Open3.capture2e('git', '-C', repo, '-c', 'user.name=Schema Test',
+                                     '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', *)
+    raise output unless status.success?
+  end
+
+  it 'rejects a schema that refers to an absent sibling file' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'rsmp.json'), { 'allOf' => [{ '$ref' => 'missing.json#/status' }] }.to_json)
+      expect { verify_schema_files(dir, ['rsmp.json']) }.to raise_exception(RuntimeError, message: be =~ /missing.json/)
+    end
+  end
+
+  it 'refreshes from paths with spaces and retains the entire prior tree when a later version fails' do
+    Dir.mktmpdir do |work|
+      repo = File.join(work, 'upstream with spaces')
+      root = File.join(work, 'vendored schemas')
+      FileUtils.mkdir_p([File.join(repo, 'schema'), root])
+      git(repo, 'init', '-b', '3.1.2')
+      FileUtils.cp_r('schemas/core/3.1.2/.', File.join(repo, 'schema'))
+      git(repo, 'add', 'schema')
+      git(repo, 'commit', '-m', 'Core schema')
+      git(repo, 'checkout', '-b', '1.0.7')
+      FileUtils.cp('schemas/tlc/1.0.7/source/sxl.yaml', File.join(repo, 'schema/sxl.yaml'))
+      git(repo, 'add', 'schema/sxl.yaml')
+      git(repo, 'commit', '-m', 'TLC source')
+      refresh_schemas(root, repo, repo, core_versions: ['3.1.2'], tlc_versions: ['1.0.7'])
+      index = File.join(root, 'tlc/1.0.7/sxl_index.json')
+      expect(File.read(index)).to be == File.read('schemas/tlc/1.0.7/sxl_index.json')
+      marker = File.join(root, 'core/3.1.2/marker')
+      File.write(marker, 'original')
+      expect do
+        refresh_schemas(root, repo, repo, core_versions: ['3.1.2'], tlc_versions: %w[1.0.7 9.9.9])
+      end.to raise_exception(RuntimeError, message: be =~ /9\.9\.9/)
+      expect(File.read(marker)).to be == 'original'
+      expect(File.read(index)).to be == File.read('schemas/tlc/1.0.7/sxl_index.json')
+    end
+  end
+
   it 'retains the supported release baselines and refreshes every bundled version' do
     expect(RSMP::Schema.earliest_core_version).to be == '3.1.2'
     expect(RSMP::Schema.earliest_version(:tlc)).to be == '1.0.7'
