@@ -45,11 +45,6 @@ module RSMP
       run_connection_session(accepted: true) { start_handshake }
     end
 
-    def close(...)
-      prune_unbuffered_status_subscriptions
-      super
-    end
-
     # connect to the supervisor and initiate handshake supervisor
     def connect
       log "Connecting to supervisor at #{@ip}:#{@port}", level: :info
@@ -218,6 +213,14 @@ module RSMP
 
     def main
       @site.main
+    end
+
+    private
+
+    def release_connection
+      prune_unbuffered_status_subscriptions
+    ensure
+      super
     end
   end
 end

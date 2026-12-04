@@ -53,18 +53,16 @@ module RSMP
           return if session_id != @session_id || @session_closed
 
           @session_closed = true
-          log 'Closing connection', level: :warning
-          close_stream
-          close_socket
-          stop_reader
-          self.state = :disconnected
-          publish_connection_end(reason, failure, session_id)
-          stop_timer
+          begin
+            release_connection
+          ensure
+            publish_connection_end(reason, failure, session_id)
+          end
         end
 
         def stop_subtasks
-          stop_timer
-          stop_reader
+          stop_session_tasks
+        ensure
           clear
           super
         end
@@ -87,6 +85,7 @@ module RSMP
           @stream&.close
         ensure
           @stream = nil
+          @protocol = nil
         end
 
         def close_socket
@@ -97,6 +96,7 @@ module RSMP
 
         def stop_task
           close(reason: :local_stop)
+        ensure
           super
         end
 
@@ -136,6 +136,29 @@ module RSMP
         end
 
         private
+
+        def release_connection
+          begin
+            self.state = :disconnected
+            log 'Closing connection', level: :warning
+          ensure
+            close_transport
+          end
+        ensure
+          stop_session_tasks
+        end
+
+        def close_transport
+          close_stream
+        ensure
+          close_socket
+        end
+
+        def stop_session_tasks
+          stop_reader
+        ensure
+          stop_timer
+        end
 
         def handshake_timed_out(error)
           failure = Failure.new(code: :handshake_timeout, source: :timeout, message: error.message, cause: error)

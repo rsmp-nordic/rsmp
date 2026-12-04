@@ -380,14 +380,15 @@ describe RSMP::Proxy do
       %w[Request Response].each do |direction|
         it "rejects a #{direction} with a different SXL version" do
           connection = negotiating_proxy(direction, version)
+          sent = messages(connection)
           message = RSMP::Version.new(version_attributes.merge('SXL' => '1.2.1'))
 
           result = connection.process_packet(JSON.generate(message.attributes))
 
           expect(result.failure&.code).to be == :protocol_failure
           expect(connection.disconnected?).to be == true
-          expect(messages(connection).map { |item| item['type'] }).to be == ['MessageNotAck']
-          expect(messages(connection).last&.fetch('oMId')).to be == message.m_id
+          expect(sent.map { |item| item['type'] }).to be == ['MessageNotAck']
+          expect(sent.last&.fetch('oMId')).to be == message.m_id
         end
 
         it "validates a #{direction} using the selected legacy version and ignores newer fields" do
@@ -407,11 +408,12 @@ describe RSMP::Proxy do
             { 'siteId' => [{ 'sId' => 123 }] }, { 'SXL' => [] }, { 'SXL' => 'invalid' }
           ].each do |invalid|
             connection = negotiating_proxy(direction, version)
+            sent = messages(connection)
             message = RSMP::Version.new(version_attributes.merge(invalid))
             result = connection.process_packet(JSON.generate(message.attributes))
             expect(result.failure.code).to be == :protocol_failure
             expect(connection.disconnected?).to be == true
-            expect(messages(connection).last['type']).to be == 'MessageNotAck'
+            expect(sent.last['type']).to be == 'MessageNotAck'
           end
         end
 
@@ -1561,6 +1563,7 @@ describe RSMP::Proxy do
     it 'closes invalid Version responses and only rejects valid received message IDs' do
       [nil, 'invalid', RSMP::Message.make_m_id].each do |id|
         proxy = build_supervisor_proxy(site, core_version: core_version).tap(&:build_sxl_interfaces)
+        sent = messages(proxy)
         proxy.instance_variable_set(:@version_determined, false)
         proxy.instance_variable_set(:@session_closed, false)
         packet = version_response([]).attributes.merge('mId' => id, 'RSMP' => [])
@@ -1568,7 +1571,7 @@ describe RSMP::Proxy do
         expect(proxy.process_packet(JSON.generate(packet)).failure?).to be == true
         expect(proxy.disconnected?).to be == true
         expected = id && id != 'invalid' ? ['MessageNotAck'] : []
-        expect(messages(proxy).map { |message| message['type'] }).to be == expected
+        expect(sent.map { |message| message['type'] }).to be == expected
       end
     end
 

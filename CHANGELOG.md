@@ -793,3 +793,4 @@ Initial release.
 - Persist site event queues per supervisor and preserve FIFO order across interrupted replay and restarts.
 - Measure ACK deadlines from transmission and use monotonic time for watchdogs, subscriptions and timer scheduling.
 - Rebuild client connections and accept a fresh restart request when starting a stopped site again.
+- Finish closing transports and stopping session tasks even when cleanup or a disconnect observer raises.
