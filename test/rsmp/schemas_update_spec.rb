@@ -4,6 +4,15 @@ require 'tmpdir'
 load File.expand_path('../../Rakefile', __dir__)
 
 describe 'schemas:update' do
+  it 'retains the supported release baselines and refreshes every bundled version' do
+    expect(RSMP::Schema.earliest_core_version).to be == '3.1.2'
+    expect(RSMP::Schema.earliest_version(:tlc)).to be == '1.0.7'
+    expect(RSMP::Schema.core_versions).to be == CORE_VERSIONS
+    expect(RSMP::Schema.versions(:tlc)).to be == TLC_VERSIONS
+    expect(RSMP::Schema.schema?(:core, '3.1.1')).to be == false
+    %w[1.0.6 1.0.11 1.0.12].each { |version| expect(RSMP::Schema.schema?(:tlc, version)).to be == false }
+  end
+
   it 'refreshes the vendored TLC draft from its pinned revision and verifies the source bytes' do
     version = '1.3.0'
     source = File.binread("schemas/tlc/#{version}/source/sxl.yaml")

@@ -136,6 +136,15 @@ RN+SU0001     RN+SI0001     -->  f8c7  Received Version message for sites [RN+SI
 All messages sent and received are validated against the vendored RSMP JSON Schemas maintained in
 the RSMP Core and SXL source repositories.
 
+The test tools support RSMP Core from **3.1.2** and the TLC SXL from **1.0.7**. The gem bundles these versions:
+
+| Specification | Released versions | Draft snapshot |
+| --- | --- | --- |
+| RSMP Core | 3.1.2–3.1.5, 3.2.0–3.2.2 | 3.3.0 |
+| TLC SXL | 1.0.7–1.0.10, 1.0.13–1.0.15, 1.1.0, 1.2.0, 1.2.1 | 1.3.0 |
+
+TLC 1.0.11 and 1.0.12 were unreleased. Each bundled TLC version declares its minimum compatible Core version in its source YAML.
+
 Core and SXL schemas are selected with a flat map:
 
 ```ruby

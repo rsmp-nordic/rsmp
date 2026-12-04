@@ -828,3 +828,4 @@ Initial release.
 - Sample S0001 milliseconds at signal changes and report the disabled dynamic-band timeout accurately through S0034 and M0023.
 - Apply plan offsets and week-table commands and return unknown quality for unimplemented signal orders, output forcing and loop sensitivity.
 - Restore programmed selections when forcing ends and apply validated M0017 switching times atomically on the local weekly schedule.
+- Document and test the supported Core 3.1.2 and TLC 1.0.7 baselines and identify bundled draft snapshots.
