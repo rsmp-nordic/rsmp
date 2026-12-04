@@ -827,3 +827,4 @@ Initial release.
 - Report the active startup sequence in S0005 and preserve independent control modes when returning to normal operation.
 - Sample S0001 milliseconds at signal changes and report the disabled dynamic-band timeout accurately through S0034 and M0023.
 - Apply plan offsets and week-table commands and return unknown quality for unimplemented signal orders, output forcing and loop sensitivity.
+- Restore programmed selections when forcing ends and apply validated M0017 switching times atomically on the local weekly schedule.

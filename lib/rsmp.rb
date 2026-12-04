@@ -138,6 +138,7 @@ require_relative 'rsmp/tlc/detector_logic'
 RSMP::Schema.setup
 require_relative 'rsmp/tlc/signal_group'
 require_relative 'rsmp/tlc/signal_plan'
+require_relative 'rsmp/tlc/plan_schedule'
 require_relative 'rsmp/tlc/input_states'
 require_relative 'rsmp/tlc/signal_priority'
 require_relative 'rsmp/version'

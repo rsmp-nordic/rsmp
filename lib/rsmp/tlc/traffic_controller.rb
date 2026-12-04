@@ -33,7 +33,7 @@ module RSMP
         )
         @signal_groups = []
         @detector_logics = []
-        @plans = options[:signal_plans]
+        @plans = options[:signal_plans] || {}
         @num_traffic_situations = 1
         setup_inputs(options[:inputs])
         @startup_sequence = StartupSequence.new(options[:startup_sequence])
@@ -46,22 +46,22 @@ module RSMP
         end_startup_sequence
         @cycle_counter = 0
         @signal_change_millisecond = nil
-        @plan = 1
+        @plan = @plans.keys.min
         @plan_source = 'startup'
         @intersection = 0
         @intersection_source = 'startup'
         @emergency_routes = Set.new
         @last_emergency_route = nil
-        @traffic_situation = 0
+        @traffic_situation = 1
         @traffic_situation_source = 'startup'
-        @day_time_table = {}
-        @week_time_table = {}
+        @schedule = PlanSchedule.new(@plans)
         @time_int = nil
         @inputs.reset
         @signal_priorities = []
       end
 
       def timer(now)
+        select_programmed_plan(now) unless @plan_source == 'forced'
         move_cycle_counter(now)
         check_functional_position_timeout(now)
         @startup_sequence.advance(now)
