@@ -4,7 +4,7 @@ module RSMP
     class DetectorLogic < Component
       include Modules::CommandValidation
 
-      attr_writer :value, :traffic_measurements
+      attr_writer :value
 
       def initialize(node:, id:, type: nil, name: nil)
         super(node: node, id: id, type: type, name: name, grouped: false)
@@ -26,15 +26,49 @@ module RSMP
         forced? ? @forced_value : @value
       end
 
-      def measurement_status?(code)
-        Modules::TrafficData::DETECTOR_CODES.include?(code)
+      def get_status(code, name = nil, _options = {})
+        case code
+        when 'S0201', 'S0202', 'S0203', 'S0204'
+          send("handle_#{code.downcase}", code, name)
+        else
+          raise InvalidMessage, "unknown status code #{code}"
+        end
       end
 
-      def measure_status(code, name, from:, to:)
-        return [Clock.to_s(from), 'recent'] if name == 'starttime'
+      def handle_s0201(_status_code, status_name = nil, _options = {})
+        case status_name
+        when 'starttime'
+          TrafficControllerSite.make_status @node.clock.to_s
+        when 'vehicles'
+          TrafficControllerSite.make_status 0
+        end
+      end
 
-        value = @traffic_measurements&.call(code, name, from: from, to: to)
-        value.nil? ? [nil, 'unknown'] : [value, 'recent']
+      def handle_s0202(_status_code, status_name = nil, _options = {})
+        case status_name
+        when 'starttime'
+          TrafficControllerSite.make_status @node.clock.to_s
+        when 'speed'
+          TrafficControllerSite.make_status 0
+        end
+      end
+
+      def handle_s0203(_status_code, status_name = nil, _options = {})
+        case status_name
+        when 'starttime'
+          TrafficControllerSite.make_status @node.clock.to_s
+        when 'occupancy'
+          TrafficControllerSite.make_status 0
+        end
+      end
+
+      def handle_s0204(_status_code, status_name = nil, _options = {})
+        case status_name
+        when 'starttime'
+          TrafficControllerSite.make_status @node.clock.to_s
+        when 'P', 'PS', 'L', 'LS', 'B', 'SP', 'MC', 'C', 'F'
+          TrafficControllerSite.make_status 0
+        end
       end
 
       def handle_command(command_code, arg, _options = {})

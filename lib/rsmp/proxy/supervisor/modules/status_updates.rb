@@ -15,7 +15,6 @@ module RSMP
 
         def due_status_sample(component, code, name, subscription, now)
           return if subscription[:sending]
-          return measurement_sample(component, code, name, subscription) if subscription[:window_start]
 
           last = subscription[:last_sent_at]
           periodic = subscription[:interval].positive? && (!last || now - last >= subscription[:interval])
@@ -24,16 +23,6 @@ module RSMP
           item = fetch_status_value(component, { 'sCI' => code, 'n' => name }, subscription: true)
           return unless periodic || status_signature(item) != subscription[:last_sent]
 
-          StatusSample.new(item, subscription)
-        end
-
-        def measurement_sample(component, code, name, subscription)
-          start = subscription.fetch(:window_start)
-          finish = start + subscription.fetch(:interval)
-          return if clock.now < finish
-
-          value, quality = component.measure_status(code, name, from: start, to: finish)
-          item = { 'sCI' => code, 'n' => name, 's' => value, 'q' => quality }
           StatusSample.new(item, subscription)
         end
 
@@ -103,7 +92,6 @@ module RSMP
 
             sub[:last_sent] = status_signature(item)
             sub[:last_sent_at] = now
-            sub[:window_start] += sub[:interval] if sub[:window_start]
           end
         end
       end

@@ -448,18 +448,6 @@ M0014 replaces extension values for the bands declared in each plan’s `dynamic
 
 The simulator has no designated fallback plan for a lost supervisor connection. S0034 reports the disabled timeout (zero minutes). M0023 accepts zero and returns unknown quality for requests to enable the timeout.
 
-## TLC traffic measurements
-
-Subscribe to S0201–S0208 with a positive interval and send-on-change disabled. The first update covers the first complete, aligned window after subscription. Each detector accepts a callable that supplies a measurement for the half-open UTC interval from `from` up to `to`.
-
-```ruby
-site.find_component('D1').traffic_measurements = lambda do |code, name, from:, to:|
-  sample_counts.fetch([code, name, from, to], nil)
-end
-```
-
-A missing measurement has unknown quality for an individual detector and contributes `-1` in an aggregate report. Aggregate values follow configured detector order.
-
 ### Simulated equipment restart
 
 M0004 restarts the running TLC, closes its connections, clears alarms and runs the startup sequence. The CLI keeps the controller's security codes, input settings, plan parameters and schedules in memory across this restart. Timed commands keep their original expiry, and M0004 runs once after its response is written. Starting a new CLI process loads fresh settings from the configuration file.

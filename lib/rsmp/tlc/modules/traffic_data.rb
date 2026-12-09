@@ -1,25 +1,47 @@
 module RSMP
   module TLC
     module Modules
-      # Aggregate traffic measurements use detector order from the controller configuration.
+      # Traffic counting data collection for TLC
+      # Handles aggregate traffic counting status for all detectors
       module TrafficData
-        DETECTOR_CODES = %w[S0201 S0202 S0203 S0204].freeze
-        AGGREGATE_CODES = %w[S0205 S0206 S0207 S0208].freeze
-
-        def measurement_status?(code)
-          AGGREGATE_CODES.include?(code)
+        # S0205 - Traffic Counting: Number of vehicles (aggregate)
+        def handle_s0205(_status_code, status_name = nil, _options = {})
+          case status_name
+          when 'start'
+            TrafficControllerSite.make_status clock.to_s
+          when 'vehicles'
+            TrafficControllerSite.make_status 0
+          end
         end
 
-        def measure_status(code, name, from:, to:)
-          return [Clock.to_s(from), 'recent'] if name == 'start'
-          return [nil, 'unknown'] if @detector_logics.empty?
-
-          detector_code = DETECTOR_CODES.fetch(AGGREGATE_CODES.index(code))
-          values = @detector_logics.map do |detector|
-            value, quality = detector.measure_status(detector_code, name, from: from, to: to)
-            quality == 'recent' ? value : -1
+        # S0206 - Traffic Counting: Vehicle speed (aggregate)
+        def handle_s0206(_status_code, status_name = nil, _options = {})
+          case status_name
+          when 'start'
+            TrafficControllerSite.make_status clock.to_s
+          when 'speed'
+            TrafficControllerSite.make_status 0
           end
-          [values.join(','), 'recent']
+        end
+
+        # S0207 - Traffic Counting: Occupancy (aggregate)
+        def handle_s0207(_status_code, status_name = nil, _options = {})
+          case status_name
+          when 'start'
+            TrafficControllerSite.make_status clock.to_s
+          when 'occupancy'
+            TrafficControllerSite.make_status 0
+          end
+        end
+
+        # S0208 - Traffic Counting: Number of vehicles by classification (aggregate)
+        def handle_s0208(_status_code, status_name = nil, _options = {})
+          case status_name
+          when 'start'
+            TrafficControllerSite.make_status clock.to_s
+          when 'P', 'PS', 'L', 'LS', 'B', 'SP', 'MC', 'C', 'F'
+            TrafficControllerSite.make_status 0
+          end
         end
       end
     end

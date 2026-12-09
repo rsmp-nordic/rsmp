@@ -80,19 +80,15 @@ module RSMP
           id = message.attributes['cId']
           component = @site.find_component(id, build: !modern)
           samples = initial_status_samples(component, id, message.attributes['sS'])
-          return acknowledge(message) if samples.empty?
 
           deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
         end
 
         alias process_status_subcribe process_status_subscribe
 
-        def initial_status_samples(component, id, items)
-          measurements, args = items.partition { |item| component&.measurement_status?(item['sCI']) }
+        def initial_status_samples(component, id, args)
           values = component ? fetch_status_values(component, args, subscription: true) : build_undefined_statuses(args)
           subscriptions = @status_subscriptions.fetch(id, {}).transform_values(&:dup)
-          started_at = clock.now
-          measurements.each { |item| subscribe_measurement(subscriptions, item, started_at) }
           samples = values.map { |value| subscribe_status_item(subscriptions, value, core_3_3_0_or_newer?) }
           store_status_subscriptions(id, subscriptions)
           samples
@@ -104,17 +100,6 @@ module RSMP
           else
             @status_subscriptions[id] = subscriptions
           end
-        end
-
-        def subscribe_measurement(subscriptions, item, started_at)
-          interval = Rational(item['uRt'], exception: false)
-          raise MessageRejected, 'Measurement interval must be positive' unless interval&.positive?
-
-          names = (subscriptions[item['sCI']] ||= {})
-          return if names.dig(item['n'], :interval) == interval
-
-          start = (started_at.to_r / interval).ceil * interval
-          names[item['n']] = { interval: interval, window_start: Time.at(start).utc }
         end
 
         def subscribe_status_item(subs, value, modern)
