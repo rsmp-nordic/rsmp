@@ -83,8 +83,8 @@ module RSMP
         end
 
         def process_status_response(message)
-          component = find_component message.attribute('cId')
-          component.store_status message
+          component = component_for_response(message, 'sS', 'q' => 'undefined', 's' => nil)
+          component&.store_status(message)
           log "Received #{message.type}", message: message, level: :log
           acknowledge message
         end

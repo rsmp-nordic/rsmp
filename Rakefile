@@ -52,26 +52,6 @@ def normalize_alarm_acknowledgement_schema(directory)
   File.write(path, "#{JSON.pretty_generate(schema)}\n")
 end
 
-def normalize_sxl_code_definitions(directory)
-  path = File.join(directory, 'definitions.json')
-  schema = JSON.parse(File.read(path))
-  pattern = '^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*$'
-  changed = false
-  { 'command_code' => '^M', 'status_code' => '^S', 'alarm_code' => '^A' }.each_pair do |key, legacy_pattern|
-    constraint = schema.dig(key, 'allOf')&.find { |entry| entry['pattern'] == legacy_pattern }
-    next unless constraint
-
-    constraint['pattern'] = pattern
-    changed = true
-  end
-  File.write(path, "#{JSON.pretty_generate(schema)}\n") if changed
-end
-
-def normalize_core_schema(directory, version)
-  normalize_alarm_acknowledgement_schema(directory)
-  normalize_sxl_code_definitions(directory) if version == '3.3.0'
-end
-
 def stage_core_schema(root, repo, version)
   target = File.join(root, 'core', version)
   FileUtils.rm_rf(target)
@@ -80,7 +60,7 @@ def stage_core_schema(root, repo, version)
   statuses = Open3.pipeline(archive, ['tar', '-xf', '-', '-C', target])
   raise "Could not extract Core #{version} from #{repo}" unless statuses.all?(&:success?)
 
-  normalize_core_schema(target, version)
+  normalize_alarm_acknowledgement_schema(target) if Gem::Version.new(version) < Gem::Version.new('3.3.0')
   verify_schema_files(target, %w[rsmp.json core.json definitions.json])
 end
 

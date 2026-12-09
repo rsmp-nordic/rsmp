@@ -69,18 +69,26 @@ describe 'schemas:update' do
     expect { tlc_source('upstream', version) }.to raise_exception(RuntimeError, message: be =~ /pinned digest/)
   end
 
-  it 'allows qualified Core 3.3 codes while preserving unrelated schema constraints' do
-    Dir.mktmpdir do |dir|
-      path = File.join(dir, 'definitions.json')
-      original = { 'status_code' => { 'allOf' => [{ 'pattern' => '^S' }, { 'type' => 'string' }] } }
-      File.write(path, original.to_json)
-      normalize_sxl_code_definitions(dir)
-      output = File.read(path)
-      pattern, type = JSON.parse(output).dig('status_code', 'allOf')
-      expect(Regexp.new(pattern.fetch('pattern')).match?('road/plan/current')).to be == true
-      expect(type).to be == { 'type' => 'string' }
-      normalize_sxl_code_definitions(dir)
-      expect(File.read(path)).to be == output
+  it 'imports Core 3.3 schemas byte for byte from the source branch' do
+    Dir.mktmpdir do |work|
+      repo = File.join(work, 'upstream')
+      source = File.join(repo, 'schema')
+      FileUtils.mkdir_p(source)
+      git(repo, 'init', '-b', '3.3.0')
+      files = {
+        'rsmp.json' => '{}',
+        'core.json' => '{}',
+        'alarm_acknowledge.json' => '{"required":["aTs"]}',
+        'definitions.json' => '{"status_code":{"allOf":[{"pattern":"^S"}]}}'
+      }
+      files.each { |name, contents| File.binwrite(File.join(source, name), contents) }
+      git(repo, 'add', 'schema')
+      git(repo, 'commit', '-m', 'Core schema')
+
+      stage_core_schema(work, repo, '3.3.0')
+      files.each do |name, contents|
+        expect(File.binread(File.join(work, 'core', '3.3.0', name))).to be == contents
+      end
     end
   end
 

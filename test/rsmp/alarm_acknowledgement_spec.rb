@@ -16,7 +16,7 @@ describe 'Alarm acknowledgement exchange' do
       request = supervisor.send_alarm_acknowledgement!('C1', 'A0001')
       wire = messages(supervisor).last
       expect(request).to be_a(RSMP::AlarmAcknowledge)
-      expect(wire.keys & %w[ack aS sS aTs]).to be == []
+      expect(wire.keys & %w[ack aS sS aTs cat pri rvs]).to be == []
       expect(equipment.process_packet(wire.to_json).success?).to be == true
       ack, report = messages(equipment)
       expect(ack.values_at('type', 'oMId')).to be == ['MessageAck', request.m_id]
@@ -27,7 +27,8 @@ describe 'Alarm acknowledgement exchange' do
 
       schemas = { core: version, tlc: '1.0.7' }
       expect(RSMP::Schema.validate(report.except('aTs'), schemas).invalid?).to be == true
-      expect(RSMP::Schema.validate(wire.merge('aTs' => report.fetch('aTs')), schemas).valid?).to be == true
+      timestamped_request = wire.merge('aTs' => report.fetch('aTs'))
+      expect(RSMP::Schema.validate(timestamped_request, schemas).valid?).to be == (version != '3.3.0')
       expect(RSMP::Schema.validate(wire.merge('aTs' => 'bad'), schemas).invalid?).to be == true
     end
   end

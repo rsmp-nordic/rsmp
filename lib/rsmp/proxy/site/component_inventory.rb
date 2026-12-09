@@ -57,5 +57,23 @@ module RSMP
 
       ComponentProxy
     end
+
+    private
+
+    def component_for_response(message, list, undefined_fields)
+      id = message.attribute('cId')
+      if @component_list_received && !@components.key?(id)
+        items = message.attribute(list)
+        return if undefined_response_items?(items, undefined_fields)
+      end
+
+      find_component(id)
+    end
+
+    def undefined_response_items?(items, fields)
+      return false unless items.is_a?(Array) && !items.empty?
+
+      items.all? { |item| item.is_a?(Hash) && item >= fields }
+    end
   end
 end

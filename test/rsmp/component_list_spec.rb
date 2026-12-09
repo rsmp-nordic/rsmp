@@ -92,6 +92,42 @@ describe 'Component lists' do
       expect(peer.components.fetch('C2').statuses.dig('S0014', 'status', 's').to_i).to be == 1
     end
 
+    with 'responses for an unlisted component' do
+      let(:peer) { inventory_peer }
+      before { peer.process_component_list(listed(%w[a])) }
+      after { expect(peer.components.keys).to be == %w[a] }
+
+      def check_reply(message, accepted:)
+        result = peer.process_packet(message.attributes.to_json)
+        expect(result.success?).to be == accepted
+        reply_type = accepted ? 'MessageAck' : 'MessageNotAck'
+        expect(messages(peer).last.values_at('type', 'oMId')).to be == [reply_type, message.m_id]
+      end
+
+      it 'accepts only status responses whose items all report the component as undefined' do
+        missing = { 'sCI' => 'S0014', 'n' => 'status', 'q' => 'undefined', 's' => nil }
+        attributes = { 'cId' => 'b', 'sTs' => RSMP::Clock.to_s }
+        check_reply(RSMP::StatusResponse.new(attributes.merge('sS' => [missing])), accepted: true)
+        other_items = [missing.merge('q' => 'recent', 's' => '1'), missing.merge('q' => 'unknown'),
+                       missing.merge('s' => '1'), missing.except('s')]
+        other_items.each do |other|
+          check_reply(RSMP::StatusResponse.new(attributes.merge('sS' => [missing, other])), accepted: false)
+        end
+        check_reply(RSMP::StatusUpdate.new(attributes.merge('sS' => [missing])), accepted: false)
+      end
+
+      it 'accepts only command responses whose items all report the component as undefined' do
+        missing = { 'cCI' => 'M0019', 'n' => 'inputValue', 'age' => 'undefined', 'v' => nil }
+        attributes = { 'cId' => 'b', 'cTS' => RSMP::Clock.to_s }
+        check_reply(RSMP::CommandResponse.new(attributes.merge('rvs' => [missing])), accepted: true)
+        other_items = [missing.merge('age' => 'recent', 'v' => 'True'), missing.merge('age' => 'unknown'),
+                       missing.merge('v' => 'True'), missing.except('v')]
+        other_items.each do |other|
+          check_reply(RSMP::CommandResponse.new(attributes.merge('rvs' => [missing, other])), accepted: false)
+        end
+      end
+    end
+
     it 'keeps received component ordering and state across list updates' do
       proxy = build_site_proxy(core_version: core_version)
       proxy.instance_variable_set(:@site_settings, {})

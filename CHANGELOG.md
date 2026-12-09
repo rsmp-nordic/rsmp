@@ -864,3 +864,6 @@ Initial release.
 - Encode unavailable status readings as empty strings on Core 3.1.2 and expose them as nil to Ruby callers.
 - Report an active S0006 emergency stage or the inactive value supported by the negotiated TLC version.
 - Preserve unavailable readings when replaying buffered statuses across Core versions.
+- Refresh Core 3.3.0 schemas for alarm requests, site reports and qualified identifiers.
+- Import Core 3.3.0 schemas verbatim from the source branch.
+- Accept undefined status and command replies for unlisted Core 3.3 components without adding them to the inventory.
