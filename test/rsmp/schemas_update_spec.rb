@@ -31,6 +31,7 @@ describe 'schemas:update' do
       git(repo, 'add', 'schema/sxl.yaml')
       git(repo, 'commit', '-m', 'TLC source')
       refresh_schemas(root, repo, repo, core_versions: ['3.1.2'], tlc_versions: ['1.0.7'])
+      expect(File.binread(File.join(root, 'tlc/1.0.7/source/sxl.yaml'))).to be == File.binread('schemas/tlc/1.0.7/source/sxl.yaml')
       index = File.join(root, 'tlc/1.0.7/sxl_index.json')
       expect(File.read(index)).to be == File.read('schemas/tlc/1.0.7/sxl_index.json')
       marker = File.join(root, 'core/3.1.2/marker')

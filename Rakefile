@@ -17,7 +17,7 @@ CORE_VERSIONS = %w[3.1.2 3.1.3 3.1.4 3.1.5 3.2.0 3.2.1 3.2.2 3.3.0].freeze
 TLC_VERSIONS  = %w[1.0.7 1.0.8 1.0.9 1.0.10 1.0.13 1.0.14 1.0.15 1.1.0 1.2.0 1.2.1 1.3.0].freeze
 
 def git_show!(repo_path, ref)
-  output, status = Open3.capture2e('git', '-C', repo_path, 'show', ref)
+  output, status = Open3.capture2e('git', '-C', repo_path, 'show', ref, binmode: true)
   raise "Could not read #{ref} from #{repo_path}:\n#{output}" unless status.success?
 
   output
@@ -69,7 +69,7 @@ def stage_tlc_schema(root, repo, version)
   FileUtils.rm_rf(target)
   source = File.join(target, 'source', 'sxl.yaml')
   FileUtils.mkdir_p(File.dirname(source))
-  File.write(source, tlc_source(repo, version))
+  File.binwrite(source, tlc_source(repo, version))
   require_minimum_core_version!(source)
   sxl = RSMP::Convert::Import::YAML.read(source)
   RSMP::Convert::Export::JSONSchema.write(sxl, target, core_root: File.join(root, 'core'))

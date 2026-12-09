@@ -866,3 +866,4 @@ Initial release.
 - Refresh Core 3.3.0 schemas for alarm requests, site reports and qualified identifiers.
 - Import Core 3.3.0 schemas verbatim from the source branch.
 - Accept undefined status and command replies for unlisted Core 3.3 components without adding them to the inventory.
+- Preserve the exact TLC source bytes during schema imports and Windows checkouts.
