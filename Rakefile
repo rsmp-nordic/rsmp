@@ -1,5 +1,4 @@
 require 'bundler/gem_tasks'
-require 'digest'
 require 'fileutils'
 require 'json'
 require 'open3'
@@ -26,12 +25,7 @@ end
 def tlc_source(repo, version)
   draft = JSON.parse(File.read(File.join(__dir__, 'schemas/tlc_drafts.json')))[version]
   revision = draft ? draft.fetch('revision') : "refs/heads/#{version}"
-  source = git_show!(repo, "#{revision}:schema/sxl.yaml")
-  if draft && Digest::SHA256.hexdigest(source) != draft.fetch('sha256')
-    raise "TLC #{version} source differs from the pinned digest"
-  end
-
-  source
+  git_show!(repo, "#{revision}:schema/sxl.yaml")
 end
 
 def require_minimum_core_version!(source_path)

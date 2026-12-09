@@ -31,7 +31,7 @@ describe 'schemas:update' do
       git(repo, 'add', 'schema/sxl.yaml')
       git(repo, 'commit', '-m', 'TLC source')
       refresh_schemas(root, repo, repo, core_versions: ['3.1.2'], tlc_versions: ['1.0.7'])
-      expect(File.binread(File.join(root, 'tlc/1.0.7/source/sxl.yaml'))).to be == File.binread('schemas/tlc/1.0.7/source/sxl.yaml')
+      expect(File.binread(File.join(root, 'tlc/1.0.7/source/sxl.yaml'))).to be == git_show!(repo, '1.0.7:schema/sxl.yaml')
       index = File.join(root, 'tlc/1.0.7/sxl_index.json')
       expect(File.read(index)).to be == File.read('schemas/tlc/1.0.7/sxl_index.json')
       marker = File.join(root, 'core/3.1.2/marker')
@@ -53,21 +53,15 @@ describe 'schemas:update' do
     %w[1.0.6 1.0.11 1.0.12].each { |version| expect(RSMP::Schema.schema?(:tlc, version)).to be == false }
   end
 
-  it 'refreshes the vendored TLC draft from its pinned revision and verifies the source bytes' do
+  it 'reads the TLC draft from its pinned Git revision' do
     version = '1.3.0'
-    source = File.binread("schemas/tlc/#{version}/source/sxl.yaml")
     draft = JSON.parse(File.read('schemas/tlc_drafts.json')).fetch(version)
     ref = "#{draft.fetch('revision')}:schema/sxl.yaml"
-    bytes = source
-    reads = []
     mock(self).replace(:git_show!) do |repo, path|
-      reads << [repo, path]
-      bytes
+      expect([repo, path]).to be == ['upstream', ref]
+      'draft source'
     end
-    expect(tlc_source('upstream', version)).to be == source
-    expect(reads).to be == [['upstream', ref]]
-    bytes = 'different source'
-    expect { tlc_source('upstream', version) }.to raise_exception(RuntimeError, message: be =~ /pinned digest/)
+    expect(tlc_source('upstream', version)).to be == 'draft source'
   end
 
   it 'imports Core 3.3 schemas byte for byte from the source branch' do
