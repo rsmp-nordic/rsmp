@@ -65,7 +65,7 @@ module RSMP
         select_programmed_plan(now) unless @plan_source == 'forced'
         move_cycle_counter(now)
         check_functional_position_timeout(now)
-        @startup_sequence.advance(now)
+        @startup_sequence.advance
         update_signal_groups(now)
         @signal_priorities.each(&:timer)
         prune_priorities

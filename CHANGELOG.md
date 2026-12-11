@@ -875,3 +875,4 @@ Initial release.
 - Run the README examples as standalone Ruby files and check their published code blocks in CI.
 - Move the `schemas:update` task into `rakelib/schemas.rake`.
 - Send periodic status updates when their monotonic deadline is reached, including at fractional intervals.
+- Use a monotonic clock for the TLC startup sequence so clock adjustments cannot interrupt it.

@@ -11,6 +11,8 @@ describe RSMP::TLC::TrafficController do
   it 'reports the active startup sequence and preserves fixed-time control when returning to normal' do
     site = site_with_cycle(1)
     controller = site.main
+    elapsed = 0.0
+    mock(Async::Clock).replace(:now) { elapsed }
     now = site.clock.now
     controller.set_fixed_time_control(true, source: 'forced')
     controller.switch_functional_position('Dark', source: 'forced')
@@ -22,7 +24,11 @@ describe RSMP::TLC::TrafficController do
     expect(controller.get_status('S0005', 'statusByIntersection').first).to be == [{ 'intersection' => '1', 'startup' => true }]
     expect(controller.get_status('S0009', 'status')).to be == [true, 'recent']
     expect(site.find_component('G1').state).to be == 'e'
-    site.timer(now + 4)
+    elapsed += 2
+    site.timer(now + 3600)
+    expect(site.find_component('G1').state).to be == 'f'
+    elapsed += 2
+    site.timer(now - 3600)
     expect(controller.get_status('S0005', 'status')).to be == [false, 'recent']
     expect(site.find_component('G1').state).to be == 'a'
   end
@@ -33,12 +39,15 @@ describe RSMP::TLC::TrafficController do
       controller = site.main
       now = Time.utc(2025)
       mock(site.clock).replace(:now) { now }
+      elapsed = 0.0
+      mock(Async::Clock).replace(:now) { elapsed }
       controller.initiate_startup_sequence
       site.timer(now)
       site.timer(now + 0.1)
       expect(site.find_component('G1').state).to be == 'e'
       controller.handle_m0022('type' => 'new', 'requestId' => 'p1', 'signalGroupId' => 'G1')
       now += 5
+      elapsed += 5
       site.timer(now)
       expect(controller.cycle_counter).to be == 0
       expect(controller.startup_sequence.active?).to be == false
