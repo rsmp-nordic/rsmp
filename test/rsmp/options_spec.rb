@@ -86,9 +86,15 @@ describe RSMP::Options do
       options = RSMP::Site::Options.new({})
 
       expect(options.to_h['message_buffer']).to be == {
+        'persistent' => false,
         'max_messages' => 10_000,
         'statuses' => true
       }
+    end
+
+    it 'requires a boolean to enable message buffer persistence' do
+      expect { RSMP::Site::Options.new('message_buffer' => { 'persistent' => 'false' }) }
+        .to raise_exception(RSMP::ConfigurationError, message: be =~ /persistent/)
     end
 
     it 'validates message buffer status selectors' do

@@ -3,7 +3,7 @@ require 'fileutils'
 require 'sqlite3'
 
 module RSMP
-  # A durable FIFO owned by one simulated site and supervisor pair.
+  # A FIFO owned by one simulated site and supervisor pair.
   class OutgoingBuffer
     include Enumerable
 

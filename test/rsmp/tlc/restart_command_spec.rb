@@ -46,8 +46,7 @@ describe 'TLC restart commands' do
   it 'retains a changed security code and cycle time through a CLI equipment restart' do
     settings = { 'site_id' => 'TLC1', 'core_version' => '3.3.0', 'sxls' => { 'tlc' => '1.3.0' },
                  'security_codes' => { '2' => '4321' }, 'signal_plans' => { '1' => { 'cycle_time' => 60 } },
-                 'supervisors' => [{ 'ip' => '127.0.0.1', 'port' => listener_port }],
-                 'message_buffer' => { 'directory' => ':memory:' } }
+                 'supervisors' => [{ 'ip' => '127.0.0.1', 'port' => listener_port }] }
     remote = { 'components' => { 'main' => { 'C1' => {} } }, 'security_codes' => { '2' => '4321' } }
     supervisor = RSMP::Supervisor.new(supervisor_settings: { 'sites' => { 'TLC1' => remote } },
                                       log_settings: { 'active' => false }, listen_endpoint: listener)

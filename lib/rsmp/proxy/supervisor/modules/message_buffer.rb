@@ -6,8 +6,7 @@ module RSMP
         def initialize_message_buffer
           endpoint = @site.server_role? ? [@ip] : [@ip, @port]
           endpoint = [{ 'peer' => @peer_key }] if @peer_key
-          directory = message_buffer_settings.fetch('directory') { OutgoingBuffer.default_directory }
-          @message_buffer = OutgoingBuffer.new(directory: directory, peer: [@site.site_id, *endpoint],
+          @message_buffer = OutgoingBuffer.new(directory: message_buffer_directory, peer: [@site.site_id, *endpoint],
                                                limit: message_buffer_max_messages)
           @replay_finished = Async::Notification.new
         end
@@ -33,6 +32,12 @@ module RSMP
 
         def message_buffer_settings
           @site_settings['message_buffer'] || {}
+        end
+
+        def message_buffer_directory
+          return ':memory:' unless message_buffer_settings['persistent']
+
+          message_buffer_settings.fetch('directory') { OutgoingBuffer.default_directory }
         end
 
         def message_buffer_max_messages

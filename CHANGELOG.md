@@ -868,3 +868,4 @@ Initial release.
 - Accept undefined status and command replies for unlisted Core 3.3 components without adding them to the inventory.
 - Preserve the upstream TLC source bytes during schema imports.
 - Drop the separate TLC draft checksum and use Git's default checkout behavior for vendored YAML.
+- Keep outgoing queues in memory by default and enable on-disk SQLite queues with `message_buffer.persistent: true`.
