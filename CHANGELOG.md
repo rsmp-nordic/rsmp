@@ -869,3 +869,4 @@ Initial release.
 - Preserve the upstream TLC source bytes during schema imports.
 - Drop the separate TLC draft checksum and use Git's default checkout behavior for vendored YAML.
 - Keep outgoing queues in memory by default and enable on-disk SQLite queues with `message_buffer.persistent: true`.
+- Use the upstream TLC 1.3.0 definition of the optional M0008 duration argument.
