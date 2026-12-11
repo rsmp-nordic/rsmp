@@ -10,23 +10,23 @@
     "S0001" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "basecyclecounter" : "integer_as_string",
-        "cyclecounter" : "integer_as_string",
-        "millisecond" : "integer_as_string",
+        "basecyclecounter" : "integer",
+        "cyclecounter" : "integer",
+        "millisecond" : "integer",
         "signalgroupstatus" : "string",
-        "stage" : "integer_as_string"
+        "stage" : "integer"
       }
     },
     "S0002" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "detectorlogicstatus" : "string_list_as_string"
+        "detectorlogicstatus" : "string"
       }
     },
     "S0003" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "inputstatus" : "string_list_as_string"
+        "inputstatus" : "string"
       }
     },
     "S0004" : {
@@ -38,14 +38,14 @@
     "S0005" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "boolean_as_string",
+        "status" : "boolean",
         "statusByIntersection" : {
           "type" : "array",
           "elements" : {
             "type" : "object",
             "properties" : {
-              "intersection" : "integer_as_string",
-              "startup" : "boolean_as_string"
+              "intersection" : "integer",
+              "startup" : "boolean"
             }
           }
         }
@@ -54,102 +54,174 @@
     "S0006" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "emergencystage" : "integer_as_string",
-        "status" : "boolean_as_string"
+        "emergencystage" : "integer",
+        "status" : "boolean"
       }
     },
     "S0007" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "boolean_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "boolean"
+        }
       }
     },
     "S0008" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "boolean_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "boolean"
+        }
       }
     },
     "S0009" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "boolean_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "boolean"
+        }
       }
     },
     "S0010" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "boolean_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "boolean"
+        }
       }
     },
     "S0011" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "boolean_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "boolean"
+        }
       }
     },
     "S0012" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "boolean_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "boolean"
+        }
       }
     },
     "S0013" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "status" : "integer_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "integer"
+        }
       }
     },
     "S0014" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "source" : "string_list_as_string",
-        "status" : "integer_as_string"
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : "integer"
       }
     },
     "S0015" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "source" : "string_list_as_string",
-        "status" : "integer_as_string"
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : "integer"
       }
     },
     "S0016" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "number" : "integer_as_string"
+        "number" : "integer"
       }
     },
     "S0017" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "number" : "integer_as_string"
+        "number" : "integer"
       }
     },
     "S0019" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "number" : "integer_as_string"
+        "number" : "integer"
       }
     },
     "S0020" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "controlmode" : "string_list_as_string",
-        "intersection" : "integer_list_as_string"
+        "controlmode" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        }
       }
     },
     "S0021" : {
@@ -161,26 +233,35 @@
     "S0022" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "integer_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "integer"
+        }
       }
     },
     "S0023" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0024" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0025" : {
       "component" : "Signal group",
       "required" : {
-        "ToGConfidence" : "integer_as_string",
-        "ToRConfidence" : "integer_as_string",
+        "ToGConfidence" : "integer",
+        "ToRConfidence" : "integer",
         "likelyToGEstimate" : "timestamp",
         "likelyToREstimate" : "timestamp",
         "maxToGEstimate" : "timestamp",
@@ -192,19 +273,28 @@
     "S0026" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0027" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0028" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0029" : {
@@ -222,15 +312,27 @@
     "S0031" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0032" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "intersection" : "integer_list_as_string",
-        "source" : "string_list_as_string",
-        "status" : "string_list_as_string"
+        "intersection" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "source" : {
+          "type" : "array",
+          "elements" : "string"
+        },
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0033" : {
@@ -244,8 +346,8 @@
               "r" : "string",
               "t" : "timestamp",
               "s" : "string",
-              "e" : "integer_as_string",
-              "d" : "integer_as_string"
+              "e" : "integer",
+              "d" : "integer"
             }
           }
         }
@@ -254,7 +356,7 @@
     "S0034" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "integer_as_string"
+        "status" : "integer"
       }
     },
     "S0035" : {
@@ -265,7 +367,7 @@
           "elements" : {
             "type" : "object",
             "properties" : {
-              "id" : "integer_as_string"
+              "id" : "integer"
             }
           }
         }
@@ -274,13 +376,13 @@
     "S0091" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "user" : "integer_as_string"
+        "user" : "integer"
       }
     },
     "S0092" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "user" : "integer_as_string"
+        "user" : "integer"
       }
     },
     "S0095" : {
@@ -292,12 +394,12 @@
     "S0096" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "day" : "integer_as_string",
-        "hour" : "integer_as_string",
-        "minute" : "integer_as_string",
-        "month" : "integer_as_string",
-        "second" : "integer_as_string",
-        "year" : "integer_as_string"
+        "day" : "integer",
+        "hour" : "integer",
+        "minute" : "integer",
+        "month" : "integer",
+        "second" : "integer",
+        "year" : "integer"
       }
     },
     "S0097" : {
@@ -312,42 +414,45 @@
       "required" : {
         "config" : "base64",
         "timestamp" : "timestamp",
-        "version" : "string_list_as_string"
+        "version" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "S0201" : {
       "component" : "Detector logic",
       "required" : {
         "starttime" : "timestamp",
-        "vehicles" : "integer_as_string"
+        "vehicles" : "integer"
       }
     },
     "S0202" : {
       "component" : "Detector logic",
       "required" : {
-        "speed" : "integer_as_string",
+        "speed" : "integer",
         "starttime" : "timestamp"
       }
     },
     "S0203" : {
       "component" : "Detector logic",
       "required" : {
-        "occupancy" : "integer_as_string",
+        "occupancy" : "integer",
         "starttime" : "timestamp"
       }
     },
     "S0204" : {
       "component" : "Detector logic",
       "required" : {
-        "B" : "integer_as_string",
-        "C" : "integer_as_string",
-        "F" : "integer_as_string",
-        "L" : "integer_as_string",
-        "LS" : "integer_as_string",
-        "MC" : "integer_as_string",
-        "P" : "integer_as_string",
-        "PS" : "integer_as_string",
-        "SP" : "integer_as_string",
+        "B" : "integer",
+        "C" : "integer",
+        "F" : "integer",
+        "L" : "integer",
+        "LS" : "integer",
+        "MC" : "integer",
+        "P" : "integer",
+        "PS" : "integer",
+        "SP" : "integer",
         "starttime" : "timestamp"
       }
     },
@@ -355,35 +460,71 @@
       "component" : "Traffic Light Controller",
       "required" : {
         "start" : "timestamp",
-        "vehicles" : "integer_list_as_string"
+        "vehicles" : {
+          "type" : "array",
+          "elements" : "integer"
+        }
       }
     },
     "S0206" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "speed" : "integer_list_as_string",
+        "speed" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
         "start" : "timestamp"
       }
     },
     "S0207" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "occupancy" : "integer_list_as_string",
+        "occupancy" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
         "start" : "timestamp"
       }
     },
     "S0208" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "B" : "integer_list_as_string",
-        "C" : "integer_list_as_string",
-        "F" : "integer_list_as_string",
-        "L" : "integer_list_as_string",
-        "LS" : "integer_list_as_string",
-        "MC" : "integer_list_as_string",
-        "P" : "integer_list_as_string",
-        "PS" : "integer_list_as_string",
-        "SP" : "integer_list_as_string",
+        "B" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "C" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "F" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "L" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "LS" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "MC" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "P" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "PS" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
+        "SP" : {
+          "type" : "array",
+          "elements" : "integer"
+        },
         "start" : "timestamp"
       }
     }
@@ -396,156 +537,190 @@
         "status" : "string"
       },
       "optional" : {
-        "intersection" : "integer_as_string",
-        "timeout" : "integer_as_string"
+        "intersection" : "integer",
+        "timeout" : "integer"
       }
     },
     "M0002" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "boolean_as_string",
-        "timeplan" : "integer_as_string"
+        "status" : "boolean",
+        "timeplan" : "integer"
       }
     },
     "M0003" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "boolean_as_string",
-        "traficsituation" : "integer_as_string"
+        "status" : "boolean",
+        "traficsituation" : "integer"
       }
     },
     "M0004" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0005" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "emergencyroute" : "integer_as_string",
+        "emergencyroute" : "integer",
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0006" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "input" : "integer_as_string",
+        "input" : "integer",
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0007" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0008" : {
       "component" : "Detector logic",
       "required" : {
-        "mode" : "boolean_as_string",
+        "mode" : "boolean",
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       },
       "optional" : {
-        "duration" : "integer_as_string"
+        "duration" : "integer"
       }
     },
     "M0010" : {
       "component" : "Signal group",
       "required" : {
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0011" : {
       "component" : "Signal group",
       "required" : {
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0012" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : {
+            "type" : "array",
+            "elements" : {},
+            "prefixItems" : [
+              "integer",
+              "integer",
+              "integer"
+            ]
+          }
+        }
       }
     },
     "M0013" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : {
+            "type" : "array",
+            "elements" : {},
+            "prefixItems" : [
+              "integer",
+              "integer",
+              "integer"
+            ]
+          }
+        }
       }
     },
     "M0014" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "plan" : "integer_as_string",
+        "plan" : "integer",
         "securityCode" : "string",
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "M0015" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "plan" : "integer_as_string",
+        "plan" : "integer",
         "securityCode" : "string",
-        "status" : "integer_as_string"
+        "status" : "integer"
       }
     },
     "M0016" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "M0017" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "M0018" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "plan" : "integer_as_string",
+        "plan" : "integer",
         "securityCode" : "string",
-        "status" : "integer_as_string"
+        "status" : "integer"
       }
     },
     "M0019" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "input" : "integer_as_string",
-        "inputValue" : "boolean_as_string",
+        "input" : "integer",
+        "inputValue" : "boolean",
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0020" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "output" : "integer_as_string",
-        "outputValue" : "boolean_as_string",
+        "output" : "integer",
+        "outputValue" : "boolean",
         "securityCode" : "string",
-        "status" : "boolean_as_string"
+        "status" : "boolean"
       }
     },
     "M0021" : {
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "string_list_as_string"
+        "status" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "M0022" : {
@@ -555,14 +730,14 @@
         "type" : "string"
       },
       "optional" : {
-        "approachId" : "integer_as_string",
-        "connectionId" : "integer_as_string",
-        "eta" : "integer_as_string",
-        "inputId" : "integer_as_string",
-        "laneInId" : "integer_as_string",
-        "laneOutId" : "integer_as_string",
-        "level" : "integer_as_string",
-        "priorityId" : "integer_as_string",
+        "approachId" : "integer",
+        "connectionId" : "integer",
+        "eta" : "integer",
+        "inputId" : "integer",
+        "laneInId" : "integer",
+        "laneOutId" : "integer",
+        "level" : "integer",
+        "priorityId" : "integer",
         "signalGroupId" : "string",
         "vehicleType" : "string"
       }
@@ -571,7 +746,7 @@
       "component" : "Traffic Light Controller",
       "required" : {
         "securityCode" : "string",
-        "status" : "integer_as_string"
+        "status" : "integer"
       }
     },
     "M0024" : {
@@ -591,13 +766,13 @@
     "M0104" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "day" : "integer_as_string",
-        "hour" : "integer_as_string",
-        "minute" : "integer_as_string",
-        "month" : "integer_as_string",
-        "second" : "integer_as_string",
+        "day" : "integer",
+        "hour" : "integer",
+        "minute" : "integer",
+        "month" : "integer",
+        "second" : "integer",
         "securityCode" : "string",
-        "year" : "integer_as_string"
+        "year" : "integer"
       }
     }
   },
@@ -645,7 +820,7 @@
       "priority" : 2,
       "category" : "D",
       "required" : {
-        "timeplan" : "integer_as_string"
+        "timeplan" : "integer"
       }
     },
     "A0009" : {
@@ -692,7 +867,7 @@
       "required" : {
         "detector" : "string",
         "errormode" : "string",
-        "manual" : "boolean_as_string",
+        "manual" : "boolean",
         "type" : "string"
       }
     },
@@ -704,7 +879,7 @@
         "detector" : "string",
         "errormode" : "string",
         "logicerror" : "string",
-        "manual" : "boolean_as_string",
+        "manual" : "boolean",
         "type" : "string"
       }
     },
@@ -715,7 +890,7 @@
       "required" : {
         "detector" : "string",
         "errormode" : "string",
-        "manual" : "boolean_as_string",
+        "manual" : "boolean",
         "type" : "string"
       }
     },
@@ -727,7 +902,7 @@
         "detector" : "string",
         "errormode" : "string",
         "logicerror" : "string",
-        "manual" : "boolean_as_string",
+        "manual" : "boolean",
         "type" : "string"
       }
     }

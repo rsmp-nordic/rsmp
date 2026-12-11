@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "description" : "Emergency route.\nThe status is active during emergency prioritization.\nUsed in situations where full priority is given in the emergency vehicle program\nor for other types of priority in some cases.\n\nIf no emergency route is active, status should be set to False, and emergencystage to zero.\n\nDeprecated, use S0035 instead.",
+  "description" : "Emergency route.\nThe status is active during emergency prioritization.\nUsed in situations where full priority is given in the emergency vehicle program\nor for other types of priority in some cases.\n\nIf no emergency route is active, status should be set to false, and emergencystage to zero.\n\nDeprecated, use S0035 instead.",
   "properties" : {
     "n" : {
       "enum" : [
@@ -27,8 +27,8 @@
           "properties" : {
             "s" : {
               "deprecated" : true,
-              "description" : "False: Emergency route inactive\nTrue: Emergency route active",
-              "$ref" : "../defs/definitions.json#/boolean"
+              "description" : "false: Emergency route inactive\ntrue: Emergency route active",
+              "type" : "boolean"
             }
           }
         }
@@ -46,11 +46,9 @@
             "s" : {
               "deprecated" : true,
               "description" : "Number of emergency route (set to zero if no route is active)",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }

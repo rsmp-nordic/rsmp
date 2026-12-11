@@ -29,8 +29,8 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "False: No command (default)\nTrue: Order a signal group to green",
-              "$ref" : "../defs/definitions.json#/boolean"
+              "description" : "false: No command (default)\ntrue: Order a signal group to green",
+              "type" : "boolean"
             }
           }
         }

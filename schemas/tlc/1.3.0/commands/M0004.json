@@ -29,8 +29,8 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "True: Reset controller",
-              "$ref" : "../defs/definitions.json#/boolean"
+              "description" : "true: Reset controller",
+              "type" : "boolean"
             }
           }
         }

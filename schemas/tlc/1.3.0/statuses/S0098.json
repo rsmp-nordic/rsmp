@@ -67,8 +67,11 @@
         "then" : {
           "properties" : {
             "s" : {
+              "items" : {
+                "type" : "string"
+              },
               "description" : "Version information of the configuration. Contains basic information such as controller id, changes to config and other information.\nThe format is not specified in detail.",
-              "$ref" : "../defs/definitions.json#/string_list"
+              "type" : "array"
             }
           }
         }

@@ -52,11 +52,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of cars",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -73,11 +71,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of cars with trailers",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -94,11 +90,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of trucks",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -115,11 +109,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of trucks with trailers",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -136,11 +128,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of buses",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -157,11 +147,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of trams",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -178,11 +166,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of motor cycles",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -199,11 +185,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of bicycles",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }
@@ -220,11 +204,9 @@
           "properties" : {
             "s" : {
               "description" : "Number of pedestrians",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 65535,
+              "type" : "integer"
             }
           }
         }

@@ -31,8 +31,8 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "False: Release detector logic, 'mode' is ignored.\nTrue: Force detector logic to the value in 'mode'.",
-              "$ref" : "../defs/definitions.json#/boolean"
+              "description" : "false: Release detector logic, 'mode' is ignored.\ntrue: Force detector logic to the value in 'mode'.",
+              "type" : "boolean"
             }
           }
         }
@@ -49,11 +49,8 @@
           "properties" : {
             "v" : {
               "description" : "If set, automatically release after this number of\nmilliseconds. Ignored if 'status' is false.\nSetting to zero is the same as leaving out, and means\nno automatic release will happen.",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,}))$"
-              }
+              "minimum" : 0,
+              "type" : "integer"
             }
           }
         }
@@ -86,8 +83,8 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "Mode to force to (ignored if 'status' is false).\nFalse: Deactivate detector logic\nTrue: Activate detector logic",
-              "$ref" : "../defs/definitions.json#/boolean"
+              "description" : "Mode to force to (ignored if 'status' is false).\nfalse: Deactivate detector logic\ntrue: Activate detector logic",
+              "type" : "boolean"
             }
           }
         }

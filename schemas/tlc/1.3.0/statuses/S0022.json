@@ -25,8 +25,12 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Comma separated list of configured time plans. E.g. \"1,2,3,5\"",
-              "$ref" : "../defs/definitions.json#/integer_list"
+              "minItems" : 1,
+              "items" : {
+                "type" : "integer"
+              },
+              "description" : "Configured time plans, e.g. [1, 2, 3, 5].",
+              "type" : "array"
             }
           }
         }

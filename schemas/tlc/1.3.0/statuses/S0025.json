@@ -84,11 +84,9 @@
           "properties" : {
             "s" : {
               "description" : "Confidence of the likelyToGEstimate. 0-100%",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[2-9][0-9]{2}|1[1-9][0-9]{1}|10[1-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 100,
+              "type" : "integer"
             }
           }
         }
@@ -156,11 +154,9 @@
           "properties" : {
             "s" : {
               "description" : "Confidence of the likelyToREstimate. 0-100%",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[2-9][0-9]{2}|1[1-9][0-9]{1}|10[1-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 100,
+              "type" : "integer"
             }
           }
         }

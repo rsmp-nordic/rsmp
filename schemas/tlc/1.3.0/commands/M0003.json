@@ -30,8 +30,8 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "False: Controller uses traffic situation according to own programming\nTrue: Controller uses traffic situation according to command",
-              "$ref" : "../defs/definitions.json#/boolean"
+              "description" : "false: Controller uses traffic situation according to own programming\ntrue: Controller uses traffic situation according to command",
+              "type" : "boolean"
             }
           }
         }
@@ -65,11 +65,9 @@
           "properties" : {
             "v" : {
               "description" : "designation of traficsituation",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:(?:0*(?:0)|-[0-9]+)|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 1,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }

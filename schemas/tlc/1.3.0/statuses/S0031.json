@@ -25,8 +25,11 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Loop detector trigger level sensitivity is written as dd-ss where:\ndd=loop detector number\nss=sensitivity value\nEach loop detector is separated with a comma. E.g.dd-ss,dd-ss.",
-              "$ref" : "../defs/definitions.json#/string_list"
+              "items" : {
+                "type" : "string"
+              },
+              "description" : "Loop detector trigger level sensitivity is written as dd-ss where:\ndd=loop detector number\nss=sensitivity value\nExample: [\"1-5\", \"2-10\"].",
+              "type" : "array"
             }
           }
         }

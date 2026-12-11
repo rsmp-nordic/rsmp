@@ -25,8 +25,11 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Cycle time table\nEach cycle time is written as pp-tt where:\npp=time plan\ntt=cycle time in seconds\n\nEach cycle time is separated with a comma\n\nE.g.\npp-tt,pp-tt",
-              "$ref" : "../defs/definitions.json#/string_list"
+              "items" : {
+                "type" : "string"
+              },
+              "description" : "Cycle time table\nEach cycle time is written as pp-tt where:\npp=time plan\ntt=cycle time in seconds\n\n\nE.g.\n[\"1-60\", \"2-90\"]",
+              "type" : "array"
             }
           }
         }

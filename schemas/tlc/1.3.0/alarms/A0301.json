@@ -72,8 +72,8 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Manually controlled detector logic (True/False)",
-            "$ref" : "../defs/definitions.json#/boolean"
+            "description" : "Manually controlled detector logic (true/false)",
+            "type" : "boolean"
           }
         }
       }

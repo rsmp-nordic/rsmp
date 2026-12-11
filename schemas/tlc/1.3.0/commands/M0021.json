@@ -29,8 +29,11 @@
         "then" : {
           "properties" : {
             "v" : {
+              "items" : {
+                "type" : "string"
+              },
               "description" : "Loop detector trigger level sensitivity is written as dd-ss where:\ndd=loop detector number\nss=sensitivity value",
-              "$ref" : "../defs/definitions.json#/string_list"
+              "type" : "array"
             }
           }
         }

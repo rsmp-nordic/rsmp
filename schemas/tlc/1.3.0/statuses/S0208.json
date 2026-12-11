@@ -51,12 +51,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of cars.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of cars.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -72,12 +74,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of cars with trailers.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of cars with trailers.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -93,12 +97,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of trucks.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of trucks.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -114,12 +120,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of trucks with trailers.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of trucks with trailers.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -135,12 +143,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of buses.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of buses.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -156,12 +166,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of trams.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of trams.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -177,12 +189,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of motor cycles.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of motor cycles.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -198,12 +212,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of bicycles.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of bicycles.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }
@@ -219,12 +235,14 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Number of pedestrians.\n- Value expressed as an integer with a range of 0-65535.\n- Contains data from all detector logics. Each detector logic is separated with a comma.\n- The value is set to \u201c-1\u201d if no data could be measured (e.g. detector fault)",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[2-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))(?:,|$)"
-              }
+              "minItems" : 1,
+              "description" : "Number of pedestrians.\n- Value expressed as an integer with a range of 0-65535.\n- One array entry per detector logic.\n- The value is set to -1 if no data could be measured (e.g. detector fault)",
+              "items" : {
+                "minimum" : -1,
+                "maximum" : 65535,
+                "type" : "integer"
+              },
+              "type" : "array"
             }
           }
         }

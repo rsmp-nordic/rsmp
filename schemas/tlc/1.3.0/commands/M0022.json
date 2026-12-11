@@ -74,11 +74,9 @@
           "properties" : {
             "v" : {
               "description" : "ID of an input, using the same numbering scheme as M0006",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }
@@ -95,11 +93,9 @@
           "properties" : {
             "v" : {
               "description" : "ID of a connection, connecting an ingoing and an outgoing lane",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }
@@ -116,11 +112,9 @@
           "properties" : {
             "v" : {
               "description" : "ID of an intersection approach",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[2-9][0-9]{1}|1[7-9]|[1-9][0-9]{2,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 16,
+              "type" : "integer"
             }
           }
         }
@@ -137,11 +131,9 @@
           "properties" : {
             "v" : {
               "description" : "ID of an ingoing lane",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }
@@ -158,11 +150,9 @@
           "properties" : {
             "v" : {
               "description" : "ID of an outgoing lane",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }
@@ -179,11 +169,9 @@
           "properties" : {
             "v" : {
               "description" : "ID of a priority",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }
@@ -222,11 +210,9 @@
           "properties" : {
             "v" : {
               "description" : "0: Lowest, 14: Highest",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[2-9][0-9]{1}|1[5-9]|[1-9][0-9]{2,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 14,
+              "type" : "integer"
             }
           }
         }
@@ -243,11 +229,9 @@
           "properties" : {
             "v" : {
               "description" : "Estimated time of arrival to the intersection, in seconds",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }

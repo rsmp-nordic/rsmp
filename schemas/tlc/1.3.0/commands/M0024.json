@@ -28,7 +28,7 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "True: Clear all alarms",
+              "description" : "true: Clear all alarms",
               "type" : "boolean"
             }
           }

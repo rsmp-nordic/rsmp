@@ -1,6 +1,6 @@
 {
   "$schema" : "https://json-schema.org/draft/2020-12/schema",
-  "description" : "Set dynamic bands.\n\nAdjusts preconfigured signal-plan timings without selecting a different time plan. Each time plan can contain up to ten numbered dynamic bands. A band is a timing boundary defined in the controller's signal program; it determines which signal-group start times move when the band is extended. M0014 changes only the extension values. It does not create bands or define which signal groups they affect.\n\nIt redistributes green time between movements. The exact effect of an extension depends on the controller configuration. This is typically used by scenario-based control to respond to measured traffic demand without switching among a large number of fixed plans.\n\nThe plan argument identifies the time plan whose stored band values are changed. The status argument contains one or more band-extension pairs. Each supplied value replaces the previous value for that band; it is not added to it. Bands omitted from the command are unchanged. Set a band to 0 to remove its extension. If the selected plan is not currently active, the stored values apply when that plan is subsequently selected.\n\nExample: for plan 4, status \"1-12,3-5\" sets band 1 to a 12-second extension and band 3 to a 5-second extension. The controller-specific configuration determines which signal groups move as a result. Use S0023 to read the available bands and verify their values.\n\nRequires security code 2",
+  "description" : "Set dynamic bands.\n\nAdjusts preconfigured signal-plan timings without selecting a different time plan. Each time plan can contain up to ten numbered dynamic bands. A band is a timing boundary defined in the controller's signal program; it determines which signal-group start times move when the band is extended. M0014 changes only the extension values. It does not create bands or define which signal groups they affect.\n\nIt redistributes green time between movements. The exact effect of an extension depends on the controller configuration. This is typically used by scenario-based control to respond to measured traffic demand without switching among a large number of fixed plans.\n\nThe plan argument identifies the time plan whose stored band values are changed. The status argument contains one or more band-extension pairs. Each supplied value replaces the previous value for that band; it is not added to it. Bands omitted from the command are unchanged. Set a band to 0 to remove its extension. If the selected plan is not currently active, the stored values apply when that plan is subsequently selected.\n\nExample: for plan 4, status [\"1-12\", \"3-5\"] sets band 1 to a 12-second extension and band 3 to a 5-second extension. The controller-specific configuration determines which signal groups move as a result. Use S0023 to read the available bands and verify their values.\n\nRequires security code 2",
   "properties" : {
     "n" : {
       "enum" : [
@@ -31,11 +31,9 @@
           "properties" : {
             "v" : {
               "description" : "Time plan whose dynamic-band values are changed. This command does not select the plan.",
-              "$ref" : "../defs/definitions.json#/integer",
-              "not" : {
-                "type" : "string",
-                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
-              }
+              "minimum" : 0,
+              "maximum" : 255,
+              "type" : "integer"
             }
           }
         }
@@ -51,8 +49,11 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "Comma-separated list of dynamic bands to change. Each item uses the format dd-ee, where:\ndd=Dynamic band number (1-10)\nee=New extension value in seconds; 0 removes the extension\n\nExample: \"1-12,3-5\"\n\nEach value replaces the previous value of the specified band. Bands not included in the list are unchanged.",
-              "$ref" : "../defs/definitions.json#/string_list"
+              "items" : {
+                "type" : "string"
+              },
+              "description" : "Array of dynamic bands to change. Each item uses the format dd-ee, where:\ndd=Dynamic band number (1-10)\nee=New extension value in seconds; 0 removes the extension\n\nExample: [\"1-12\", \"3-5\"]\n\nEach value replaces the previous value of the specified band. Bands not included in the list are unchanged.",
+              "type" : "array"
             }
           }
         }

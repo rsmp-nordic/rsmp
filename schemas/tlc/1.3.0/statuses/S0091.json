@@ -26,12 +26,12 @@
           "properties" : {
             "s" : {
               "enum" : [
-                "0",
-                "1",
-                "2"
+                0,
+                1,
+                2
               ],
               "description" : "- 0: Nobody logged in\n- 1: Operator logged in at level 1 (read only)\n- 2: Operator logged in at level 2 (read/write)",
-              "$ref" : "../defs/definitions.json#/integer"
+              "type" : "integer"
             }
           }
         }
