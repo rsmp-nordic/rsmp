@@ -877,3 +877,4 @@ Initial release.
 - Send periodic status updates when their monotonic deadline is reached, including at fractional intervals.
 - Use a monotonic clock for the TLC startup sequence so clock adjustments cannot interrupt it.
 - Check README examples once per push in a dedicated CI workflow.
+- Remove the 10 ms timing assumption from status collector tests and advance the clock explicitly when testing expiry.

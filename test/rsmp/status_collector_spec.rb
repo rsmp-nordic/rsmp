@@ -1,7 +1,7 @@
 require_relative '../support/site_proxy_stub'
 
 describe RSMP::StatusCollector do
-  let(:collect_timeout) { 0.01 }
+  let(:collect_timeout) { 5 }
   let(:want) do
     {
       s5: { 'sCI' => 'S0005', 'n' => 'status', 's' => false },
@@ -69,6 +69,8 @@ describe RSMP::StatusCollector do
     end
 
     it 'collects fresh evidence on each run after completion or a partial timeout' do
+      elapsed = 0.0
+      mock(Async::Clock).replace(:now) { elapsed }
       proxy = RSMP::SiteProxyStub.new Async::Task.current
       collector = subject.new(proxy, [want[:s5], want[:s7]], timeout: collect_timeout)
       original = build_status_message([ok[:s5], ok[:s7]])
@@ -78,6 +80,7 @@ describe RSMP::StatusCollector do
 
       collector.start
       proxy.distribute build_status_message(ok[:s5])
+      elapsed += collect_timeout
       expect(collector.wait.failure&.code).to be == :timeout
 
       collector.start
@@ -152,29 +155,24 @@ describe RSMP::StatusCollector do
       task = Async::Task.current
       proxy = RSMP::SiteProxyStub.new task
       collector = subject.new(proxy, want.values, timeout: collect_timeout)
-      # proxy should have no receivers initially
       expect(proxy.receivers.size).to be == 0
 
-      # start collection
       collect_task = task.async do
         collector.collect
       end
 
-      # collector should have inserted itself as a receiver on the proxy
       expect(proxy.receivers.size).to be == 1
       expect(collector.done?).to be == false
 
-      # send required values
-      proxy.distribute build_status_message(ok.values)
+      update = build_status_message(ok.values)
+      proxy.distribute update
 
-      # should be done, and should have removed itself as a receiver
       expect(collector.done?).to be == true
       expect(proxy.receivers.size).to be == 0
 
-      # additional messages should not reach the collector, and should not affect the result
       proxy.distribute build_status_message(reject.values)
       expect(collector.done?).to be == true
-      collect_task.wait
+      expect(collect_task.wait.value!.messages.map(&:attributes)).to be == [update.attributes]
     end
   end
 
