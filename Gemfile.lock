@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    rsmp (0.56.1)
+    rsmp (0.56.2)
       async (~> 2.45)
       base64 (~> 0.3)
       colorize (~> 1.1)
