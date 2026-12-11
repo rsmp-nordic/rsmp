@@ -12,6 +12,7 @@ describe 'Connecting' do
       port: listener_port,
       site_id: 'RN+SI0001',
       site_settings: {
+        'components' => { 'main' => { 'C1' => {} } },
         'site_id' => 'RN+SI0001',
         'intervals' => { 'reconnect' => 0.02 },
         'supervisors' => [

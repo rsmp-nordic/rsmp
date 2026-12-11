@@ -19,8 +19,9 @@ module ProxyHelper
   end
 
   def build_site(core_version:, **settings)
+    options = { 'core_version' => core_version, 'supervisors' => [], 'components' => { 'main' => { 'C1' => {} } } }
     RSMP::Site.new(
-      site_settings: { 'core_version' => core_version, 'supervisors' => [] }.merge(settings),
+      site_settings: options.merge(settings),
       log_settings: { 'active' => false }
     )
   end

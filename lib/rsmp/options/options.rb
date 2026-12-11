@@ -13,7 +13,7 @@ module RSMP
 
     attr_reader :data, :log_settings, :source
 
-    def self.load_file(path, validate: true)
+    def self.load_file(path, validate: true, overrides: {})
       raise RSMP::ConfigurationError, "Config #{path} not found" unless File.exist?(path)
       raise RSMP::ConfigurationError, "Config #{path} is not a file" unless File.file?(path)
       raise RSMP::ConfigurationError, "Config #{path} must be a YAML file (.yml or .yaml)" unless yaml_file?(path)
@@ -23,7 +23,7 @@ module RSMP
 
       raw ||= {}
       log_settings = raw.delete('log') || {}
-      new(raw, source: path, log_settings: log_settings, validate: validate)
+      new(raw.merge(overrides), source: path, log_settings: log_settings, validate: validate)
     rescue Psych::SyntaxError => e
       raise RSMP::ConfigurationError, "Cannot read config file #{path}: #{e}"
     end

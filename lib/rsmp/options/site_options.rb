@@ -25,6 +25,9 @@ module RSMP
 
       def validate_effective!(config)
         validate!(config, path: File.join(SCHEMAS_PATH, 'required_settings.json'))
+        return if config.fetch('components').values.compact.any?(&:any?)
+
+        raise ConfigurationError, "Configure at least one site component#{source_suffix}"
       end
 
       def default_message_buffer
@@ -50,7 +53,7 @@ module RSMP
       def apply_defaults(options)
         defaults = defaults()
         defaults['sxls'] = default_sxls(options['core_version']) unless options.key?('sxls')
-        defaults['components'] = {} if options['core_version'] == '3.3.0' && options.key?('components')
+        defaults['components'] = {} if %w[3.3.0 latest].include?(options['core_version'])
         defaults['components']['main'] = options['components']['main'] if options.dig('components', 'main')
         data = Config.merge(defaults, options)
         port = data.dig('supervisors', 0, 'port')

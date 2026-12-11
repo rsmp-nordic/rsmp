@@ -42,7 +42,8 @@ describe RSMP::OutgoingBuffer do
   it 'recovers committed events after abrupt process exit and removes replayed events durably' do
     Dir.mktmpdir do |directory|
       script = <<~RUBY
-        settings = { 'core_version' => '3.3.0', 'message_buffer' => { 'persistent' => true, 'directory' => ARGV[0] } }
+        settings = { 'core_version' => '3.3.0', 'components' => { 'main' => { 'C1' => {} } },
+                     'message_buffer' => { 'persistent' => true, 'directory' => ARGV[0] } }
         site = RSMP::Site.new(site_settings: settings, log_settings: { 'active' => false })
         ids = Array.new(3) { site.proxies.first.send_site_aggregated_status.value!.message.m_id }
         STDOUT.write(JSON.generate(ids))

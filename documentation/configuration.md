@@ -21,9 +21,10 @@ and `required_supervisor_settings.json` schemas then check required settings aft
 supervisor site inheritance are resolved:
 
 - Every configured signal plan must have a `cycle_time`.
-- Omitting `components` gives a site one main component, `C1`. A generic site pinned to Core
-  3.3.0 can supply its own nonempty inventory using any component groups. Older Core versions
-  and the TLC simulator require a main component. Component IDs must be unique across groups.
+- Sites configured with `core_version: "3.3.0"` or `latest` must define at least one component.
+  A generic site can use any component group. The TLC simulator requires a main component.
+  Older Core versions and sites offering all versions default to one main component, `C1`.
+  Component IDs must be unique across groups.
   Sites that offer Core 3.3.0 check their inventory against the ComponentList schema during startup.
 - A site in `server` role must have a `port`, either explicitly or from its first supervisor endpoint.
   With `supervisors: []`, the port must be explicit.
@@ -271,6 +272,9 @@ connection_role: server
 ip: 0.0.0.0
 port: 12111
 core_version: "3.3.0"
+components:
+  main:
+    C1: {}
 sxls:
   tlc: "1.3.0"
 ```

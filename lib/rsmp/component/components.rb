@@ -32,7 +32,7 @@ module RSMP
     end
 
     def core_3_3_components?
-      @site_settings && @site_settings['core_version'] == '3.3.0'
+      %w[3.3.0 latest].include?(@site_settings&.fetch('core_version', nil))
     end
 
     def check_component_ids(settings)
@@ -57,8 +57,7 @@ module RSMP
     def component_list_changed; end
 
     def remove_component(id)
-      raise ConfigurationError, 'Cannot remove the legacy main component' if @main&.c_id == id &&
-                                                                             @site_settings['core_version'] != '3.3.0'
+      raise ConfigurationError, 'Cannot remove the legacy main component' if @main&.c_id == id && !core_3_3_components?
 
       if core_3_3_components? && @components.size == 1 && @components.key?(id)
         raise ConfigurationError, 'Core 3.3 ComponentList must not be empty'

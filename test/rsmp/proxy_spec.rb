@@ -523,6 +523,7 @@ describe RSMP::Proxy do
           'site_id' => 'TLC001',
           'supervisors' => [],
           'core_version' => '3.3.0',
+          'components' => { 'main' => { 'C1' => {} } },
           'sxls' => { 'tlc' => '1.2.0' }
         },
         log_settings: { 'active' => false }
@@ -803,6 +804,7 @@ describe RSMP::Proxy do
         site_settings: {
           'site_id' => 'TLC001',
           'supervisors' => [],
+          'components' => { 'main' => { 'C1' => {} } },
           'sxls' => { 'tlc' => '1.3.0' },
           'core_version' => '3.3.0'
         },
@@ -841,6 +843,7 @@ describe RSMP::Proxy do
         site_settings: {
           'site_id' => 'TLC001',
           'supervisors' => [],
+          'components' => { 'main' => { 'C1' => {} } },
           'sxls' => { 'tlc' => '1.3.0' },
           'core_version' => '3.3.0'
         },

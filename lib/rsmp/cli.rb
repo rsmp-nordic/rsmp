@@ -186,7 +186,6 @@ module RSMP
 
     def apply_basic_site_options(settings)
       settings['site_id'] = options[:id] if options[:id]
-      settings['core_version'] = options[:core] if options[:core]
       settings['sxls'] = parse_sxls(options[:sxls]) if options[:sxls]
     end
 

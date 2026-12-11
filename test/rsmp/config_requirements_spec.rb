@@ -185,15 +185,14 @@ describe 'Required configuration settings' do
                  'components' => { 'device' => { 'a' => {}, 'b' => {} } })
     end
 
-    it 'provides a valid initial list when a Core 3.3 site omits its inventory' do
-      site = build_site(core_version: core_version)
-      expect(site.component_list).to be == [{ 'id' => 'C1', 'type' => 'main', 'name' => 'C1' }]
-    end
-
-    it 'rejects an explicitly empty inventory before startup' do
-      [{ 'components' => {} }, { 'components' => { 'device' => {} } }].each do |settings|
-        expect { build_site(core_version: core_version, **settings) }
-          .to raise_exception(RSMP::ConfigurationError, message: be =~ /ComponentList/)
+    %w[3.3.0 latest].each do |version|
+      it "requires a nonempty site inventory for Core #{version}" do
+        [{}, { 'components' => {} }, { 'components' => { 'device' => {} } }, { 'components' => { 'device' => nil } }].each do |settings|
+          expect { RSMP::Config.validate(settings.merge('core_version' => version), type: 'site') }
+            .to raise_exception(RSMP::ConfigurationError, message: be =~ /at least one site component/)
+        end
+        site = build_site(core_version: version, 'components' => { 'device' => { 'sensor' => {} } })
+        expect(site.components.keys).to be == ['sensor']
       end
     end
 

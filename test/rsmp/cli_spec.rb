@@ -195,6 +195,15 @@ describe RSMP::CLI do
       }
     end
 
+    it 'requires configured components when --core selects 3.3.0' do
+      with_temp_config('site.yaml', "site_id: RN+SI0932\n") do |path|
+        result = invoke_cli('site', '-c', path, '--core', '3.3.0')
+
+        expect(result.status).to be == 1
+        expect(result.error).to be(:include?, 'at least one site component')
+      end
+    end
+
     it 'loads config files' do
       with_temp_config('site.yaml', "site_id: RN+SI0932\n") do |path|
         result = invoke_cli('site', '-c', path)
