@@ -771,110 +771,20 @@ Initial release.
 ## 0.55.0
 - Add an optional per-node observer for plain RSMP message types and frame sizes.
 
-## Unreleased
-- Match status requests and subscriptions by component and expected reply type.
-- Scope command and aggregated status replies and reject overlapping waits for the same reply.
-- Require positive collector matches to satisfy type and component filters and correlate peer rejections separately.
-- Allow command exchanges to require recent values and honor explicit ages in command matchers.
-- Clear matched values and messages when restarting a status or command collector.
-- Deliver each queued message to a single waiter while preserving the other waiters’ timeouts.
-- Apply one deadline to sending, collecting replies and confirming TLC command status.
-- Validate received messages with their original wire attributes and reject only correlatable frames on the wire.
-- Validate alarm return names and values against the alarm code in every bundled TLC schema.
-- Enforce SXL numeric bounds on wire numbers, numeric strings and lists, and validate base64 fields.
-- Isolate message arguments during encoding and preserve immutable request and collection evidence.
-- Bound connection establishment with the configured ready timeout in both connection roles.
-- Give alarm matcher tests enough time to exercise matching under scheduler load.
-- Retain supervisor subscriptions and replay queued site events across reverse-role reconnects.
-- Use live site connections for supervisor lookups, disconnect waits and capacity limits.
-- Release acknowledged and rejected messages when they leave the bounded log archive.
-- Restart the TLC only after successfully writing the requesting peer’s command response.
-- Isolate deferred message notifications across fibers and preserve their order in nested operations.
-- Persist site event queues per supervisor and preserve FIFO order across interrupted replay and restarts.
-- Measure ACK deadlines from transmission and use monotonic time for watchdogs, subscriptions and timer scheduling.
-- Rebuild client connections and accept a fresh restart request when starting a stopped site again.
-- Finish closing transports and stopping session tasks even when cleanup or a disconnect observer raises.
-- Report a missing watchdog once per silent period and rearm detection on recovery or a new connection.
-- Require complete form-feed-delimited frames and bound incoming payload size and assembly time.
-- Report invalid first frames as rejected handshakes and correlate wire rejections only to eligible messages.
-- Bind the supervisor listener to the configured IP address.
-- Use Core timing defaults, validate interval and timeout bounds, and allow YAML to disable retries and watchdog timers.
-- Preserve per-peer capture queues across reconnects and rearm completed configured collectors for the next session.
-- Validate Core 3.3 commands before acknowledgement and return unknown values on execution failure.
-- Honor independent interval and send-on-change subscriptions from Core 3.1.5 onward.
-- Use the status code’s negotiated SXL version for direct reads and subscription updates.
-- Deliver status quality changes and retry samples until they are sent or durably buffered.
-- Apply subscription changes only on acknowledgement and preserve confirmed settings across failed or reordered requests.
-- Decode Core 3.1.2 aggregate bits and keep component status flags consistent when setting or clearing them.
-- Acknowledge and report historical alarm events while preserving the newest alarm state.
-- Preserve acknowledged alarms on duplicate activation, suppress suspended issues, and recognize changed alarm return values.
-- Send supervisor alarm acknowledgements in request form and require the event timestamp on the site report.
-- Answer targeted alarm requests individually and synchronize each component’s supported alarms for the negotiated Core version.
-- Preserve current supervisor status and aggregate values when older observations arrive during replay.
-- Default an omitted site inventory to C1, reject duplicate IDs, and validate the initial Core 3.3 component list.
-- Warn about unsorted Core 3.3 component lists, preserve their wire order, and reject reports for unlisted components.
-- Derive Core 3.3 aggregate alarm bits from active alarm priorities while preserving legacy component flags.
-- Apply version-specific acknowledgement rules before negotiation and correlate malformed initial Version messages.
-- Apply inherited supervisor site settings consistently during validation, incoming admission and outbound connection setup.
-- Enforce SXL minimum Core versions during negotiation, including legacy downgrade and hint selection.
-- Offer the highest compatible SXL on Core 3.3, match responses to the transmitted offer, and resolve scalar latest settings.
-- Expose reported peer IDs, retain legacy site ID lists, and isolate reverse-connection SXL hints by logical supervisor.
-- Generate and resolve qualified SXL codes from validated definitions and enforce the declaring component type during dispatch.
-- Refresh the TLC 1.3.0 draft descriptions from a pinned Git revision.
-- Require positive whole-second signal plan cycles and enforce the M0018 command range of 1–255 seconds.
-- Advance controller timeouts, startup and priorities on every tick, including when the plan counter stays at zero.
-- Apply M0001 timeouts in minutes, replace the previous deadline and reject unsupported intersection targets.
-- Report the active startup sequence in S0005 and preserve independent control modes when returning to normal operation.
-- Sample S0001 milliseconds at signal changes and report the disabled dynamic-band timeout accurately through S0034 and M0023.
-- Apply plan offsets and week-table commands and return unknown quality for unimplemented signal orders, output forcing and loop sensitivity.
-- Restore programmed selections when forcing ends and apply validated M0017 switching times atomically on the local weekly schedule.
-- Document and test the supported Core 3.1.2 and TLC 1.0.7 baselines and identify bundled draft snapshots.
-- Normalize configured dynamic-band IDs so changing a band replaces its original S0023 entry.
-- Validate complete M0014 batches before updating configured bands and document the simulator’s phase-timing limits.
-- Validate M0022 movement references before creating a priority and apply ETA and level updates to the existing request.
-- Retain terminal priorities until each S0033 subscriber receives its final state or drops its subscription.
-- Initialize detectors unforced, release timed forces to the live input and send duration only for TLC versions that define it.
-- Generate S0097 and S0098 from the same base64-downloadable traffic configuration with a SHA-256 checksum and stable change time.
-- Preserve existing status subscription settings and release temporary subscriptions only after their last waiter exits.
-- Build TLCs from validated defaults in any component-group order and report a missing default command or status target.
-- Return the specified “Incorrect security code” reason when a TLC command supplies invalid credentials.
-- Exit unsuccessfully with a diagnostic on stderr when a site or supervisor fails during CLI startup.
-- Stage and validate all schema versions before replacing the vendored tree, including when upstream paths contain spaces.
-- Publish complete manifests atomically, protect existing output from competing writers and isolate diagnostics per resolution.
-- Scope recursive option merging to RSMP configuration and preserve the host program’s Hash methods.
-- Repair direct supervisor connections and apply one-based input changes through the same path as TLC commands.
-- Preserve archive text and event times, format timestamps in UTC and release file logs when CLI fixtures exit.
-- Correct the site, concurrency and archive examples, CLI defaults and connection roles in the documentation.
-- Exercise negotiated TLC cycle-time commands, rejection and readback over reverse connections and validate historical alarm schemas directly.
-- Run CI on Ruby 3.4 and 4.0 and isolate integration tests with per-example loopback listeners and readiness waits.
-- Correct alarm chronology, isolate individual state changes and use compatible versions in legacy aggregate fixtures.
-- Clarify input precedence and acknowledgement ownership, remove stale comments and simplify the lint configuration.
-- Share connection loops, matching, sorting and version checks.
-- Stage status subscriptions before acknowledgement and retire removed components without interrupting other peers’ updates.
-- Give every alarm recipient an independent message and acknowledgement ID before encoding its negotiated SXL values.
-- Reject overlapping message-code ownership during SXL negotiation on both connection roles.
-- Validate supervisor IP allowlists and compare complete normalized IPv4 and IPv6 peer addresses.
-- Return local validation failures for malformed outbound item lists and validate complete message envelopes and UUIDs.
-- Use effective per-site TLC timeouts and report current plans only from recent main-controller status.
-- Report configured site Core versions and configuration filenames, and reject obsolete supervisor settings.
-- Support one primary and multiple secondary Core 3.2 supervisors with independent subscriptions and primary-only alarm delivery.
-- Allow opt-in simulated clock synchronization from legacy primary watchdogs while preserving Core 3.3 clock behavior.
-- Retain controller command state across simulated restarts while clearing alarms and re-running the startup sequence.
-- Encode unavailable status readings as empty strings on Core 3.1.2 and expose them as nil to Ruby callers.
-- Report an active S0006 emergency stage or the inactive value supported by the negotiated TLC version.
-- Preserve unavailable readings when replaying buffered statuses across Core versions.
-- Refresh Core 3.3.0 schemas for alarm requests, site reports and qualified identifiers.
-- Import Core 3.3.0 schemas verbatim from the source branch.
-- Accept undefined status and command replies for unlisted Core 3.3 components without adding them to the inventory.
-- Preserve the upstream TLC source bytes during schema imports.
-- Drop the separate TLC draft checksum and use Git's default checkout behavior for vendored YAML.
-- Keep outgoing queues in memory by default and enable on-disk SQLite queues with `message_buffer.persistent: true`.
-- Use the upstream TLC 1.3.0 definition of the optional M0008 duration argument.
-- Require an explicit component inventory for sites configured for Core 3.3.0 or `latest`.
-- Remove the misspelled subscription handlers and use `:communication_disruption` as the sole key for that status.
-- Run the README examples as standalone Ruby files and check their published code blocks in CI.
-- Move the `schemas:update` task into `rakelib/schemas.rake`.
-- Send periodic status updates when their monotonic deadline is reached, including at fractional intervals.
-- Use a monotonic clock for the TLC startup sequence so clock adjustments cannot interrupt it.
-- Check README examples once per push in a dedicated CI workflow.
-- Remove the 10 ms timing assumption from status collector tests and advance the clock explicitly when testing expiry.
+## 0.56.0
+- Sites and supervisors negotiate compatible Core and SXL versions. Message validation now checks component types, alarm return values and SXL value ranges, including numbers encoded as strings.
+- Concurrent requests match replies by component and message type. Collectors start each run with fresh results, and a single timeout covers a command through status confirmation.
+- Core 3.2 sites support a primary supervisor and multiple secondary supervisors, each with its own subscriptions. The primary receives alarms.
+- Buffered events replay in order for each supervisor after reconnect. Replaying older events preserves the latest status and alarm state. Queues use memory by default. Set `message_buffer.persistent: true` to retain them with SQLite across process restarts.
+- The TLC simulator more closely follows the negotiated SXL for signal plans, emergency routes, detector forcing and priority requests. Startup completes even when the TLC clock changes, and simulated restarts preserve controller command settings.
+- The README examples are runnable Ruby files. The documentation identifies the supported baselines (Core 3.1.2 and TLC 1.0.7) and the bundled draft versions.
+
+**Upgrade notes**
+
+Sites configured for Core 3.3.0 or `latest` must declare their components explicitly. Code that used the misspelled subscription handlers must use `process_status_subscribe` and `process_status_unsubscribe`. Use `:communication_disruption` for the aggregate status key.
+
+## 0.56.1
+- Fixed an intermittent Windows test failure when a matching status update took more than 10 ms to reach the collector.
+
+## 0.56.2
+- Update changelog
