@@ -26,10 +26,12 @@ describe 'Site status updates' do
     messages(peer).select { |message| message['type'] == 'StatusUpdate' }.map { |message| message['sS'].first['s'] }
   end
 
-  it 'retains both historical subscription method names' do
+  it 'exposes only the correctly spelled subscription handlers' do
     peer, = status_peer('3.2.2')
-    expect(peer.method(:process_status_subcribe)).to be == peer.method(:process_status_subscribe)
-    expect(peer.method(:process_status_unsubcribe)).to be == peer.method(:process_status_unsubscribe)
+    expect(peer.respond_to?(:process_status_subscribe)).to be == true
+    expect(peer.respond_to?(:process_status_unsubscribe)).to be == true
+    expect(peer.respond_to?(:process_status_subcribe)).to be == false
+    expect(peer.respond_to?(:process_status_unsubcribe)).to be == false
   end
 
   it 'keeps other legacy subscribers running after rejection and component removal' do

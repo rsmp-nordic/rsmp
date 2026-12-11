@@ -849,7 +849,7 @@ Initial release.
 - Run CI on Ruby 3.4 and 4.0 and isolate integration tests with per-example loopback listeners and readiness waits.
 - Correct alarm chronology, isolate individual state changes and use compatible versions in legacy aggregate fixtures.
 - Clarify input precedence and acknowledgement ownership, remove stale comments and simplify the lint configuration.
-- Share connection loops, matching, sorting and version checks, and accept the historical spellings of corrected public names.
+- Share connection loops, matching, sorting and version checks.
 - Stage status subscriptions before acknowledgement and retire removed components without interrupting other peers’ updates.
 - Give every alarm recipient an independent message and acknowledgement ID before encoding its negotiated SXL values.
 - Reject overlapping message-code ownership during SXL negotiation on both connection roles.
@@ -871,3 +871,4 @@ Initial release.
 - Keep outgoing queues in memory by default and enable on-disk SQLite queues with `message_buffer.persistent: true`.
 - Use the upstream TLC 1.3.0 definition of the optional M0008 duration argument.
 - Require an explicit component inventory for sites configured for Core 3.3.0 or `latest`.
+- Remove the misspelled subscription handlers and use `:communication_disruption` as the sole key for that status.

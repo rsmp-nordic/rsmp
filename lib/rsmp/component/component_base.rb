@@ -76,7 +76,6 @@ module RSMP
       status = [status] if status.is_a? Symbol
       raise ArgumentError, 'aggregated status must be an Array' unless status.is_a? Array
 
-      status = status.map { |key| key == :communication_distruption ? :communication_disruption : key }
       replace_aggregated_status(AGGREGATED_STATUS_KEYS.map { |key| status.include?(key) }, options)
     end
 

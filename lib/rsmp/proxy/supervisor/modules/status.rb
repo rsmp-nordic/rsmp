@@ -84,8 +84,6 @@ module RSMP
           deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
         end
 
-        alias process_status_subcribe process_status_subscribe
-
         def initial_status_samples(component, id, args)
           values = component ? fetch_status_values(component, args, subscription: true) : build_undefined_statuses(args)
           subscriptions = @status_subscriptions.fetch(id, {}).transform_values(&:dup)
@@ -147,8 +145,6 @@ module RSMP
           end
           acknowledge message
         end
-
-        alias process_status_unsubcribe process_status_unsubscribe
 
         def prune_unbuffered_status_subscriptions
           @status_subscriptions.each_key.to_a.each do |component_id|

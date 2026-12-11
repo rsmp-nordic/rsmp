@@ -27,14 +27,15 @@ describe 'Aggregated status' do
     end
   end
 
-  it 'accepts both spellings of communication disruption and reports the canonical key' do
+  it 'sets the communication disruption bit only for the correctly spelled key' do
     site = build_site(core_version: '3.2.2', 'sxls' => { 'tlc' => '1.2.1' })
-    %i[communication_disruption communication_distruption].each do |key|
-      site.main.set_aggregated_status(key)
-      expect(site.main.aggregated_status).to be == [:communication_disruption]
-      expect(site.main.aggregated_status_bools).to be == [false, true, false, false, false, false, false, false]
-      site.main.set_aggregated_status([])
-    end
+    component = site.main
+    component.set_aggregated_status(:communication_disruption)
+    expect(component.aggregated_status).to be == [:communication_disruption]
+    expect(component.aggregated_status_bools).to be == [false, true, false, false, false, false, false, false]
+
+    component.set_aggregated_status(:communication_distruption)
+    expect(component.aggregated_status).to be == []
   end
 
   it 'ignores duplicate changes and takes ownership of an assigned bit vector' do
