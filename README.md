@@ -42,12 +42,13 @@ By default, a site will try to connect to a single supervisor on localhost 127.0
 
 Pass endpoint settings and logger settings separately. The CLI and options classes validate YAML configuration against the same schemas.
 
+<!-- example: examples/site_configuration.rb -->
 ```ruby
 require 'rsmp'
 
 settings = {
   'site_id' => 'RN+SI0001',
-  'supervisors' => [{ 'ip' => '127.0.0.1', 'port' => 12111 }]
+  'supervisors' => [{ 'ip' => '127.0.0.1', 'port' => 12_111 }]
 }
 site = RSMP::Site.new(site_settings: settings, log_settings: { 'json' => true })
 puts site.site_id
@@ -57,6 +58,7 @@ puts site.site_id
 
 RSMP uses Async tasks for socket I/O and timers. A node's `task` owns its connections and background work. Start the node under the current task and call `stop` to release it. This example starts a site without any configured peers.
 
+<!-- example: examples/concurrency.rb -->
 ```ruby
 require 'rsmp'
 
@@ -73,6 +75,7 @@ end
 
 Pass the same archive and logger to several nodes to capture their events in insertion order. Set `active` to false to suppress live output. The archive still records events, and `dump` returns the formatted text.
 
+<!-- example: examples/archive_and_logging.rb -->
 ```ruby
 require 'rsmp'
 
@@ -175,6 +178,12 @@ Use ```--help <command>``` to get a list of available options.
 Use ```--config <path>``` or ```--options <path>``` to point to a .yaml config file, controlling things like IP adresses, ports, and log output. Examples of config files can be found the folder ```config/```.
 
 ## Tests
+
+Run a README example locally with `bundle exec ruby examples/site_configuration.rb`.
+Edit the Ruby files in `examples/`, then run `bundle exec rake readme:update` to refresh
+their code blocks. Each block has an HTML comment naming its source file. CI runs
+`bundle exec rake readme:check` to verify they match.
+
 ### Sus
 Sus tests are located in test/. Socket tests use isolated loopback listeners with OS-assigned ports. CLI tests exercise both Thor and the installed entry point.
 

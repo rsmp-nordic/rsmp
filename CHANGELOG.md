@@ -872,3 +872,5 @@ Initial release.
 - Use the upstream TLC 1.3.0 definition of the optional M0008 duration argument.
 - Require an explicit component inventory for sites configured for Core 3.3.0 or `latest`.
 - Remove the misspelled subscription handlers and use `:communication_disruption` as the sole key for that status.
+- Run the README examples as standalone Ruby files and check their published code blocks in CI.
+- Move the `schemas:update` task into `rakelib/schemas.rake`.

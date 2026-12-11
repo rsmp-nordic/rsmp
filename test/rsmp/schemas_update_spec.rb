@@ -1,7 +1,7 @@
 require 'rake'
 require 'tmpdir'
 
-load File.expand_path('../../Rakefile', __dir__)
+load File.expand_path('../../rakelib/schemas.rake', __dir__)
 
 describe 'schemas:update' do
   def git(repo, *)
