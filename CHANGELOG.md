@@ -874,3 +874,4 @@ Initial release.
 - Remove the misspelled subscription handlers and use `:communication_disruption` as the sole key for that status.
 - Run the README examples as standalone Ruby files and check their published code blocks in CI.
 - Move the `schemas:update` task into `rakelib/schemas.rake`.
+- Send periodic status updates when their monotonic deadline is reached, including at fractional intervals.

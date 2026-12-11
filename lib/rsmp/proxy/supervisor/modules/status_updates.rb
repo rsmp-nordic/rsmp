@@ -17,7 +17,8 @@ module RSMP
           return if subscription[:sending]
 
           last = subscription[:last_sent_at]
-          periodic = subscription[:interval].positive? && (!last || now - last >= subscription[:interval])
+          interval = subscription[:interval]
+          periodic = interval.positive? && (!last || now >= last + interval)
           return unless periodic || subscription[:on_change]
 
           item = fetch_status_value(component, { 'sCI' => code, 'n' => name }, subscription: true)

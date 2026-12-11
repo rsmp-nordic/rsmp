@@ -165,9 +165,10 @@ describe 'Site status updates' do
       start = subscribe(peer, '10', explicit ? true : nil)
       expect(updates(peer)).to be == ['A']
       value = 'B'
-      peer.status_update_timer(start + 2)
+      change_at = start + 2
+      peer.status_update_timer(change_at)
       expect(updates(peer)).to be == (explicit ? %w[A B] : ['A'])
-      peer.status_update_timer(start + 12)
+      peer.status_update_timer(change_at + 10)
       expect(updates(peer)).to be == (explicit ? %w[A B B] : %w[A B])
 
       start = subscribe(peer, '0', explicit ? true : nil)

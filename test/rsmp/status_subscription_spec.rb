@@ -181,6 +181,8 @@ describe RSMP::SiteProxy do
           site.components['a'].define_singleton_method(:get_status) { |*_args| %w[A recent] }
           arg = { 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => interval }
           arg['sOc'] = false if Gem::Version.new(core_version) >= Gem::Version.new('3.1.5')
+          # At this start time, subtracting it from the 2.5-second deadline rounds down.
+          mock(Async::Clock).replace(:now) { 30.02 }
           connection.process_status_subscribe(RSMP::StatusSubscribe.new('cId' => 'a', 'sS' => [arg]))
           subscription = connection.get_status_subscribe_interval('a', 'S0001', 'signalgroupstatus')
           start = subscription[:last_sent_at]
