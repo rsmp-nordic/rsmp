@@ -26,12 +26,7 @@
         "then" : {
           "properties" : {
             "s" : {
-              "description" : "Comma separated list of intersections which the status relates to, e.g. \u201c1,2\u201d.\nUse \u201c0\u201d for all intersections of the TLC.",
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "not" : {
-                "type" : "string",
-                "pattern" : "(?:^|,)(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))(?:,|$)"
-              }
+              "$ref" : "../defs/types.json#/$defs/intersectionList"
             }
           }
         }
@@ -47,9 +42,9 @@
         "then" : {
           "properties" : {
             "s" : {
-              "pattern" : "^(?:0|1|2|3)(?:,(?:0|1|2|3))*$",
-              "$comment" : "0: disabled\n1: dark mode\n2: yellow flash\n3: all red",
-              "$ref" : "../defs/definitions.json#/integer_list"
+              "description" : "- 0: disabled\n- 1: dark mode\n- 2: yellow flash\n- 3: all red",
+              "$ref" : "../defs/definitions.json#/integer_list",
+              "pattern" : "^(?:0|1|2|3)(?:,(?:0|1|2|3))*$"
             }
           }
         }

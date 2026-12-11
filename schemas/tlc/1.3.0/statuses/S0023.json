@@ -26,8 +26,8 @@
           "properties" : {
             "s" : {
               "description" : "Comma-separated list of dynamic bands. Each item uses the format pp-dd-ee, where:\npp=Time plan\ndd=Dynamic band number (1-10)\nee=Current extension value in seconds\n\nExample: \"1-1-12,1-3-5,2-1-0\" means that plan 1 has band 1 set to 12 seconds and band 3 set to 5 seconds, while plan 2 has band 1 set to 0 seconds.\n\nAn empty string means that no dynamic bands are configured.",
-              "pattern" : "^(?:[0-9]{1,2}-[0-9]{1,2}-[0-9]{1,2}(?:,[0-9]{1,2}-[0-9]{1,2}-[0-9]{1,2})*)?$",
-              "type" : "string"
+              "$ref" : "../defs/definitions.json#/string_list",
+              "pattern" : "^(?:(?:(?:(?!,)[0-9]){1,2}-(?:(?!,)[0-9]){1,2}-(?:(?!,)[0-9]){1,2})(?:,(?:(?:(?!,)[0-9]){1,2}-(?:(?!,)[0-9]){1,2}-(?:(?!,)[0-9]){1,2}))*)?$"
             }
           }
         }

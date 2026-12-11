@@ -20,12 +20,11 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Type of communication error, e.g. NTP or RSMP",
+            "description" : "Type of communication error, e.g. NTP or RSMP\n\n- rsmp: RSMP\n- ntp: NTP",
             "enum" : [
               "rsmp",
               "ntp"
             ],
-            "$comment" : "rsmp: RSMP\nntp: NTP",
             "type" : "string"
           }
         }

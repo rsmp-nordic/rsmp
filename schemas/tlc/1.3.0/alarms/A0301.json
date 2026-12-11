@@ -40,13 +40,7 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Type of detector",
-            "enum" : [
-              "loop",
-              "input"
-            ],
-            "$comment" : "loop: Inductive detector loop\ninput: External input",
-            "type" : "string"
+            "$ref" : "../defs/types.json#/$defs/detectorType"
           }
         }
       }
@@ -62,12 +56,7 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Detector forced on/off while detector error",
-            "enum" : [
-              "on",
-              "off"
-            ],
-            "type" : "string"
+            "$ref" : "../defs/types.json#/$defs/detectorErrorMode"
           }
         }
       }

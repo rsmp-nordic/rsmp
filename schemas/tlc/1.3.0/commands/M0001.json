@@ -31,13 +31,12 @@
         "then" : {
           "properties" : {
             "v" : {
-              "description" : "Set operating mode",
+              "description" : "Set operating mode\n\n- NormalControl: Normal Control\n- YellowFlash: Enables yellow flash\n- Dark: Enables dark mode",
               "enum" : [
                 "NormalControl",
                 "YellowFlash",
                 "Dark"
               ],
-              "$comment" : "NormalControl: Normal Control\nYellowFlash: Enables yellow flash\nDark: Enables dark mode",
               "type" : "string"
             }
           }

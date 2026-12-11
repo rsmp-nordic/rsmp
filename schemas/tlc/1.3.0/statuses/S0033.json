@@ -37,7 +37,7 @@
                     "$ref" : "../defs/definitions.json#/timestamp"
                   },
                   "s" : {
-                    "description" : "Current status of the priority request",
+                    "description" : "Current status of the priority request\n\n- received: A new priority request was received but has not yet been processed\n- queued: The priority request has been queued for later activation\n- activated: The priority was activated\n- completed: The priority was cancelled as expected\n- timeout: The priority has been queued for too long\n- rejected: The priority request cannot be granted\n- cooldown: A similar priority request means the priority request cannot be activated now\n- stale: The priority has been active too long without cancellation, and was therefore removed",
                     "enum" : [
                       "received",
                       "queued",
@@ -48,7 +48,6 @@
                       "cooldown",
                       "stale"
                     ],
-                    "$comment" : "received: A new priority request was received but has not yet been processed\nqueued: The priority request has been queued for later activation\nactivated: The priority was activated\ncompleted: The priority was cancelled as expected\ntimeout: The priority has been queued for too long\nrejected: The priority request cannot be granted\ncooldown: A similar priority request means the priority request cannot be activated now\nstale: The priority has been active too long without cancellation, and was therefore removed",
                     "type" : "string"
                   },
                   "e" : {

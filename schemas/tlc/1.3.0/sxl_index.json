@@ -167,7 +167,7 @@
     "S0023" : {
       "component" : "Traffic Light Controller",
       "required" : {
-        "status" : "string"
+        "status" : "string_list_as_string"
       }
     },
     "S0024" : {

@@ -41,13 +41,7 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Type of detector.",
-            "enum" : [
-              "loop",
-              "input"
-            ],
-            "$comment" : "loop: Inductive detector loop\ninput: External input",
-            "type" : "string"
+            "$ref" : "../defs/types.json#/$defs/detectorType"
           }
         }
       }
@@ -63,12 +57,7 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Detector forced on/off while detector error",
-            "enum" : [
-              "on",
-              "off"
-            ],
-            "type" : "string"
+            "$ref" : "../defs/types.json#/$defs/detectorErrorMode"
           }
         }
       }
@@ -101,14 +90,7 @@
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Type of logic error",
-            "enum" : [
-              "always_off",
-              "always_on",
-              "intermittent"
-            ],
-            "$comment" : "always_off: no detection during predefined max time\nalways_on: detection constantly on during predefined max time\nintermittent: intermittent logic fault (flutter)",
-            "type" : "string"
+            "$ref" : "../defs/types.json#/$defs/detectorLogicError"
           }
         }
       }

@@ -34,7 +34,7 @@
                 "Level1",
                 "Level2"
               ],
-              "$comment" : "Level1: Change security code 1\nLevel2: Change security code 2",
+              "description" : "- Level1: Change security code 1\n- Level2: Change security code 2",
               "type" : "string"
             }
           }
