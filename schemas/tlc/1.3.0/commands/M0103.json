@@ -30,11 +30,12 @@
         "then" : {
           "properties" : {
             "v" : {
-              "type" : "string",
               "enum" : [
                 "Level1",
                 "Level2"
-              ]
+              ],
+              "$comment" : "Level1: Change security code 1\nLevel2: Change security code 2",
+              "type" : "string"
             }
           }
         }

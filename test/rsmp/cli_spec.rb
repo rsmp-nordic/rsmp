@@ -343,6 +343,17 @@ describe RSMP::CLI do
       expect(result.output).to be(:include?, 'Error: Input file missing-sxl.yaml not found')
     end
 
+    it 'reports unsupported SXL YAML versions without writing output' do
+      with_temp_config('sxl.yaml', minimal_sxl_yaml('sxl_scheme_version: 3')) do |input|
+        Dir.mktmpdir do |dir|
+          result = invoke_cli('schema', 'generate', '--in', input, '--out', dir)
+          expect(result.status).to be == 1
+          expect(result.output).to be(:include?, 'Unsupported meta.sxl_scheme_version 3')
+          expect(Dir.children(dir)).to be == []
+        end
+      end
+    end
+
     it 'generates an SXL index alongside JSON Schema files' do
       Dir.mktmpdir do |dir|
         input = File.expand_path('../../schemas/tlc/1.3.0/source/sxl.yaml', __dir__)
@@ -357,9 +368,9 @@ describe RSMP::CLI do
         expect(index.dig('statuses', 'S0001')).not.to be(:include?, 'arguments')
         expect(index.dig('statuses', 'S0005', 'required', 'statusByIntersection')).to be == {
           'type' => 'array',
-          'items' => {
-            'intersection' => 'integer_as_string',
-            'startup' => 'boolean_as_string'
+          'elements' => {
+            'type' => 'object',
+            'properties' => { 'intersection' => 'integer_as_string', 'startup' => 'boolean_as_string' }
           }
         }
         expect(index.dig('commands', 'M0001', 'required', 'status')).to be == 'string'

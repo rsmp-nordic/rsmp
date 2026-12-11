@@ -66,8 +66,7 @@
           "properties" : {
             "s" : {
               "description" : "Source of the status change",
-              "$ref" : "../defs/definitions.json#/string_list",
-              "pattern" : "(?-mix:^(operator_panel|calendar_clock|control_block|forced|startup|other)(?:,(operator_panel|calendar_clock|control_block|forced|startup|other))*$)"
+              "$ref" : "../defs/types.json#/$defs/controlSourceList"
             }
           }
         }

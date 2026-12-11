@@ -67,12 +67,23 @@ module RSMP
 
         def read_metadata
           meta = require_hash(data['meta'], 'meta')
+          validate_scheme_version!(meta)
           @name = self.class.validate_name!(meta['name'])
           @version_string = meta['version'].to_s
           @version = VersionRequirement.exact_version(meta['version'], label: 'SXL version')
           @minimum_core_version = read_minimum_core_version(meta)
           @prefix = data['prefix']
           validate_prefix!
+        end
+
+        def validate_scheme_version!(meta)
+          return unless meta.key?('sxl_scheme_version')
+
+          version = meta['sxl_scheme_version']
+          return if 2.eql?(version)
+
+          raise Error,
+                "Unsupported meta.sxl_scheme_version #{version.inspect}; expected integer 2"
         end
 
         def read_minimum_core_version(meta)

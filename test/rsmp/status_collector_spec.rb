@@ -1,7 +1,7 @@
 require_relative '../support/site_proxy_stub'
 
 describe RSMP::StatusCollector do
-  let(:collect_timeout) { 5 }
+  let(:collect_timeout) { 1 }
   let(:want) do
     {
       s5: { 'sCI' => 'S0005', 'n' => 'status', 's' => false },

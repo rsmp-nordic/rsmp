@@ -154,7 +154,21 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0007.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "protocol"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -175,7 +189,21 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0008.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "timeplan"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -253,7 +281,21 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0201.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "colors"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -274,7 +316,21 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0202.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "colors"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -295,7 +351,57 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0301.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "detector"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "errormode"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "manual"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "type"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -316,7 +422,69 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0302.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "detector"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "errormode"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "logicerror"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "manual"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "type"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -337,7 +505,57 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0303.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "detector"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "errormode"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "manual"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "type"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -358,7 +576,69 @@
           "rvs" : {
             "items" : {
               "$ref" : "A0304.json"
-            }
+            },
+            "allOf" : [
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "detector"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "errormode"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "logicerror"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "manual"
+                    }
+                  }
+                }
+              },
+              {
+                "contains" : {
+                  "required" : [
+                    "n"
+                  ],
+                  "properties" : {
+                    "n" : {
+                      "const" : "type"
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       }

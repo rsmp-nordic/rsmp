@@ -1,6 +1,7 @@
 {
   "meta" : {
     "name" : "tlc",
+    "sxl_scheme_version" : 2,
     "description" : "Traffic Light Controllers",
     "version" : "1.3.0",
     "minimum_core_version" : "3.3.0"
@@ -40,9 +41,12 @@
         "status" : "boolean_as_string",
         "statusByIntersection" : {
           "type" : "array",
-          "items" : {
-            "intersection" : "integer_as_string",
-            "startup" : "boolean_as_string"
+          "elements" : {
+            "type" : "object",
+            "properties" : {
+              "intersection" : "integer_as_string",
+              "startup" : "boolean_as_string"
+            }
           }
         }
       }
@@ -234,12 +238,15 @@
       "required" : {
         "status" : {
           "type" : "array",
-          "items" : {
-            "d" : "integer_as_string",
-            "e" : "integer_as_string",
-            "r" : "string",
-            "s" : "string",
-            "t" : "timestamp"
+          "elements" : {
+            "type" : "object",
+            "properties" : {
+              "r" : "string",
+              "t" : "timestamp",
+              "s" : "string",
+              "e" : "integer_as_string",
+              "d" : "integer_as_string"
+            }
           }
         }
       }
@@ -255,8 +262,11 @@
       "required" : {
         "emergencyroutes" : {
           "type" : "array",
-          "items" : {
-            "id" : "integer_as_string"
+          "elements" : {
+            "type" : "object",
+            "properties" : {
+              "id" : "integer_as_string"
+            }
           }
         }
       }
@@ -658,7 +668,10 @@
       "priority" : 2,
       "category" : "D",
       "required" : {
-        "color" : "string"
+        "colors" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "A0202" : {
@@ -666,7 +679,10 @@
       "priority" : 3,
       "category" : "D",
       "required" : {
-        "color" : "string"
+        "colors" : {
+          "type" : "array",
+          "elements" : "string"
+        }
       }
     },
     "A0301" : {

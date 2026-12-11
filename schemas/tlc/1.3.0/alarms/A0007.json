@@ -21,11 +21,12 @@
         "properties" : {
           "v" : {
             "description" : "Type of communication error, e.g. NTP or RSMP",
-            "type" : "string",
             "enum" : [
-              "ntp",
-              "rsmp"
-            ]
+              "rsmp",
+              "ntp"
+            ],
+            "$comment" : "rsmp: RSMP\nntp: NTP",
+            "type" : "string"
           }
         }
       }

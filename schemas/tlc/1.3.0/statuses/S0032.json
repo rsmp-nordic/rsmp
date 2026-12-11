@@ -48,8 +48,9 @@
         "then" : {
           "properties" : {
             "s" : {
-              "$ref" : "../defs/definitions.json#/string_list",
-              "pattern" : "(?-mix:^(local|centralized|off)(?:,(local|centralized|off))*$)"
+              "pattern" : "^(?:local|centralized|off)(?:,(?:local|centralized|off))*$",
+              "$comment" : "local: Local coordination\ncentralized: Coordination with synchronized clock\noff: Coordination not active",
+              "$ref" : "../defs/definitions.json#/string_list"
             }
           }
         }
@@ -66,8 +67,7 @@
           "properties" : {
             "s" : {
               "description" : "Source of the status change",
-              "$ref" : "../defs/definitions.json#/string_list",
-              "pattern" : "(?-mix:^(operator_panel|calendar_clock|control_block|forced|startup|other)(?:,(operator_panel|calendar_clock|control_block|forced|startup|other))*$)"
+              "$ref" : "../defs/types.json#/$defs/controlSourceList"
             }
           }
         }

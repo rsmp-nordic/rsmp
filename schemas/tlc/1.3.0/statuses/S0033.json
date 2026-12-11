@@ -26,15 +26,7 @@
           "properties" : {
             "s" : {
               "description" : "JSON array of priority status items",
-              "type" : "array",
               "items" : {
-                "type" : "object",
-                "required" : [
-                  "r",
-                  "s",
-                  "t"
-                ],
-                "unevaluatedProperties" : false,
                 "properties" : {
                   "r" : {
                     "description" : "ID of the priority request",
@@ -46,17 +38,18 @@
                   },
                   "s" : {
                     "description" : "Current status of the priority request",
-                    "type" : "string",
                     "enum" : [
+                      "received",
+                      "queued",
                       "activated",
                       "completed",
-                      "cooldown",
-                      "queued",
-                      "received",
+                      "timeout",
                       "rejected",
-                      "stale",
-                      "timeout"
-                    ]
+                      "cooldown",
+                      "stale"
+                    ],
+                    "$comment" : "received: A new priority request was received but has not yet been processed\nqueued: The priority request has been queued for later activation\nactivated: The priority was activated\ncompleted: The priority was cancelled as expected\ntimeout: The priority has been queued for too long\nrejected: The priority request cannot be granted\ncooldown: A similar priority request means the priority request cannot be activated now\nstale: The priority has been active too long without cancellation, and was therefore removed",
+                    "type" : "string"
                   },
                   "e" : {
                     "description" : "Estimated green extension provided by the priority, in seconds\nOnly used when state is \u2018completed\u2019.",
@@ -74,8 +67,16 @@
                       "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
                     }
                   }
-                }
-              }
+                },
+                "required" : [
+                  "r",
+                  "t",
+                  "s"
+                ],
+                "additionalProperties" : false,
+                "type" : "object"
+              },
+              "type" : "array"
             }
           }
         }

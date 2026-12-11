@@ -32,12 +32,13 @@
           "properties" : {
             "v" : {
               "description" : "Set operating mode",
-              "type" : "string",
               "enum" : [
-                "Dark",
                 "NormalControl",
-                "YellowFlash"
-              ]
+                "YellowFlash",
+                "Dark"
+              ],
+              "$comment" : "NormalControl: Normal Control\nYellowFlash: Enables yellow flash\nDark: Enables dark mode",
+              "type" : "string"
             }
           }
         }

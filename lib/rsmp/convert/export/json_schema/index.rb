@@ -26,10 +26,10 @@ module RSMP
         def self.index_item(item, legacy_types:)
           arguments = item['arguments'] || {}
           entry = item.slice('component', 'priority', 'category')
-          required = typed_arguments(arguments.reject { |_name, argument| argument['optional'] == true },
-                                     legacy_types: legacy_types)
-          optional = typed_arguments(arguments.select { |_name, argument| argument['optional'] == true },
-                                     legacy_types: legacy_types)
+          required_names = required_argument_names(item)
+          required, optional = arguments.partition { |name, _| required_names.include?(name) }
+          required = typed_arguments(required.to_h, legacy_types: legacy_types)
+          optional = typed_arguments(optional.to_h, legacy_types: legacy_types)
           entry['required'] = required unless required.empty?
           entry['optional'] = optional unless optional.empty?
           entry
@@ -42,6 +42,8 @@ module RSMP
         end
 
         def self.argument_type_descriptor(argument, legacy_types:)
+          return argument.descriptor if argument.is_a?(VersionTwo::Argument)
+
           type = argument['type']
           case type
           when 'array'

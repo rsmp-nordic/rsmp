@@ -34,7 +34,8 @@ module RSMP
 
         def alarm_state(component, code, definition)
           component.alarms[code] || (definition && component.get_alarm_state(
-            code, priority: definition['priority'], category: definition['category'], timestamp: component.now
+            code, priority: definition['priority'], category: definition['category'], rvs: definition['rvs'],
+                  timestamp: component.now
           ))
         end
 

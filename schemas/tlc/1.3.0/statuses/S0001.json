@@ -30,8 +30,8 @@
           "properties" : {
             "s" : {
               "description" : "Signal group status as text field.\nEach character represents the state of the signal group in consecutive order,\nwhere the leftmost character starts with signal group 1.\nSignal group status is described in detail in the corresponding section.\nA dash \"-\" is used for undefined/non-existing signal groups.",
-              "type" : "string",
-              "pattern" : "^[a-hA-G0-9N-P]*$"
+              "pattern" : "^[a-hA-G0-9N-P]*$",
+              "type" : "string"
             }
           }
         }

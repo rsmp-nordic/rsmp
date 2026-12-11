@@ -41,11 +41,12 @@
         "properties" : {
           "v" : {
             "description" : "Type of detector.",
-            "type" : "string",
             "enum" : [
-              "input",
-              "loop"
-            ]
+              "loop",
+              "input"
+            ],
+            "$comment" : "loop: Inductive detector loop\ninput: External input",
+            "type" : "string"
           }
         }
       }
@@ -62,11 +63,11 @@
         "properties" : {
           "v" : {
             "description" : "Detector forced on/off while detector error",
-            "type" : "string",
             "enum" : [
-              "off",
-              "on"
-            ]
+              "on",
+              "off"
+            ],
+            "type" : "string"
           }
         }
       }

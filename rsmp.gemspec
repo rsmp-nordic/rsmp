@@ -39,6 +39,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'json_schemer', '~> 2.5'
   spec.add_dependency 'logger', '~> 1.7'
   spec.add_dependency 'ostruct', '~> 0.6'
+  spec.add_dependency 'regexp_parser', '~> 2.0'
   spec.add_dependency 'sqlite3', '~> 2.0'
   spec.add_dependency 'thor', '~> 1.5'
 end

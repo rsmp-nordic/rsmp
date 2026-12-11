@@ -26,6 +26,7 @@
         "then" : {
           "properties" : {
             "s" : {
+              "deprecated" : true,
               "description" : "False: Emergency route inactive\nTrue: Emergency route active",
               "$ref" : "../defs/definitions.json#/boolean"
             }
@@ -43,6 +44,7 @@
         "then" : {
           "properties" : {
             "s" : {
+              "deprecated" : true,
               "description" : "Number of emergency route (set to zero if no route is active)",
               "$ref" : "../defs/definitions.json#/integer",
               "not" : {

@@ -25,12 +25,13 @@
         "then" : {
           "properties" : {
             "s" : {
-              "$ref" : "../defs/definitions.json#/integer",
               "enum" : [
                 "0",
                 "1",
                 "2"
-              ]
+              ],
+              "$comment" : "0: Nobody logged in\n1: Operator logged in at level 1 (read only)\n2: Operator logged in at level 2 (read/write)",
+              "$ref" : "../defs/definitions.json#/integer"
             }
           }
         }

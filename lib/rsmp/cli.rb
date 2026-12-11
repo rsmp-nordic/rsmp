@@ -18,6 +18,9 @@ module RSMP
       end
       sxl = RSMP::Convert::Import::YAML.read(input)
       RSMP::Convert::Export::JSONSchema.write(sxl, output)
+    rescue RSMP::SXL::Processing::Error, ArgumentError => e
+      puts "Error: #{e.message}"
+      exit 1
     end
   end
 

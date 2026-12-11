@@ -35,7 +35,7 @@ describe RSMP::AlarmCollector do
     let(:proxy) { RSMP::SiteProxyStub.new Async::Task.current }
     let(:message) do
       RSMP::AlarmIssue.new(right.attributes.merge(
-                             'aCId' => 'A0301',
+                             'aCId' => 'A0001',
                              'aTs' => '2026-10-29T12:00:00.000Z',
                              'rvs' => []
                            ))

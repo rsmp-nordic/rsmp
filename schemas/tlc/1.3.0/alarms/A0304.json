@@ -42,11 +42,12 @@
         "properties" : {
           "v" : {
             "description" : "Type of detector.",
-            "type" : "string",
             "enum" : [
-              "input",
-              "loop"
-            ]
+              "loop",
+              "input"
+            ],
+            "$comment" : "loop: Inductive detector loop\ninput: External input",
+            "type" : "string"
           }
         }
       }
@@ -63,11 +64,11 @@
         "properties" : {
           "v" : {
             "description" : "Detector forced on/off while detector error",
-            "type" : "string",
             "enum" : [
-              "off",
-              "on"
-            ]
+              "on",
+              "off"
+            ],
+            "type" : "string"
           }
         }
       }
@@ -101,12 +102,13 @@
         "properties" : {
           "v" : {
             "description" : "Type of logic error",
-            "type" : "string",
             "enum" : [
               "always_off",
               "always_on",
               "intermittent"
-            ]
+            ],
+            "$comment" : "always_off: no detection during predefined max time\nalways_on: detection constantly on during predefined max time\nintermittent: intermittent logic fault (flutter)",
+            "type" : "string"
           }
         }
       }

@@ -44,14 +44,7 @@
           "properties" : {
             "s" : {
               "description" : "False: Intersection is not in start up mode\nTrue: Intersection is currently in start up mode",
-              "type" : "array",
               "items" : {
-                "type" : "object",
-                "required" : [
-                  "intersection",
-                  "startup"
-                ],
-                "unevaluatedProperties" : false,
                 "properties" : {
                   "intersection" : {
                     "description" : "Intersection id",
@@ -65,8 +58,15 @@
                     "description" : "Start up mode",
                     "$ref" : "../defs/definitions.json#/boolean"
                   }
-                }
-              }
+                },
+                "required" : [
+                  "intersection",
+                  "startup"
+                ],
+                "additionalProperties" : false,
+                "type" : "object"
+              },
+              "type" : "array"
             }
           }
         }

@@ -66,7 +66,7 @@ $ rsmp config check config/supervisor.yaml --type supervisor
 Generate JSON Schema files from an SXL YAML file:
 
 ```console
-$ rsmp schema generate --in schemas/tlc/1.3.0/sxl.yaml --out /tmp/tlc-schema
+$ rsmp schema generate --in schemas/tlc/1.3.0/source/sxl.yaml --out /tmp/tlc-schema
 ```
 
 Resolve an SXL and its dependencies from local sources:
@@ -226,7 +226,7 @@ Common validation errors include:
 Generates JSON Schema files from an `sxl.yaml` file.
 
 ```console
-$ rsmp schema generate --in schemas/tlc/1.3.0/sxl.yaml --out /tmp/tlc-schema
+$ rsmp schema generate --in schemas/tlc/1.3.0/source/sxl.yaml --out /tmp/tlc-schema
 ```
 
 Options:
@@ -237,6 +237,32 @@ Options:
 The input can use either the top-level `components` or `objects` mapping. Both forms are normalized to
 `components` before processing. The command
 writes the generated status, command, alarm, root schema, definitions, and `sxl_index.json` files to the output directory.
+
+Set `meta.sxl_scheme_version: 2` (an integer) for the JSON Schema input format.
+Unversioned input uses the historical converter. An unsupported version fails before writing files.
+In version 2, `arguments` maps each name directly to a Draft 2020-12 value schema.
+Arguments are required by default. List exceptions beside `arguments`, for example
+`optional: [duration]`. Inside an object-valued argument, use JSON Schema’s `properties`
+and `required` keywords. Put reusable schemas under top-level `types` and
+refer to them with, for example, `items: {type: alarmColor}`. Generated references resolve
+within the output directory. Core aliases such as `integer_as_string` remain available.
+For `integer_as_string` and `number_as_string`, put `minimum` and `maximum` directly
+on the value schema. For `integer_list_as_string` and `number_list_as_string`, use
+`list_as_string_items: {minimum: 0, maximum: 255}` to constrain each comma-separated
+number. Both bounds are inclusive and either can be omitted. For `integer_list_as_string`,
+`list_as_string_items: {enum: [0, 1, 2, 3]}` restricts each item to the exact decimal
+spelling of a listed integer. For example, `"0,3"` is valid and `"0,03"` is invalid.
+For `string_list_as_string`,
+use `list_as_string_items: {enum: [operator_panel, forced]}` to list the allowed
+strings for each item. For example, `"operator_panel,forced"` is valid. Commas
+separate items on the wire and cannot appear inside an enum value.
+
+Use `list_as_string_items: {pattern: '^[0-9]{1,2}-[0-9]{1,2}-[0-9]{1,2}$'}`
+to check the format of each dynamic-band entry. This accepts `"1-1-12,1-3-5"`
+and the empty list `""`. A trailing comma introduces an empty entry, which fails
+this pattern. Item patterns support ordinary regex groups, classes, anchors,
+alternation and quantifiers. Lookarounds, named groups and backreferences are
+unsupported. JSON arrays use standard `items`.
 
 A top-level SXL `prefix` qualifies component types and message codes. For example, with
 `prefix: road/`, a `plan/current` status on `controller` is addressed as `road/plan/current`

@@ -4,7 +4,7 @@
   "properties" : {
     "n" : {
       "enum" : [
-        "color"
+        "colors"
       ]
     }
   },
@@ -13,20 +13,19 @@
       "if" : {
         "properties" : {
           "n" : {
-            "const" : "color"
+            "const" : "colors"
           }
         }
       },
       "then" : {
         "properties" : {
           "v" : {
-            "description" : "Color of lamp",
-            "type" : "string",
-            "enum" : [
-              "green",
-              "red",
-              "yellow"
-            ]
+            "description" : "Colors of the affected lamps",
+            "items" : {
+              "$ref" : "../defs/types.json#/$defs/alarmColor"
+            },
+            "uniqueItems" : true,
+            "type" : "array"
           }
         }
       }

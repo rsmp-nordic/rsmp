@@ -47,8 +47,9 @@
         "then" : {
           "properties" : {
             "s" : {
-              "$ref" : "../defs/definitions.json#/integer_list",
-              "pattern" : "(?-mix:^(0|1|2|3)(?:,(0|1|2|3))*$)"
+              "pattern" : "^(?:0|1|2|3)(?:,(?:0|1|2|3))*$",
+              "$comment" : "0: disabled\n1: dark mode\n2: yellow flash\n3: all red",
+              "$ref" : "../defs/definitions.json#/integer_list"
             }
           }
         }

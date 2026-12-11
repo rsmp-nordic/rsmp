@@ -47,6 +47,11 @@ module RSMP
                     else
                       { 'items' => { '$ref' => item_filename(code) } }
                     end
+          if alarm[:required]&.any?
+            returns['allOf'] = alarm[:required].map do |name|
+              { 'contains' => { 'required' => ['n'], 'properties' => { 'n' => { 'const' => name } } } }
+            end
+          end
           {
             'if' => { 'required' => ['aCId'], 'properties' => { 'aCId' => { 'const' => code } } },
             'then' => { 'properties' => { 'rvs' => returns } }
@@ -162,6 +167,8 @@ module RSMP
         end
 
         def self.required_argument_names(item)
+          return item[:required] if item.key?(:required)
+
           (item['arguments'] || {}).reject { |_name, argument| argument['optional'] == true }.keys.sort
         end
 
@@ -182,6 +189,7 @@ module RSMP
             'version' => meta['version'],
             'allOf' => root_type_rules
           }
+          json['sxl_scheme_version'] = meta['sxl_scheme_version'] if meta.key?('sxl_scheme_version')
           json['prefix'] = meta['prefix'] if meta['prefix']
           json['minimum_core_version'] = meta['minimum_core_version'] if meta['minimum_core_version']
           out['rsmp.json'] = output_json json

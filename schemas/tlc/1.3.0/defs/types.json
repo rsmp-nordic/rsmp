@@ -1,0 +1,18 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$defs" : {
+    "alarmColor" : {
+      "enum" : [
+        "red",
+        "yellow",
+        "green"
+      ],
+      "type" : "string"
+    },
+    "controlSourceList" : {
+      "pattern" : "^(?:operator_panel|calendar_clock|control_block|forced|startup|other)(?:,(?:operator_panel|calendar_clock|control_block|forced|startup|other))*$",
+      "$comment" : "operator_panel: Operator panel\ncalendar_clock: Calendar/clock\ncontrol_block: Control block\nforced: Forced due to external command e.g. supervisor\nstartup: Set after startup mode\nother: Other reason",
+      "$ref" : "../defs/definitions.json#/string_list"
+    }
+  }
+}

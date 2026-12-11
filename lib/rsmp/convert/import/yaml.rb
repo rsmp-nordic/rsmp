@@ -21,10 +21,15 @@ module RSMP
           meta = document.data.fetch('meta').dup
           meta['prefix'] = document.prefix if document.prefix
           sxl = { meta: meta, alarms: {}, statuses: {}, commands: {} }
+          sxl.merge!(types: document.data.fetch('types', {}), source: document.path) if meta.key?('sxl_scheme_version')
+          add_messages(document, sxl)
+          sxl
+        end
+
+        def self.add_messages(document, sxl)
           document.message_codes.each do |message|
             sxl.fetch(message.group)[message.id] = message.attributes.merge('component' => message.component)
           end
-          sxl
         end
       end
     end

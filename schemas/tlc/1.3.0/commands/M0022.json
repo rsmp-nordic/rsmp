@@ -199,12 +199,13 @@
         "then" : {
           "properties" : {
             "v" : {
-              "type" : "string",
               "enum" : [
-                "cancel",
                 "new",
-                "update"
-              ]
+                "update",
+                "cancel"
+              ],
+              "$comment" : "new: New priority request\nupdate: Update to existing priority request\ncancel: Cancel an existing priority",
+              "type" : "string"
             }
           }
         }
@@ -263,21 +264,22 @@
           "properties" : {
             "v" : {
               "description" : "Vehicle type",
-              "type" : "string",
               "enum" : [
-                "bicycle",
-                "bus",
-                "car",
-                "emergency",
-                "heavyTruck",
-                "lightTruck",
-                "motorcycle",
-                "other",
                 "pedestrian",
+                "bicycle",
+                "motorcycle",
+                "car",
+                "bus",
+                "lightTruck",
+                "heavyTruck",
+                "tram",
+                "emergency",
                 "safetyCar",
                 "specialTransport",
-                "tram"
-              ]
+                "other"
+              ],
+              "$comment" : "pedestrian: Pedestrians\nbicycle: Bicycles\nmotorcycle: Motorcycles\ncar: Passenger vehicle\nbus: Bus used for public transport\nlightTruck: Light truck\nheavyTruck: Heavy truck\ntram: Trams used for Public transport\nemergency: Police, fire or ambulance\nsafetyCar: For e.g. escort vehicles\nspecialTransport: For e.g. heavy load\nother: Other type of vehicle",
+              "type" : "string"
             }
           }
         }

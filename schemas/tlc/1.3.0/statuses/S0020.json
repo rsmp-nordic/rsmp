@@ -47,8 +47,9 @@
         "then" : {
           "properties" : {
             "s" : {
-              "$ref" : "../defs/definitions.json#/string_list",
-              "pattern" : "(?-mix:^(startup|control|standby|failure|test)(?:,(startup|control|standby|failure|test))*$)"
+              "pattern" : "^(?:startup|control|standby|failure|test)(?:,(?:startup|control|standby|failure|test))*$",
+              "$comment" : "startup: The controller starts up, performs a power on self test and performs each :term:`start-up interval`\ncontrol: Normal 3-light control\nstandby: The controller is in dark or yellow flash mode (either according to programming or manually set)\nfailure: The controller has a \u201cmajor fault\u201d defined according to 3.8 in EN12675. The controller is in dark or yellow flash mode\ntest: Mode used for various tests, e.g. signal lights",
+              "$ref" : "../defs/definitions.json#/string_list"
             }
           }
         }

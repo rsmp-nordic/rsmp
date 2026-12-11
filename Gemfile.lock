@@ -10,6 +10,7 @@ PATH
       json_schemer (~> 2.5)
       logger (~> 1.7)
       ostruct (~> 0.6)
+      regexp_parser (~> 2.0)
       sqlite3 (~> 2.0)
       thor (~> 1.5)
 

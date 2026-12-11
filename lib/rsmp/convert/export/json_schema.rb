@@ -8,6 +8,7 @@ require_relative 'json_schema/values'
 require_relative 'json_schema/items'
 require_relative 'json_schema/outputs'
 require_relative 'json_schema/index'
+require_relative 'json_schema/version_two'
 
 module RSMP
   module Convert
@@ -44,8 +45,12 @@ module RSMP
 
         # generate the json schema from a string containing yaml
         def self.generate(sxl)
-          sxl = normalize_legacy_types(sxl) if legacy_types?(sxl)
           out = {}
+          if sxl[:meta].key?('sxl_scheme_version')
+            sxl = VersionTwo.new(sxl).compile(out)
+          elsif legacy_types?(sxl)
+            sxl = normalize_legacy_types(sxl)
+          end
           output_root out, sxl[:meta]
           output_alarms out, sxl[:alarms]
           output_statuses out, sxl[:statuses]
