@@ -25,10 +25,14 @@ module RSMP
 
       def validate_effective!(config)
         validate!(config, path: File.join(SCHEMAS_PATH, 'required_settings.json'))
+        return if config.fetch('components').values.compact.any?(&:any?)
+
+        raise ConfigurationError, "Configure at least one site component#{source_suffix}"
       end
 
       def default_message_buffer
         {
+          'persistent' => false,
           'max_messages' => 10_000,
           'statuses' => true
         }
@@ -38,16 +42,8 @@ module RSMP
         [{ 'ip' => '127.0.0.1', 'port' => 12_111 }]
       end
 
-      def default_sxls
-        { 'tlc' => RSMP::Schema.latest_version(:tlc) }
-      end
-
       def default_intervals
-        { 'timer' => 0.1, 'watchdog' => 1, 'reconnect' => 0.1 }
-      end
-
-      def default_timeouts
-        { 'watchdog' => 2, 'acknowledgement' => 2 }
+        super.merge('timer' => 0.1)
       end
 
       def default_components
@@ -56,9 +52,10 @@ module RSMP
 
       def apply_defaults(options)
         defaults = defaults()
-        defaults['components'] = {} if options['core_version'] == '3.3.0'
+        defaults['sxls'] = default_sxls(options['core_version']) unless options.key?('sxls')
+        defaults['components'] = {} if %w[3.3.0 latest].include?(options['core_version'])
         defaults['components']['main'] = options['components']['main'] if options.dig('components', 'main')
-        data = defaults.deep_merge(options)
+        data = Config.merge(defaults, options)
         port = data.dig('supervisors', 0, 'port')
         data['port'] ||= port if port
         data

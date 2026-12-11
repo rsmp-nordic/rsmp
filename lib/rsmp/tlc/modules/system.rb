@@ -1,9 +1,14 @@
+require 'base64'
+require 'digest'
+
 module RSMP
   module TLC
     module Modules
       # System-level commands and status for traffic controllers
       # Handles restart, emergency routes, security, clock, version, and configuration
       module System
+        TrafficConfiguration = Data.define(:checksum, :encoded, :timestamp)
+
         def clock
           node.clock
         end
@@ -11,22 +16,30 @@ module RSMP
         # M0004 - Restart traffic light controller
         def handle_m0004(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          # don't restart immeediately, since we need to first send command response
-          # instead, defer an action, which will be handled by the TLC site
-          log 'Sheduling restart of TLC', level: :info
-          @node.defer :restart
+          return yield @node.method(:restart) if block_given?
+
+          @node.restart
         end
 
         # M0103 - Set security code
         def handle_m0103(arg, _options = {})
-          level = { 'Level1' => 1, 'Level2' => 2 }[arg['status']]
-          @node.change_security_code level, arg['oldSecurityCode'], arg['newSecurityCode']
+          @node.change_security_code security_level(arg), arg['oldSecurityCode'], arg['newSecurityCode']
+        end
+
+        def security_level(arg)
+          { 'Level1' => 1, 'Level2' => 2 }.fetch(arg['status']) { raise MessageRejected, 'Unknown security level' }
         end
 
         # M0104 - Set clock
         def handle_m0104(arg, _options = {})
           @node.verify_security_code 1, arg['securityCode']
-          time = Time.new(
+          time = command_time(arg)
+          clock.set time
+          log "Clock set to #{time}, (adjustment is #{clock.adjustment}s)", level: :info
+        end
+
+        def command_time(arg)
+          Time.new(
             arg['year'],
             arg['month'],
             arg['day'],
@@ -35,22 +48,17 @@ module RSMP
             arg['second'],
             'UTC'
           )
-          clock.set time
-          log "Clock set to #{time}, (adjustment is #{clock.adjustment}s)", level: :info
+        rescue ArgumentError => e
+          raise MessageRejected, e.message
         end
 
         # S0005 - Traffic controller starting
         def handle_s0005(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status @is_starting
+            TrafficControllerSite.make_status @startup_sequence.active?
           when 'statusByIntersection' # from sxl 1.2.0
-            TrafficControllerSite.make_status([
-                                                {
-                                                  'intersection' => '1',
-                                                  'startup' => @is_starting
-                                                }
-                                              ])
+            TrafficControllerSite.make_status([{ 'intersection' => '1', 'startup' => @startup_sequence.active? }])
           end
         end
 
@@ -127,26 +135,39 @@ module RSMP
         def handle_s0097(_status_code, status_name = nil, _options = {})
           case status_name
           when 'checksum'
-            TrafficControllerSite.make_status '1'
+            TrafficControllerSite.make_status traffic_configuration.checksum
           when 'timestamp'
-            now = clock.to_s
-            TrafficControllerSite.make_status now
+            TrafficControllerSite.make_status traffic_configuration.timestamp
           end
         end
 
         # S0098 - Configuration data
         def handle_s0098(_status_code, status_name = nil, _options = {})
-          settings = node.site_settings.slice('components', 'signal_plans', 'inputs', 'startup_sequence')
-          json = JSON.generate(settings)
           case status_name
           when 'config'
-            TrafficControllerSite.make_status json
+            TrafficControllerSite.make_status traffic_configuration.encoded
           when 'timestamp'
-            now = clock.to_s
-            TrafficControllerSite.make_status now
+            TrafficControllerSite.make_status traffic_configuration.timestamp
           when 'version'
-            TrafficControllerSite.make_status Digest::MD5.hexdigest(json)
+            TrafficControllerSite.make_status traffic_configuration.checksum
           end
+        end
+
+        def traffic_configuration
+          bytes = JSON.generate(traffic_parameters)
+          checksum = Digest::SHA256.hexdigest(bytes)
+          return @traffic_configuration if @traffic_configuration&.checksum == checksum
+
+          encoded = Base64.strict_encode64(bytes).freeze
+          @traffic_configuration = TrafficConfiguration.new(checksum.freeze, encoded, clock.to_s.freeze)
+        end
+
+        def traffic_parameters
+          settings = node.site_settings.slice('components', 'inputs', 'startup_sequence')
+          settings['signal_plans'] = @plans.transform_values(&:traffic_parameters)
+          settings['week_time_table'] = @schedule.week_status
+          settings['day_time_table'] = @schedule.switch_status
+          settings
         end
       end
     end

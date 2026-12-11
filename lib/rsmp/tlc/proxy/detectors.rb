@@ -6,29 +6,19 @@ module RSMP
       module Detectors
         # M0008 - Force detector logic to a given mode and status.
         # component_id must refer to the detector logic component, not main.
-        def force_detector_logic(component_id, status:, mode:, within:)
+        def force_detector_logic(component_id, status:, mode:, within:, duration: 0)
           readiness = validate_ready 'force detector logic'
           return readiness if readiness.failure?
 
-          security_code = security_code_for(2)
-
-          command_list = [{
-            'cCI' => 'M0008',
-            'cO' => 'setForceDetectorLogic',
-            'n' => 'status',
-            'v' => command_value('M0008', 'status', status)
-          }, {
-            'cCI' => 'M0008',
-            'cO' => 'setForceDetectorLogic',
-            'n' => 'securityCode',
-            'v' => security_code.to_s
-          }, {
-            'cCI' => 'M0008',
-            'cO' => 'setForceDetectorLogic',
-            'n' => 'mode',
-            'v' => command_value('M0008', 'mode', mode)
-          }]
-          send_command_and_collect(command_list, component: component_id, within: within)
+          args = { status: command_value('M0008', 'status', status), mode: command_value('M0008', 'mode', mode),
+                   securityCode: security_code_for(2).to_s }
+          if Schema.sxl_argument_descriptor(name, sxl_version, :commands, 'M0008', 'duration')
+            args[:duration] = command_value('M0008', 'duration', duration)
+          elsif integer_value(duration) != 0
+            return Result.failure(:unsupported, message: "TLC #{sxl_version} has no detector duration", source: :local)
+          end
+          list = CommandList.new('M0008', 'setForceDetectorLogic', **args)
+          send_command_and_collect(list.to_a, component: component_id, within: within)
         end
 
         def force_detector_logic!(...)
@@ -40,7 +30,7 @@ module RSMP
           readiness = validate_ready 'set trigger level'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 

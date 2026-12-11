@@ -36,6 +36,10 @@ module RSMP
           raise EOFError, 'Connection closed by peer' unless json
 
           Result.success(json)
+        rescue Protocol::FrameError => e
+          source = e.is_a?(Protocol::FrameTimeout) ? :timeout : :peer
+          Result.failure(:invalid_frame, message: e.message, source: source, cause: e,
+                                         context: { reason: :protocol_failure, session_id: session_id })
         rescue EOFError => e
           connection_read_failure(:peer_closed, 'Connection closed by peer', e)
         rescue IOError, Errno::ECONNRESET, Errno::EPIPE => e
@@ -72,7 +76,7 @@ module RSMP
         end
 
         def process_received_line(json)
-          beginning = Time.now
+          beginning = Async::Clock.now
           result = process_packet(json)
           log_processing_statistics(result, beginning)
           result
@@ -80,7 +84,7 @@ module RSMP
 
         def log_processing_statistics(result, beginning)
           message = result.success? ? result.value : result.failure.context[:message]
-          duration = Time.now - beginning
+          duration = Async::Clock.now - beginning
           type = message.respond_to?(:type) ? message.type : 'Unknown'
           m_id = message.respond_to?(:m_id) ? Logger.shorten_message_id(message.m_id) : nil
           log([type, m_id, processing_speed(duration)].compact.join(' '), level: :statistics)
@@ -98,7 +102,7 @@ module RSMP
           id = @session_id
           interval = @site_settings['intervals']['timer'] || 1
           log "Starting timer with interval #{interval} seconds", level: :debug
-          @latest_watchdog_received = Clock.now
+          @latest_watchdog_received = Async::Clock.now
           @timer = session_tasks.async do |task|
             task.annotate "timer session #{id}"
             run_timer(task, interval, id)
@@ -106,13 +110,12 @@ module RSMP
         end
 
         def run_timer(task, interval, id)
-          next_time = Time.now.to_f
-          while session_active?(id)
-            result = timer(Clock.now)
-            return result if result.failure?
+          each_tick(task, interval) do |now|
+            break unless session_active?(id)
 
-            next_time += interval
-            task.sleep([next_time - Time.now.to_f, 0].max) if session_active?(id)
+            result = timer(now)
+            return result if result.failure?
+            break unless session_active?(id)
           end
           Result.success(:closed)
         end

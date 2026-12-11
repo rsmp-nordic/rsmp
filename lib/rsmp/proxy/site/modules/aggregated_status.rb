@@ -34,26 +34,21 @@ module RSMP
                                                       })
           message.attributes.delete('cId') if core_3_3_0_or_newer?
           apply_nts_message_attributes message
-          collector = AggregatedStatusCollector.new(self, timeout: within, m_id: m_id, num: 1)
-          send_message_and_collect(message, collector, validate: validate)
+          reply_component = message.attributes['cId']
+          collector = AggregatedStatusCollector.new(self, timeout: within, m_id: m_id, num: 1,
+                                                          component: reply_component)
+          collect_exclusive_reply(message, collector, [[:aggregated_status, reply_component]], validate: validate)
         end
 
         def request_aggregated_status_and_collect!(...)
           request_aggregated_status_and_collect(...).value!
         end
 
-        def validate_aggregated_status(message, status_elements)
-          return if status_elements.is_a?(Array) && status_elements.size == 8
-
-          dont_acknowledge message, 'Received', reaons
-          raise InvalidMessage
-        end
-
         def process_aggregated_status(message)
           return process_site_aggregated_status(message) if core_3_3_0_or_newer?
 
-          status_elements = message.attribute('se')
-          validate_aggregated_status(message, status_elements)
+          bits = message.status_bits(legacy_strings: core_version && version_meets_requirement?(core_version,
+                                                                                                '<=3.1.2'))
           c_id = message.attributes['cId']
           component = find_component c_id
           unless component
@@ -62,16 +57,22 @@ module RSMP
             return
           end
 
-          component.aggregated_status_bools = status_elements
+          component.store_aggregated_status(bits, message.wire_timestamp('aSTS'))
           log "Received #{message.type} status for component #{c_id} [#{component.aggregated_status.join(', ')}]",
               message: message
           acknowledge message
         end
 
         def process_site_aggregated_status(message)
-          @site_aggregated_status = message.attribute('se').dup.freeze
+          bits = message.status_bits
+          timestamp = message.wire_timestamp('aSTS')
+          current = !@site_aggregate_timestamp || timestamp >= @site_aggregate_timestamp
+          if current
+            @site_aggregated_status = bits.freeze
+            @site_aggregate_timestamp = timestamp
+          end
           acknowledge message
-          @supervisor.site_aggregated_status_changed(self)
+          @supervisor.site_aggregated_status_changed(self) if current
           complete_initial_status(message)
         end
 

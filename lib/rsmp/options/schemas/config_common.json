@@ -2,6 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "config_common.json",
   "$defs": {
+    "framing": {
+      "type": "object",
+      "properties": {
+        "max_payload_bytes": { "type": "integer", "minimum": 1 },
+        "frame_timeout": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
     "sxl_versions": {
       "oneOf": [
         { "type": "string" },
@@ -14,34 +22,39 @@
       ]
     },
     "endpoint": {
+      "$ref": "#/$defs/endpoint_address",
+      "unevaluatedProperties": false
+    },
+    "endpoint_address": {
       "type": "object",
       "properties": {
         "ip": { "type": "string" },
         "port": { "type": ["integer", "string"] }
       },
-      "required": ["ip", "port"],
-      "additionalProperties": false
+      "required": ["ip", "port"]
     },
+    "positive_seconds": { "type": "number", "exclusiveMinimum": 0 },
+    "optional_seconds": { "oneOf": [{ "$ref": "#/$defs/positive_seconds" }, { "const": false }] },
     "intervals": {
       "type": "object",
       "properties": {
-        "timer": { "type": "number" },
-        "watchdog": { "type": "number" },
-        "reconnect": { "type": "number" },
-        "after_connect": { "type": "number" }
+        "timer": { "$ref": "#/$defs/positive_seconds" },
+        "watchdog": { "$ref": "#/$defs/optional_seconds" },
+        "reconnect": { "$ref": "#/$defs/optional_seconds" },
+        "after_connect": { "type": "number", "minimum": 0 }
       },
       "additionalProperties": false
     },
     "timeouts": {
       "type": "object",
       "properties": {
-        "connect": { "type": "number" },
-        "ready": { "type": "number" },
-        "watchdog": { "type": "number" },
-        "acknowledgement": { "type": "number" },
-        "command": { "type": "number" },
-        "command_timeout": { "type": "number" },
-        "status_response": { "type": "number" }
+        "connect": { "$ref": "#/$defs/positive_seconds" },
+        "ready": { "$ref": "#/$defs/positive_seconds" },
+        "watchdog": { "$ref": "#/$defs/optional_seconds" },
+        "acknowledgement": { "$ref": "#/$defs/positive_seconds" },
+        "command": { "$ref": "#/$defs/positive_seconds" },
+        "command_timeout": { "$ref": "#/$defs/positive_seconds" },
+        "status_response": { "$ref": "#/$defs/positive_seconds" }
       },
       "additionalProperties": false
     },
@@ -71,14 +84,15 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "cycle_time": { "type": "number" },
+          "cycle_time": { "type": "integer", "minimum": 1 },
           "states": {
             "type": "object",
             "additionalProperties": { "type": "string" }
           },
           "dynamic_bands": {
             "type": "object",
-            "additionalProperties": { "type": "integer" }
+            "propertyNames": { "pattern": "^(?:0?[1-9]|10)$" },
+            "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 99 }
           }
         },
         "additionalProperties": false
@@ -114,7 +128,9 @@
     "message_buffer": {
       "type": "object",
       "properties": {
+        "persistent": { "type": "boolean" },
         "max_messages": { "type": "integer", "minimum": 1 },
+        "directory": { "type": "string", "minLength": 1 },
         "statuses": {
           "oneOf": [
             { "type": "boolean" },

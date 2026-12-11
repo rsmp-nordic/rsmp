@@ -15,6 +15,7 @@ module RSMP
     module Export
       # Converts SXL definitions to JSON Schema files.
       module JSONSchema
+        BUNDLED_CORE_ROOT = File.expand_path('../../../../schemas/core', __dir__).freeze
         JSON_OPTIONS = {
           array_nl: "\n",
           object_nl: "\n",
@@ -33,9 +34,9 @@ module RSMP
         end
 
         # Path to definitions.json for the fallback bundled core schema version
-        def self.definitions_source(sxl)
+        def self.definitions_source(sxl, core_root = BUNDLED_CORE_ROOT)
           version = minimum_core_version(sxl)
-          path = File.expand_path("../../../../schemas/core/#{version}/definitions.json", __dir__)
+          path = File.join(core_root, version, 'definitions.json')
           raise "Missing core definitions for RSMP #{version}" unless File.exist?(path)
 
           path
@@ -82,7 +83,7 @@ module RSMP
         end
 
         # convert yaml to json schema and write files to a folder
-        def self.write(sxl, folder)
+        def self.write(sxl, folder, core_root: BUNDLED_CORE_ROOT)
           out = generate sxl
           out.each_pair do |relative_path, str|
             path = File.join(folder, relative_path)
@@ -92,7 +93,7 @@ module RSMP
           # Copy definitions.json so each version folder is self-contained
           defs_dest = File.join(folder, 'defs', 'definitions.json')
           FileUtils.mkdir_p File.dirname(defs_dest)
-          source = definitions_source(sxl)
+          source = definitions_source(sxl, core_root)
           FileUtils.cp source, defs_dest
         end
       end

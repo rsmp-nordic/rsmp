@@ -4,6 +4,8 @@ module RSMP
       # Message acknowledgement handling
       # Manages sending/receiving acks and nacks, and tracking acknowledged messages
       module Acknowledgements
+        PendingAcknowledgement = Data.define(:message, :sent_at)
+
         def acknowledge(original)
           raise ArgumentError, 'original message is required' unless original
 
@@ -13,6 +15,7 @@ module RSMP
           return delivery if delivery.failure?
 
           check_ingoing_acknowledged original
+          delivery
         end
 
         def dont_acknowledge(original, prefix = nil, reason = nil, force: true)
@@ -31,48 +34,38 @@ module RSMP
         def expect_acknowledgement(message)
           return if message.is_a?(MessageAck) || message.is_a?(MessageNotAck)
 
-          @awaiting_acknowledgement[message.m_id] = message
+          @awaiting_acknowledgement[message.m_id] = PendingAcknowledgement.new(message, Async::Clock.now)
         end
 
         def dont_expect_acknowledgement(message)
-          @awaiting_acknowledgement.delete message.attribute('oMId')
+          @awaiting_acknowledgement.delete(message.attribute('oMId'))&.message
         end
 
         def check_ack_timeout(now)
           timeout = @site_settings['timeouts']['acknowledgement']
-          # hash cannot be modify during iteration, so clone it
-          @awaiting_acknowledgement.clone.each_pair do |_m_id, message|
-            latest = message.timestamp + timeout
-            next unless now > latest
+          overdue = @awaiting_acknowledgement.each_value.find { |entry| now - entry.sent_at > timeout }
+          return Result.success unless overdue
 
-            str = "No acknowledgements for #{message.type} #{message.m_id_short} within #{timeout} seconds"
-            log str, level: :error
-            failure = Failure.new(
-              code: :missing_acknowledgement,
-              message: str,
-              source: :peer,
-              context: { message: message, reason: :missing_acknowledgement, session_id: session_id }
-            )
-            distribute_event(
-              Event.new(
-                type: :missing_acknowledgement,
-                source: self,
-                session_id: session_id,
-                message: message,
-                failure: failure
-              )
-            )
-            return Result.failure(failure: failure)
-          end
-
-          Result.success
+          message = overdue.message
+          str = "No acknowledgements for #{message.type} #{message.m_id_short} within #{timeout} seconds"
+          log str, level: :error
+          failure = Failure.new(
+            code: :missing_acknowledgement,
+            message: str,
+            source: :peer,
+            context: { message: message, reason: :missing_acknowledgement, session_id: session_id }
+          )
+          distribute_event(
+            Event.new(type: :missing_acknowledgement, source: self, session_id: session_id, message: message,
+                      failure: failure)
+          )
+          Result.failure(failure: failure)
         end
 
         def find_original_for_message(message)
-          @awaiting_acknowledgement[message.attribute('oMId')]
+          @awaiting_acknowledgement[message.attribute('oMId')]&.message
         end
 
-        # TODO: this might be better handled by a proper event machine using e.g. the EventMachine gem
         def check_outgoing_acknowledged(message)
           return if @outgoing_acknowledged[message.type]
 
@@ -111,8 +104,6 @@ module RSMP
 
             check_outgoing_acknowledged original
 
-            @acknowledgements[original.m_id] = message
-            @acknowledgement_condition.signal message
             initial_status_acknowledged(original) if respond_to?(:initial_status_acknowledged)
           else
             log_acknowledgement_for_unknown message
@@ -125,8 +116,6 @@ module RSMP
             dont_expect_acknowledgement message
             message.original = original
             log_acknowledgement_for_original message, original
-            @acknowledgements[original.m_id] = message
-            @acknowledgement_condition.signal message
             initial_status_acknowledged(original) if respond_to?(:initial_status_acknowledged)
           else
             log_acknowledgement_for_unknown message

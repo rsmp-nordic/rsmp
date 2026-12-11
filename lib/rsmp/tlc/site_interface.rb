@@ -3,6 +3,7 @@ module RSMP
   module TLC
     # Site-side TLC SXL interface.
     class SiteInterface < RSMP::SXL::SiteInterface
+      include ComponentTypes
     end
 
     RSMP::SXL::Registry.register_interface SiteInterface

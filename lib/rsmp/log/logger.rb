@@ -90,13 +90,19 @@ module RSMP
     end
 
     def setup_output_destination
+      close
       @stream = if @settings['stream']
                   @settings['stream']
                 elsif @settings['path']
-                  File.open(@settings['path'], 'a') # appending
+                  @owned_stream = File.open(@settings['path'], 'a')
                 else
                   $stdout
                 end
+    end
+
+    def close
+      @owned_stream&.close
+      @owned_stream = nil
     end
 
     def mute(ip, port)
@@ -130,11 +136,7 @@ module RSMP
     end
 
     def self.shorten_message_id(m_id, length = 4)
-      if m_id
-        m_id[0..(length - 1)].ljust(length)
-      else
-        ' ' * length
-      end
+      Message.shorten_m_id(m_id, length).to_s.ljust(length)
     end
 
     def dump(archive, num: nil)

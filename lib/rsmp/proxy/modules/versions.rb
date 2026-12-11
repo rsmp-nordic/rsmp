@@ -35,6 +35,12 @@ module RSMP
           version_meets_requirement?(core_version, '>=3.3.0')
         end
 
+        def use_soc?
+          return false unless core_version
+
+          version_meets_requirement?(core_version, '>=3.1.5')
+        end
+
         def configured_sxls
           (@site_settings['sxls'] || []).map { |item| item.transform_keys(&:to_s) }
         end
@@ -43,9 +49,20 @@ module RSMP
           configured_sxls.first
         end
 
-        def sxl_request_items
-          configured_sxls.map do |sxl|
-            version = sxl['version']
+        def compatible_sxl_versions(sxl, core = core_version)
+          versions = sxl['versions'] || [sxl.fetch('version')]
+          versions.select { |version| RSMP::Schema.sxl_supports_core?(sxl.fetch('name'), version, core) }
+        end
+
+        def sxl_request_items(modern: true)
+          configured_sxls.filter_map do |sxl|
+            version = if modern
+                        compatible_sxl_versions(sxl, Schema.latest_core_version).max_by { |candidate| Gem::Version.new(candidate) }
+                      else
+                        sxl['version']
+                      end
+            next unless version
+
             item = { 'name' => sxl['name'], 'version' => version }
             prefix = RSMP::Schema.sxl_prefix(sxl['name'], version)
             item['prefix'] = prefix if prefix
@@ -116,12 +133,10 @@ module RSMP
             @offered_core_versions = normalized_core_versions(core_versions).filter_map do |version|
               RSMP::Schema.normalize_core_version(version)
             end
-            legacy_sxl = attributes['SXL']
-            attributes.merge!(version_request_attributes)
-            attributes['SXL'] = legacy_sxl unless @offered_core_versions.include?('3.3.0')
+            attributes.merge!(version_request_attributes(modern: @offered_core_versions.include?('3.3.0')))
           end
           message = Version.new(attributes)
-          @initial_version_request_id = message.m_id if step == 'Request'
+          @initial_version_request = Ractor.make_shareable(message, copy: true) if step == 'Request'
           send_generated_message message, validate: false
         end
 
@@ -153,7 +168,7 @@ module RSMP
         def wire_core_version_aliases(version)
           normalized = RSMP::Schema.normalize_core_version(version)
           return [version] unless normalized
-          return [normalized] if Gem::Version.new(normalized) >= Gem::Version.new('3.3.0')
+          return [normalized] if version_meets_requirement?(normalized, '>=3.3.0')
           return [normalized] unless normalized.end_with?('.0')
 
           [normalized, normalized.delete_suffix('.0')]
@@ -163,12 +178,9 @@ module RSMP
           [site_id].flatten.map { |id| { 'sId' => id } }
         end
 
-        def version_request_attributes
-          {
-            'step' => 'Request',
-            'SXL' => primary_configured_sxl ? sxl_request_items.first['version'] : '',
-            'SXLS' => sxl_request_items
-          }
+        def version_request_attributes(modern: true)
+          items = sxl_request_items(modern: modern)
+          { 'step' => 'Request', 'SXL' => items.first&.fetch('version').to_s, 'SXLS' => items }
         end
 
         def version_response_sxls
@@ -183,7 +195,7 @@ module RSMP
         # Requirement must be a string like '1.1.0', '>=1.0.3' or '<2.1.4',
         # or list of strings, like ['<=1.4.0','<1.5.0']
         def self.version_meets_requirement?(version, requirement)
-          Gem::Requirement.new(requirement).satisfied_by?(Gem::Version.new(version))
+          Schema.version_meets_requirement?(version, requirement)
         end
 
         def version_meets_requirement?(version, requirement)

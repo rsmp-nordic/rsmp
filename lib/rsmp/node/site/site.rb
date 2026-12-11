@@ -7,7 +7,7 @@ module RSMP
     include SiteStatus
     include SiteConnections
 
-    attr_reader :core_version, :site_settings, :logger, :proxies, :ready_condition
+    attr_reader :site_settings, :logger, :proxies, :ready_condition
 
     def self.options_class
       RSMP::Site::Options
@@ -54,10 +54,20 @@ module RSMP
       settings = denormalize_sxls(settings)
       @site_options = options_class.new(settings)
       @site_settings = @site_options.to_h
+      @framing_options = @site_settings.fetch('framing', {}).transform_keys(&:to_sym)
 
       check_sxls
       check_core_versions
       setup_components @site_settings['components']
+      validate_component_list!
+    end
+
+    def validate_component_list!
+      version = @site_settings['core_version']
+      return unless version.nil? || %w[all latest 3.3.0].include?(version)
+
+      result = ComponentList.new('components' => component_list).validate(core: '3.3.0')
+      raise ConfigurationError, "Invalid Core 3.3 ComponentList: #{result.message}" if result.invalid?
     end
 
     def denormalize_sxls(settings)
@@ -80,11 +90,12 @@ module RSMP
       end
     end
 
-    # Keep testing selections separate from configuration and scoped to the peer.
-    # Incoming connections have changing source ports, so server sites use the IP.
-    def hinted_sxl_versions(ip, port)
+    def hinted_sxl_versions(ip, port, peer_key: nil)
+      return if server_role? && !peer_key
+
       @hinted_sxl_versions ||= {}
-      @hinted_sxl_versions[[ip, server_role? ? nil : port]] ||= {}
+      key = peer_key || [ip, port]
+      @hinted_sxl_versions[key] ||= {}
     end
 
     def check_core_versions
@@ -96,6 +107,10 @@ module RSMP
 
       error_str = "Unknown core version: #{version}"
       raise RSMP::ConfigurationError, error_str
+    end
+
+    def core_version
+      @site_settings['core_version']
     end
 
     def site_type_name
@@ -122,6 +137,8 @@ module RSMP
       if server_role?
         listen_for_supervisors(parent: barrier)
       else
+        build_proxies if @proxies.empty?
+        @proxies_condition.signal
         @proxies.each { |proxy| proxy.start(parent: barrier) }
       end
       barrier.wait do |finished|
@@ -145,25 +162,21 @@ module RSMP
     end
 
     def alarm_activated_or_deactivated(alarm_state)
-      send_alarm AlarmIssue.new(alarm_state.to_hash)
+      send_alarm AlarmIssue.new(alarm_state.to_hash) unless alarm_state.suspended
       notify_site_status_change
     end
 
     def send_alarm(alarm)
-      # Snapshot before any connection encodes the message for its SXL version.
-      independent = @proxies.any? { |proxy| proxy.respond_to?(:core_3_3_0_or_newer?) && proxy.core_3_3_0_or_newer? }
-      attributes = JSON.parse(JSON.generate(alarm.attributes)) if independent
       @proxies.each do |proxy|
         next unless proxy.use_alarms?
+        next if proxy.core_3_3_0_or_newer? && !proxy.sxl_message_allowed?(alarm)
 
-        send_connection_alarm(proxy, alarm, attributes)
+        copy = alarm.class.new(alarm.attributes.except('mId'))
+        send_connection_alarm(proxy, copy)
       end
     end
 
-    def send_connection_alarm(proxy, alarm, attributes)
-      return if proxy.core_3_3_0_or_newer? && !proxy.sxl_message_allowed?(alarm)
-
-      alarm = alarm.class.new(JSON.parse(JSON.generate(attributes)).merge('mId' => Message.make_m_id)) if attributes
+    def send_connection_alarm(proxy, alarm)
       if proxy.core_3_3_0_or_newer? && !proxy.ready?
         proxy.buffer_message alarm
       else
@@ -183,14 +196,7 @@ module RSMP
     end
 
     def run_status_timer(task, interval)
-      next_time = Time.now.to_f
-      loop do
-        now = Clock.now
-        tick_status_subscriptions now
-        next_time += interval
-        duration = [next_time - Time.now.to_f, 0].max
-        task.sleep duration
-      end
+      each_tick(task, interval) { |now| tick_status_subscriptions(now) }
     end
 
     def tick_status_subscriptions(now)
@@ -215,29 +221,6 @@ module RSMP
     def stop
       log "Stopping site #{@site_settings['site_id']}", level: :info
       super
-    end
-
-    def wait_for_supervisor(ip, timeout:)
-      supervisor = find_supervisor ip
-      return Result.success(supervisor) if supervisor
-
-      wait_for_condition(@proxies_condition, timeout: timeout) { find_supervisor ip }
-        .map { |proxy| proxy }
-    end
-
-    def wait_for_supervisor!(ip, timeout:)
-      result = wait_for_supervisor(ip, timeout: timeout)
-      return result.value! if result.success?
-
-      failure = result.failure.with(message: "Supervisor '#{ip}' did not connect within #{timeout}s")
-      Result.failure(failure: failure).value!
-    end
-
-    def find_supervisor(ip)
-      @proxies.each do |supervisor|
-        return supervisor if ip == :any || supervisor.ip == ip
-      end
-      nil
     end
 
     def build_component(id:, type:, settings:)

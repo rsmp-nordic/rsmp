@@ -50,13 +50,7 @@ module RSMP
 
     def self.sxl_defines_codes?(type, version, kind, codes, options)
       version = sanitize_version(version.to_s) if options[:lenient]
-      catalogue = sxl_catalogue(type, version, kind)
-      prefix = sxl_prefix(type, version, options)
-      codes.all? do |code|
-        unprefixed = prefix && code.start_with?(prefix) ? code[prefix.length..] : code
-        catalogue.key?(code) || catalogue.key?(code.to_sym) ||
-          catalogue.key?(unprefixed) || catalogue.key?(unprefixed.to_sym)
-      end
+      codes.all? { |code| sxl_catalogue_item(type, version, kind, code) }
     end
 
     def self.message_code_kind_name(kind)
@@ -89,6 +83,25 @@ module RSMP
 
     def self.sxl_schemas(schemas)
       schemas.reject { |type, _version| type.to_sym == :core }
+    end
+
+    def self.check_sxl_ownership!(schemas)
+      sxls = sxl_schemas(schemas)
+      return if sxls.size < 2
+
+      %i[alarms commands statuses].each do |kind|
+        owners = {}
+        sxls.each do |name, version|
+          prefix = sxl_prefix(name, version).to_s
+          sxl_catalogue(name, version, kind).each_key do |key|
+            code = key.start_with?(prefix) ? key : "#{prefix}#{key}"
+            previous = owners[code]
+            raise_if_ambiguous_sxl_match([code], [previous, [name, version]]) if previous
+
+            owners[code] = [name, version]
+          end
+        end
+      end
     end
 
     def self.raise_if_no_sxl_match(kind, codes)

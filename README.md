@@ -38,103 +38,68 @@ end
 
 By default, a site will try to connect to a single supervisor on localhost 127.0.0.1, port 12111. By default, a supervisor will listen for sites on port 12111 and accept any site.
 
-You can pass options to control ip adresseses, ports, logging and other behaviour:
+### Site configuration
 
-Configuration files can be loaded from YAML using the CLI or the options classes. These are validated
-against JSON schemas and will raise errors with details on what is wrong.
+Pass endpoint settings and logger settings separately. The CLI and options classes validate YAML configuration against the same schemas.
 
+<!-- example: examples/site_configuration.rb -->
 ```ruby
 require 'rsmp'
+
 settings = {
-  'site_id' => 'RN+SI0001',			# site id
-  'supervisors' => [						# list of supervisor to connect to
-    { 'ip' => '127.0.0.1', 'port' => 12111 }		# ip and port
-  ],
-  'log' => {
-    'json' => true,		# show raw json messages in log
-  }
+  'site_id' => 'RN+SI0001',
+  'supervisors' => [{ 'ip' => '127.0.0.1', 'port' => 12_111 }]
 }
-RSMP::Site.new(site_settings:settings)
+site = RSMP::Site.new(site_settings: settings, log_settings: { 'json' => true })
+puts site.site_id
 ```
 
 ### Concurrency
-The [async](https://github.com/socketry/async) and [async-io](https://github.com/socketry/async-io) gems are used to handle concurrency. Everything happens in a single thread, but fibers are used to switch between tasks whenever an IO operation blocks.
 
-If you start a site or a supervisor inside an Async block, it will run concurrently:
+RSMP uses Async tasks for socket I/O and timers. A node's `task` owns its connections and background work. Start the node under the current task and call `stop` to release it. This example starts a site without any configured peers.
 
+<!-- example: examples/concurrency.rb -->
 ```ruby
 require 'rsmp'
-settings = {
-  'log' => { 'active' => false }    # disable log output
-}
-Async do |task|
-  site = RSMP::Site.new(site_settings:settings)
-  site.start 					# run concurrently since we're inside an Async block
-  loop do
-    sleep 1				# sleep yields to other fibers inside Async
-    puts "Latest archive item: #{site.archive.items.last}"
-  end
+
+Sync do |task|
+  site = RSMP::Site.new(site_settings: { 'supervisors' => [] }, log_settings: { 'active' => false })
+  site.start(parent: task)
+  puts site.task.status
+ensure
+  site&.stop
 end
 ```
-
-Use task.show_hierarchy to see what task are created and task.stop() to stop all sites and supervisors running inside it:
-
-```ruby
-require 'rsmp'
-Async do |task|
-  RSMP::Site.new.start
-  sleep 1
-  task.print_hierarchy
-  task.stop     # stop everything inside this Async block
-end
-puts "Bye!"
-```
-
-RSMP::Site and RSMP::Supervisor is not Async task themselves, but each contain a ```task``` attribute containing an async task used to run network and timers. A supervisor contains a single task listening for connections from sites. A site contain a task for each supervisor that it connects to.
-
-See the async documentation for more information about working with task and concurrency.
 
 ### Archive and Logging
-Sites and supervisor can log message and events, and will store them in an archive.
 
-RSMP::Archive stores messages. RSMP::Logger filters and formats messages according to log settings.
+Pass the same archive and logger to several nodes to capture their events in insertion order. Set `active` to false to suppress live output. The archive still records events, and `dump` returns the formatted text.
 
-By default, sites and supervisor will create a new archive when initialized, but you can pass in an exsiting archive, which is useful in case you want several sites/supervisors to use the same archive:
-
+<!-- example: examples/archive_and_logging.rb -->
 ```ruby
 require 'rsmp'
 
-# create common archive and logger
-logger = RSMP::Logger.new('timestamp'=>false,'author'=>true)
 archive = RSMP::Archive.new
-
-# run supervisor and site for 0.1 second, then stop them
-Async do |task|
-  RSMP::Supervisor.new(archive:archive,logger:logger).start
-  RSMP::Site.new(archive:archive,logger:logger).start
-  sleep 0.1
-  task.stop
-end
-
-# show archiuve content
-logger.dump archive, force:true
-```
-
-This will output messages form both the site and the supervisor, ordered chronologically:
-
-```console
-RN+SU0001                              Starting supervisor RN+SU0001 on port 12111
-RN+SI0001                              Starting site RN+SI0001
-RN+SI0001                              Connecting to supervisor at 127.0.0.1:12111
-RN+SI0001                   <--  f8c7  Sent Version
-RN+SU0001                              Site connected from 127.0.0.1:53500
-RN+SU0001     RN+SI0001     -->  f8c7  Received Version message for sites [RN+SI0001] using RSMP 3.1.4
-...
+logger = RSMP::Logger.new('active' => false, 'author' => true)
+site = RSMP::Site.new(archive: archive, logger: logger)
+supervisor = RSMP::Supervisor.new(archive: archive, logger: logger)
+site.log('Site configured')
+supervisor.log('Supervisor configured')
+puts logger.dump(archive)
 ```
 
 ### JSON Schema validation
 All messages sent and received are validated against the vendored RSMP JSON Schemas maintained in
 the RSMP Core and SXL source repositories.
+
+The test tools support RSMP Core from **3.1.2** and the TLC SXL from **1.0.7**. The gem bundles these versions:
+
+| Specification | Released versions | Draft snapshot |
+| --- | --- | --- |
+| RSMP Core | 3.1.2–3.1.5, 3.2.0–3.2.2 | 3.3.0 |
+| TLC SXL | 1.0.7–1.0.10, 1.0.13–1.0.15, 1.1.0, 1.2.0, 1.2.1 | 1.3.0 |
+
+TLC 1.0.11 and 1.0.12 were unreleased. Each bundled TLC version declares its minimum compatible Core version in its source YAML.
 
 Core and SXL schemas are selected with a flat map:
 
@@ -205,10 +170,7 @@ The ```site``` command will start an RSMP site, which will try to connect to one
 ```
 
 
-Use the the --type switch to select a specific type of site. Messages will be validated against the corresponding SXL JSON schema. Without any type specified, messages will be validated against the core RSMP schema only.
-
-Use the ```tlc``` site type to run an emulation of a traffic light controller. This type of site implements enough of functionality to pass all the rsmp_validator tests. You can setup signal group components, in the config file.
-
+The CLI defaults to the `tlc` site type. Configure its signal groups in the site configuration file. Message validation uses the negotiated Core version and accepted SXLs.
 
 ### CLI help and options.
 Use ```--help <command>``` to get a list of available options.
@@ -216,8 +178,14 @@ Use ```--help <command>``` to get a list of available options.
 Use ```--config <path>``` or ```--options <path>``` to point to a .yaml config file, controlling things like IP adresses, ports, and log output. Examples of config files can be found the folder ```config/```.
 
 ## Tests
+
+Run a README example locally with `bundle exec ruby examples/site_configuration.rb`.
+Edit the Ruby files in `examples/`, then run `bundle exec rake readme:update` to refresh
+their code blocks. Each block has an HTML comment naming its source file. CI runs
+`bundle exec rake readme:check` to verify they match.
+
 ### Sus
-Sus tests are located in test/. Some tests start supervisors and sites to test communication, but will do so on port 13111, rather than the usual port 12111, to avoid interference with other RSMP processes running locally. CLI tests call the Thor CLI class directly, without spawning a separate `rsmp` process.
+Sus tests are located in test/. Socket tests use isolated loopback listeners with OS-assigned ports. CLI tests exercise both Thor and the installed entry point.
 
 Note that these tests are NOT intended for testing external equipment or systems. The tests are for validating the code in this repository. To test external equipment or systems use the rsmp_validator tool.
 

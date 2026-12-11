@@ -1,7 +1,27 @@
 require 'rsmp'
+require 'open3'
 require 'tempfile'
 
 describe RSMP::Options do
+  it 'preserves an existing host Hash#deep_merge and applies its own SXL selection rules' do
+    script = <<~RUBY
+      class Hash
+        def deep_merge(_other)
+          :host
+        end
+      end
+      require 'rsmp'
+      abort 'host method replaced' unless {}.deep_merge({}) == :host
+      base = { 'site' => { 'sxls' => { 'tlc' => '1.0.7' }, 'timeouts' => { 'ready' => 5 } } }
+      overrides = { 'site' => { 'sxls' => { 'custom' => '2.0.0' }, 'timeouts' => { 'command' => 3 } } }
+      merged = RSMP::Config.merge(base, overrides).fetch('site')
+      abort 'incorrect selection' unless merged['sxls'] == { 'custom' => '2.0.0' }
+      abort 'lost timeouts' unless merged['timeouts'] == { 'ready' => 5, 'command' => 3 }
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, '-e', script)
+    expect([status.exitstatus, output]).to be == [0, '']
+  end
+
   %w[1.2 1.2.0.1 1.2.0suffix 01.2.0].each do |version|
     it "rejects noncanonical SXL #{version} in site and supervisor configs" do
       configurations = [
@@ -66,9 +86,15 @@ describe RSMP::Options do
       options = RSMP::Site::Options.new({})
 
       expect(options.to_h['message_buffer']).to be == {
+        'persistent' => false,
         'max_messages' => 10_000,
         'statuses' => true
       }
+    end
+
+    it 'requires a boolean to enable message buffer persistence' do
+      expect { RSMP::Site::Options.new('message_buffer' => { 'persistent' => 'false' }) }
+        .to raise_exception(RSMP::ConfigurationError, message: be =~ /persistent/)
     end
 
     it 'validates message buffer status selectors' do

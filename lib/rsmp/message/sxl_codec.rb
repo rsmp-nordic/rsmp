@@ -29,12 +29,31 @@ module RSMP
       shape = SXL_ITEM_SHAPES[type]
       return unless shape
 
+      items = @attributes[shape[:list]]
+      return unless items.is_a?(Array) && items.all?(Hash)
+
       resolved = RSMP::Schema.resolve_sxl(@attributes, schemas: schemas)
       return unless resolved
 
       sxl_type, version = resolved
-      Array(@attributes[shape[:list]]).each do |item|
-        transform_sxl_item(item, shape, sxl_type, version, transformer)
+      legacy_status = shape[:kind] == :statuses && Schema.schema_core_version(schemas).to_s == '3.1.2'
+      items.each do |item|
+        if legacy_status && %w[unknown undefined].include?(item['q'])
+          transform_legacy_unavailable_status(item, transformer)
+        else
+          transform_sxl_item(item, shape, sxl_type, version, transformer)
+        end
+      end
+    end
+
+    def transform_legacy_unavailable_status(item, transformer)
+      return unless item.key?('s')
+
+      if transformer == :encode_sxl_value && item['s'].nil?
+        item['s'] = ''
+        item['q'] = 'unknown'
+      elsif transformer == :decode_sxl_value && item['s'] == ''
+        item['s'] = nil
       end
     end
 
@@ -150,7 +169,7 @@ module RSMP
       end
 
       def decode_sxl_list(value, type)
-        items = value.is_a?(String) ? value.split(',') : Array(value)
+        items = value.is_a?(String) ? value.split(',', -1) : Array(value)
         descriptor = list_item_descriptor(type)
         items.map { |item| decode_sxl_value(item, descriptor) }
       end

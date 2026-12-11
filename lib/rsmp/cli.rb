@@ -38,12 +38,8 @@ module RSMP
     def resolve(*roots)
       raise RSMP::SXL::Processing::Error, 'sxl resolve requires at least one root' if roots.empty?
 
-      ensure_manifest_output_available!
-      catalogue = RSMP::SXL::Processing::Catalogue.new(options[:source])
-      requirements = roots.map { |root| root_requirement(root, catalogue) }
-      documents = RSMP::SXL::Processing::Resolver.new(catalogue).resolve(requirements)
-      manifest = RSMP::SXL::Processing::Manifest.create(documents, format: options[:format])
-      write_manifest(manifest)
+      manifest = RSMP::SXL::Processing::Manifest.create(resolve_documents(roots), format: options[:format])
+      RSMP::SXL::Processing::Manifest.write(options[:out], manifest, force: options[:force])
       puts "Wrote #{options[:out]}"
     rescue RSMP::SXL::Processing::Error, SystemCallError => e
       fail_sxl_command(e)
@@ -62,6 +58,12 @@ module RSMP
     end
 
     private
+
+    def resolve_documents(roots)
+      catalogue = RSMP::SXL::Processing::Catalogue.new(options[:source])
+      requirements = roots.map { |root| root_requirement(root, catalogue) }
+      RSMP::SXL::Processing::Resolver.new(catalogue).resolve(requirements)
+    end
 
     def root_requirement(root, catalogue)
       return path_root_requirement(root, catalogue) if File.exist?(root)
@@ -82,22 +84,6 @@ module RSMP
       document = RSMP::SXL::Processing::Document.load(path)
       catalogue.add_document(document)
       [document.name, RSMP::SXL::Processing::VersionRequirement.new(document.version_string)]
-    end
-
-    def ensure_manifest_output_available!
-      output = options[:out]
-      return unless File.exist?(output)
-      raise RSMP::SXL::Processing::Error, "Manifest output #{output} is a directory" if File.directory?(output)
-      return if options[:force]
-
-      raise RSMP::SXL::Processing::Error,
-            "Refusing to overwrite existing manifest #{output}; use --force to replace it"
-    end
-
-    def write_manifest(manifest)
-      output = options[:out]
-      FileUtils.mkdir_p(File.dirname(File.expand_path(output)))
-      File.write(output, RSMP::SXL::Processing::Manifest.dump(manifest))
     end
 
     def fail_sxl_command(error)
@@ -153,19 +139,11 @@ module RSMP
     method_option :log, type: :string, aliases: '-l', banner: 'Path to log file'
     method_option :json, type: :boolean, aliases: '-j', banner: 'Show JSON messages in log'
     def site
-      settings, log_settings = load_site_configuration
-      apply_site_options(settings, log_settings)
-      site_class = determine_site_class(settings)
-      run_site(site_class, settings, log_settings)
-    rescue Interrupt
-      # ctrl-c
-    rescue RSMP::ConfigurationError => e
-      puts "Error: #{e}"
-      exit 1
-    rescue StandardError => e
-      warn "Uncaught error: #{e.class}: #{e.message}"
-      warn e.full_message(highlight: false, order: :top)
-      exit 1
+      run_node_command do
+        settings, log_settings = load_site_configuration
+        apply_site_options(settings, log_settings)
+        run_site(determine_site_class(settings), settings, log_settings)
+      end
     end
 
     desc 'supervisor', 'Run RSMP supervisor'
@@ -178,11 +156,11 @@ module RSMP
     method_option :log, type: :string, aliases: '-l', banner: 'Path to log file'
     method_option :json, type: :boolean, aliases: '-j', banner: 'Show JSON messages in log'
     def supervisor
-      settings, log_settings = load_supervisor_configuration
-      apply_supervisor_options(settings, log_settings)
-      run_supervisor(settings, log_settings)
-    rescue Interrupt
-      # ctrl-c
+      run_node_command do
+        settings, log_settings = load_supervisor_configuration
+        apply_supervisor_options(settings, log_settings)
+        run_supervisor(settings, log_settings)
+      end
     end
 
     register SchemaCLI, 'schema', 'schema COMMAND', 'SXL schema commands'
@@ -208,7 +186,6 @@ module RSMP
 
     def apply_basic_site_options(settings)
       settings['site_id'] = options[:id] if options[:id]
-      settings['core_version'] = options[:core] if options[:core]
       settings['sxls'] = parse_sxls(options[:sxls]) if options[:sxls]
     end
 
@@ -266,8 +243,7 @@ module RSMP
       when 'tlc'
         RSMP::TLC::TrafficControllerSite
       else
-        puts "Error: Unknown site type #{site_type(settings)}"
-        exit
+        raise ConfigurationError, "Unknown site type #{site_type(settings)}"
       end
     end
 
@@ -276,24 +252,28 @@ module RSMP
     end
 
     def run_site(site_class, settings, log_settings)
-      Async do |task|
+      logger = Logger.new(log_settings)
+      Sync do |task|
         task.annotate 'cli'
+        site = site_class.new(site_settings: settings, logger: logger)
         loop do
-          site = site_class.new(site_settings: settings, log_settings: log_settings)
-          site.start
+          site.start(parent: task)
           termination = site.wait
           break unless termination&.success? && termination.value.reason == :restart
 
           site.stop
-        rescue Psych::SyntaxError => e
-          puts "Cannot read config file #{e}"
-          break
-        rescue RSMP::Schema::UnknownSchemaTypeError, RSMP::Schema::UnknownSchemaVersionError,
-               RSMP::ConfigurationError => e
-          puts "Cannot start site: #{e}"
-          break
         end
       end
+    ensure
+      logger&.close
+    end
+
+    def run_node_command
+      yield
+    rescue Interrupt
+      nil
+    rescue ConfigurationError, Schema::UnknownSchemaError, SystemCallError => e
+      raise Thor::Error, "Error: #{e.message}"
     end
 
     def apply_supervisor_options(settings, log_settings)
@@ -327,17 +307,15 @@ module RSMP
     end
 
     def run_supervisor(settings, log_settings)
-      Async do |task|
+      logger = Logger.new(log_settings)
+      Sync do |task|
         task.annotate 'cli'
-        supervisor = RSMP::Supervisor.new(supervisor_settings: settings, log_settings: log_settings)
+        supervisor = RSMP::Supervisor.new(supervisor_settings: settings, logger: logger)
         supervisor.start
         supervisor.wait
-      rescue Psych::SyntaxError => e
-        puts "Cannot read config file #{e}"
-      rescue RSMP::Schema::UnknownSchemaTypeError, RSMP::Schema::UnknownSchemaVersionError,
-             RSMP::ConfigurationError => e
-        puts "Cannot start supervisor: #{e}"
       end
+    ensure
+      logger&.close
     end
 
     # avoid Thor returnin 0 on failures, see

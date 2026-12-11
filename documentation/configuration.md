@@ -21,11 +21,11 @@ and `required_supervisor_settings.json` schemas then check required settings aft
 supervisor site inheritance are resolved:
 
 - Every configured signal plan must have a `cycle_time`.
-- Before Core 3.3.0, exactly one `main` component is required. Sites supply a default main component
-  when omitted; supervisor site settings can inherit it from `default`. From Core 3.3.0, a main
-  component is not used. With `core_version: "3.3.0"`, no default components are added, even if
-  `components` is omitted. Configurations that allow older Core versions (including an omitted
-  `core_version` or `"all"`) retain the default main component.
+- Sites configured with `core_version: "3.3.0"` or `latest` must define at least one component.
+  A generic site can use any component group. The TLC simulator requires a main component.
+  Older Core versions and sites offering all versions default to one main component, `C1`.
+  Component IDs must be unique across groups.
+  Sites that offer Core 3.3.0 check their inventory against the ComponentList schema during startup.
 - A site in `server` role must have a `port`, either explicitly or from its first supervisor endpoint.
   With `supervisors: []`, the port must be explicit.
 
@@ -39,6 +39,9 @@ Earlier Core versions retain their historical wire formats for compatibility. In
 
 Configured SXL versions must use `MAJOR.MINOR.PATCH`, for example `sxls: { tlc: '1.2.0' }`.
 Each SXL name maps to a version string or a non-empty, ordered list of distinct version strings.
+The scalar setting `latest` resolves to the newest installed release for that SXL. Core 3.3 requests
+offer the highest compatible version of each SXL regardless of the order of the list. A mixed Core
+offer uses the same primary SXL if the peer negotiates a legacy Core version.
 Abbreviated versions such as `1.2` and versions with suffixes are rejected in configuration and CLI overrides.
 For connections using a Core version before 3.3.0, equipment may still send legacy SXL strings such as `1.2`.
 The supervisor compares their three-part equivalents against the configured version and uses the original string in its response.
@@ -89,10 +92,23 @@ Missing, malformed or unlisted hints leave it unchanged. Unknown message IDs, re
 and rejections after Version acceptance cannot change the selection. Creating a new site instance or
 restarting the process restores the first configured version.
 
-Selections are kept separately for each supervisor address and port, without modifying the configuration.
-For sites in server role, selections are keyed by the supervisor's source IP because its source port changes
-on reconnect. When switching versions, the connection's subscriptions and buffered messages are cleared;
-the supervisor must subscribe again after reconnection.
+A client site retains hints per configured supervisor host and port. A listening site has no
+supervisor identity in a legacy rejection. It keeps the configured version on anonymous reverse
+connections. A listener that can identify its peers before negotiation may override
+`Site#supervisor_peer_key(socket)` to return a stable, distinct string for each logical supervisor.
+Connections with a key retain hints, subscriptions and queued messages across source-port changes.
+Different keys can connect simultaneously from one address. When a hint changes the SXL version,
+the site clears that peer’s subscriptions and buffered messages.
+
+With the default listener, a source IP owns one reverse connection and its outage queue.
+Use distinct source IPs for separate supervisors or supply logical peer keys. Use the optional
+`peer_key:` or `port:` filter with `find_supervisor` and `wait_for_supervisor` for a specific peer.
+
+After a Core 3.3 exchange, `SupervisorProxy#supervisor_id` exposes the informational
+`supervisorId` reported on that session. Legacy Version requests can report multiple
+site IDs. `SiteProxy#site_ids` preserves their order, and the legacy response echoes the list.
+The supervisor uses the first reported ID for incoming connection lookup and configuration.
+The connection has one shared component inventory and subscription state.
 
 On a supervisor, a version list means that any listed version is supported. A legacy SXL mismatch is rejected
 with a hint for the first version in that list (or the single configured version). A supported offer is accepted
@@ -113,27 +129,72 @@ SXL responses use `ok`, `unsupported`, `mismatch` and `expected`. Only `ok` enab
 an SXL, at the exact offered version. `supported` is diagnostic and does not trigger
 fallback. A connection can become ready even if no SXL is accepted.
 
+Read `site.core_version` for the configured selection (including a historical spelling such as `3.2`), or `proxy.core_version` for the normalized version negotiated on that connection. A site with automatic selection and no configured value returns `nil` before and after connecting.
+
+For Core 3.2.x, site `supervisors` entries accept `role: primary` or `role: secondary`. Only the primary receives alarms. All peers can use commands and status subscriptions independently. With no explicit primary, the first endpoint without a role becomes primary. Core 3.3 uses the negotiated `useAlarms` setting.
+
+Set `sync_clock_from_watchdog: true` on a site to set its simulated clock from each legacy primary-supervisor watchdog, including the first at establishment. The default is disabled. Secondary supervisors and Core 3.3 connections leave the simulated clock alone. Connection deadlines use monotonic time.
+
+Every accepted SXL must support the selected Core version according to its `minimum_core_version`.
+With a pinned Core and no explicit SXL setting, the default is the newest compatible bundled TLC.
+For legacy version lists, the site starts with the first compatible configured version. A supervisor
+rejects an incompatible legacy offer and includes a hint only when it has a compatible alternative.
+
 Set `use_alarms: false` in the supervisor's `default` or per-site configuration to
 disable every Alarm message in both directions on a 3.3.0 connection. The default
 is true.
+
+The `timeouts.ready` setting gives each connection 30 seconds by default to
+reach the ready state. For an incoming supervisor connection, the default site
+settings bound the wait for the first Version frame. Once the site is identified,
+its configured deadline is measured from the original accept time. A timeout
+closes the session and emits a failure with code `handshake_timeout`.
+
+Both nodes accept top-level `framing` settings. By default an incoming JSON payload may contain
+up to 16 MiB, excluding the terminating form-feed byte. Set `framing.max_payload_bytes` to
+accommodate larger component lists or status messages. The `framing.frame_timeout` deadline
+starts with the first byte and defaults to 30 seconds. EOF between frames ends the stream
+normally. An incomplete, oversized, or timed-out frame ends the connection before dispatch.
+
+The default reconnect interval is 10 seconds, the periodic watchdog interval is 60 seconds,
+and the acknowledgement timeout is 30 seconds. By default the gem reports an incoming watchdog
+as missing after 120 seconds. Set shorter intervals and timeouts explicitly for accelerated tests.
+Timing values are positive, finite seconds. The optional `intervals.after_connect` delay also accepts zero.
+
+Set `intervals.reconnect: false` for one connection attempt, `intervals.watchdog: false` to
+disable periodic watchdog sends, or `timeouts.watchdog: false` to disable incoming watchdog monitoring.
+The initial Watchdog exchange is part of the handshake in every version. On a supervisor, place timing
+settings under `default` or the individual site entry.
+
+Before Version exchange, an identifiable invalid Version receives a MessageNotAck when its message
+ID is valid. Other premature frames receive no acknowledgement on connections using Core 3.1.4
+or later, or when the version is still unknown. A connection pinned to 3.1.2 or 3.1.3 retains the
+earlier acknowledgement behavior.
 
 The 3.3.0 handshake ends with ComponentList followed by a site-wide AggregatedStatus.
 Readiness follows acknowledgement of that status; either MessageAck or MessageNotAck
 completes this step. The initial status is mandatory even with `send_after_connect: false`.
 
 AggregatedStatus has no `cId`, `fP` or `fS`. All false bits mean normal operation;
-bits 2, 6 and 8 are always false in site messages. Site-wide conditions include all
-components and active alarm priorities, including SXLs rejected on a connection.
+bits 2, 6 and 8 are always false in site messages. Bits 3, 4 and 5 indicate an active alarm
+of priority 1, 2 and 3 respectively anywhere on the site, including SXLs rejected on the
+connection. Legacy component fault flags apply only to component-level aggregates.
 Read received bits through `SiteProxy#site_aggregated_status` and override
 `Supervisor#site_aggregated_status_changed(site_proxy)` for notifications.
 For 3.3.0, call `request_aggregated_status` or `request_aggregated_status_and_collect`
 without a component. A supplied component argument is ignored on the wire. Legacy
 requests remain component-addressed.
 
+During replay, collectors receive historical messages in arrival order. The supervisor caches the
+newest aggregate by its `aSTS` and the newest status by `sTs` for each component, code and attribute.
+At equal status timestamps, a live value takes precedence over one marked `old`.
+
 Use `add_component`, `remove_component` and `ComponentBase#update_metadata` to update
 the inventory. Ready 3.3.0 connections receive a complete ComponentList after a change;
 disconnected connections receive the current list in their next handshake. The
-supervisor preserves received ordering and retains unchanged component objects.
+supervisor uses the received order for indexed data and logs a warning if IDs are outside natural
+order. It retains unchanged component objects and rejects reports for IDs absent from the current list.
+On older Core connections, status and alarm reports can introduce previously unknown components.
 Component names are optional on the wire but must be nonempty strings when supplied.
 The supervisor uses the component ID when a list entry omits its name, including
 when a later list removes a previously supplied name.
@@ -144,6 +205,13 @@ Subscription intervals use `uRt`, an integer or decimal
 number represented as a string, e.g. `"2"` or `"0.5"`. Negative intervals are invalid.
 Zero disables periodic updates and is valid only with `sOc: true`.
 The Core source and vendored 3.3.0 schemas include this correction to the pinned baseline.
+
+The Core alarm acknowledgement example omits `aTs` on the supervisor request.
+The site supplies `aTs` on its acknowledgement report, when it records the event.
+The bundled schemas accept requests with or without a valid timestamp and require
+the timestamp on reports. Schema refresh applies this correction to source releases
+that require a timestamp on both forms.
+
 The isolated main-component requirement in `site_configuration.rst` is treated as
 obsolete for 3.3.0 in favor of the component model and site-wide status definitions.
 
@@ -204,6 +272,9 @@ connection_role: server
 ip: 0.0.0.0
 port: 12111
 core_version: "3.3.0"
+components:
+  main:
+    C1: {}
 sxls:
   tlc: "1.3.0"
 ```
@@ -229,7 +300,29 @@ message_buffer:
 
 Use `statuses: false` or an empty list to avoid buffering status updates. Subscriptions for statuses that are not buffered are removed when the connection is lost.
 
-The current implementation uses an in-memory buffer per supervisor connection. Buffered messages survive reconnects while the process keeps running, but are lost if the process exits, crashes, or the host loses power. The RSMP core specification requires the outgoing communication buffer to survive communication failure and power outage, so this is not yet a complete persistent buffer implementation.
+By default each supervisor’s queue lives in memory. It survives a connection outage and is discarded
+when the site stops. To keep messages across process restarts, enable persistence in the site configuration:
+
+```yaml
+message_buffer:
+  persistent: true
+```
+
+With persistence enabled, each supervisor’s queue uses a separate SQLite file. Set
+`message_buffer.directory` to choose the directory. It defaults to `RSMP_BUFFER_DIRECTORY` if set,
+then to `$XDG_STATE_HOME/rsmp/buffers` or `~/.local/state/rsmp/buffers`. Give parallel simulations
+of the same equipment separate directories.
+
+A queue belongs to the site ID and supervisor endpoint. In server role a supplied logical peer key identifies
+the queue across changes of source port. Anonymous reverse connections use the source IP. A site takes exclusive ownership of an existing
+queue when it opens it and releases it on stop or process exit.
+
+On reconnect the site sends the
+current state required by the negotiated Core version, then replays queued events in FIFO order.
+It removes each eligible event after its socket write succeeds. An interrupted write leaves the
+event available for replay with its original ID and timestamp. With persistence enabled, each event
+is committed to disk before the site reports it buffered. A crash between writing to the socket
+and committing removal can cause the supervisor to receive the same event twice.
 
 ## Example: supervisor YAML
 
@@ -259,7 +352,7 @@ sites:
         TC:
 ```
 
-Per-site configuration follows the supervisor-side site schema (`lib/rsmp/options/schemas/supervisor_site.json`). Each site entry can define an `sxls` map, or inherit it from `default`. The SXL name `core` is reserved for the RSMP core schema and cannot be used as an SXL key.
+Per-site configuration follows the supervisor-side site schema (`lib/rsmp/options/schemas/supervisor_site.json`). Each named site inherits the top-level `default` settings, including SXL versions and outbound endpoints. A site can replace the `sxls` map or the endpoint list. For unlisted site IDs, `sites.default` overrides the top-level defaults. The SXL name `core` is reserved for the RSMP core schema and cannot be used as an SXL key.
 
 For supervisors, `server` is the default and listens on `ip`/`port`. A supervisor in `client` role connects out to the endpoints listed under each configured site. The outbound endpoint list uses the existing `supervisors` key in the per-site settings:
 
@@ -284,7 +377,7 @@ The following lists the top-level supervisor settings and the keys available for
 Top-level supervisor settings
 
 - `port`: integer|string - TCP port the supervisor listens on (default: `12111`).
-- `ip`: string - address to bind to.
+- `ip` sets the listener address in server role and defaults to `0.0.0.0`.
 - `connection_role`: string - `server` to listen for sites, or `client` to connect to configured site endpoints (default: `server`).
 - `ips`: string or array - `'all'` or a list of allowed IP addresses.
 - `site_id`: string - optional site identifier for the supervisor itself.
@@ -359,3 +452,13 @@ Errors include the failing JSON pointer and helpful type hints, for example:
 ## Defaults and overrides
 
 Configuration values override defaults via deep merge. A notable exception is `components.main`, which replaces the default component list when provided.
+
+## TLC dynamic bands
+
+M0014 replaces extension values for the bands declared in each plan’s `dynamic_bands` mapping. S0023 reports the stored values. The simulator plays each signal group’s configured `states` string at one character per second. It models parameter exchange only for dynamic bands. Tests of physical phase redistribution require a controller that models the band boundaries.
+
+The simulator has no designated fallback plan for a lost supervisor connection. S0034 reports the disabled timeout (zero minutes). M0023 accepts zero and returns unknown quality for requests to enable the timeout.
+
+### Simulated equipment restart
+
+M0004 restarts the running TLC, closes its connections, clears alarms and runs the startup sequence. The CLI keeps the controller's security codes, input settings, plan parameters and schedules in memory across this restart. Timed commands keep their original expiry, and M0004 runs once after its response is written. Starting a new CLI process loads fresh settings from the configuration file.

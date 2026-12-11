@@ -3,18 +3,39 @@ module RSMP
     module Modules
       # Alarm handling
       module Alarms
-        def send_active_alarms
-          @site.components.each_pair do |_c_id, component|
-            component.alarms.each_pair do |_alarm_code, alarm_state|
-              next unless alarm_state.active || core_3_3_0_or_newer?
+        def send_active_alarms(buffer: true)
+          return unless use_alarms?
 
-              alarm = AlarmIssue.new(alarm_state.to_hash.merge('aSp' => 'Issue'))
-              next if core_3_3_0_or_newer? && !sxl_message_allowed?(alarm)
+          all_states = core_version && version_meets_requirement?(core_version, '>=3.1.4')
+          states = @site.components.each_value.flat_map { |component| initial_alarm_states(component, all_states) }
+          states.each { |state| send_initial_alarm(state, buffer: buffer) }
+        end
 
-              send_generated_message alarm
-              @initial_alarm_events << alarm_event_key(alarm) if core_3_3_0_or_newer? && @initial_alarm_events
-            end
+        def send_initial_alarm(state, buffer:)
+          return unless RSMP::Schema.matching_sxl_schemas(schemas, :alarms, [state.code], {}).one?
+
+          alarm = AlarmIssue.new(state.to_hash)
+          delivery = send_generated_message(alarm, buffer: buffer)
+          @initial_alarm_events << alarm_event_key(alarm) if @initial_alarm_events && delivery.success?
+        end
+
+        def initial_alarm_states(component, all_states)
+          return component.alarms.values.select { |state| state.active || state.suspended } unless all_states
+
+          declared_alarms(component).each_pair { |code, definition| alarm_state(component, code, definition) }
+          component.alarms.values
+        end
+
+        def declared_alarms(component)
+          sxl_interfaces.each_value.with_object({}) do |interface, definitions|
+            definitions.merge!(interface.alarm_definitions(component))
           end
+        end
+
+        def alarm_state(component, code, definition)
+          component.alarms[code] || (definition && component.get_alarm_state(
+            code, priority: definition['priority'], category: definition['category'], timestamp: component.now
+          ))
         end
 
         def alarm_event_key(message)
@@ -64,9 +85,15 @@ module RSMP
         end
 
         def handle_alarm_request(message)
-          log "Received #{message.type}", message: message, level: :log
+          component = @site.find_component(message.attribute('cId'), build: false)
+          raise UnknownComponent, "Unknown alarm component #{message.attribute('cId')}" unless component
+
+          code = message.attribute('aCId')
+          state = alarm_state(component, code, declared_alarms(component)[code])
+          raise MessageRejected, "Unknown alarm #{code} on #{component.c_id}" unless state
+
           acknowledge message
-          send_active_alarms
+          send_generated_message(AlarmIssue.new(state.to_hash)) if use_alarms?
         end
       end
     end

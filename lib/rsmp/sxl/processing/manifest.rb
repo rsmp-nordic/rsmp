@@ -1,5 +1,7 @@
 require 'date'
+require 'fileutils'
 require 'psych'
+require 'tempfile'
 require 'time'
 
 module RSMP
@@ -28,6 +30,28 @@ module RSMP
         def self.dump(manifest)
           Psych.safe_dump(manifest, permitted_classes: [], aliases: false, line_width: -1)
         end
+
+        def self.write(path, manifest, force: false)
+          raise Error, "Manifest output #{path} is a directory" if File.directory?(path)
+
+          directory = File.dirname(File.expand_path(path))
+          FileUtils.mkdir_p(directory)
+          Tempfile.create('.rsmp-manifest-', directory) do |file|
+            file.write(dump(manifest))
+            file.chmod(output_mode(path, force))
+            file.close
+            force ? File.rename(file.path, path) : File.link(file.path, path)
+          end
+        rescue Errno::EEXIST
+          raise Error, "Refusing to overwrite existing manifest #{path}; use --force to replace it"
+        end
+
+        def self.output_mode(path, force)
+          return File.stat(path).mode & 0o777 if force && File.file?(path)
+
+          0o666 & ~File.umask
+        end
+        private_class_method :output_mode
 
         def self.load(path)
           raise Error, "Manifest #{path} not found" unless File.exist?(path)

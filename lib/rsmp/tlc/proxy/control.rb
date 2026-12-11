@@ -9,15 +9,11 @@ module RSMP
           readiness = validate_ready 'set functional position'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           command_list = functional_position_command_list(status, timeout_minutes)
           confirm_status = functional_position_confirm_status(status)
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            next Result.success(exchange) if confirm_status.empty?
-
-            wait_for_status("functional position #{status}", confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, "functional position #{status}", confirm_status, within: within)
         end
 
         def set_functional_position!(...)
@@ -29,7 +25,7 @@ module RSMP
           readiness = validate_ready 'set emergency route'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -62,7 +58,7 @@ module RSMP
           readiness = validate_ready 'set fixed time'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -79,9 +75,7 @@ module RSMP
           }]
 
           confirm_status = [{ 'sCI' => 'S0009', 'n' => 'status', 's' => [boolean_value(status)] }]
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            wait_for_status("fixed time #{status}", confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, "fixed time #{status}", confirm_status, within: within)
         end
 
         def set_fixed_time!(...)
@@ -93,7 +87,7 @@ module RSMP
           readiness = validate_ready 'set traffic situation'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -115,9 +109,7 @@ module RSMP
           }]
 
           confirm_status = [{ 'sCI' => 'S0015', 'n' => 'status', 's' => integer_value(situation) }]
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            wait_for_status("traffic situation #{situation}", confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, "traffic situation #{situation}", confirm_status, within: within)
         end
 
         def set_traffic_situation!(...)
@@ -129,7 +121,7 @@ module RSMP
           readiness = validate_ready 'unset traffic situation'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -151,9 +143,7 @@ module RSMP
           }]
 
           confirm_status = [{ 'sCI' => 'S0015', 'n' => 'status', 's' => 1 }]
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            wait_for_status('traffic situation unset', confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, 'traffic situation unset', confirm_status, within: within)
         end
 
         def unset_traffic_situation!(...)

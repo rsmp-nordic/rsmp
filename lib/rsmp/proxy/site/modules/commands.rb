@@ -8,7 +8,9 @@ module RSMP
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id = RSMP::Message.make_m_id
           message = RSMP::CommandRequest.new({
                                                'cId' => component,
@@ -24,29 +26,33 @@ module RSMP
         end
 
         # Build, send a CommandRequest and collect its responses. Returns Result<Exchange>.
-        def send_command_and_collect(command_list, within:, component: nil, validate: true)
+        def send_command_and_collect(command_list, within:, component: nil, validate: true, require_recent: false)
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
-          m_id = RSMP::Message.make_m_id
-          collector_list = command_collector_list(command_list)
-          message = RSMP::CommandRequest.new({
-                                               'cId' => component,
-                                               'arg' => command_list,
-                                               'mId' => m_id
-                                             })
+          component ||= main&.c_id
+          return missing_component_result unless component
+
+          message = CommandRequest.new('cId' => component, 'arg' => command_list)
           apply_nts_message_attributes message
-          collector = CommandResponseCollector.new(self, collector_list, timeout: within, initiator: message)
-          send_message_and_collect(message, collector, validate: validate)
+          unless command_list.is_a?(Array) && command_list.all?(Hash)
+            return invalid_outbound_result(message, 'arg must be an array of command items')
+          end
+
+          collector_list = command_collector_list(command_list, require_recent: require_recent)
+          collector = CommandResponseCollector.new(self, collector_list, timeout: within, initiator: message,
+                                                                         component: component)
+          keys = collector_list.map { |item| [:command, component, *item.values_at('cCI', 'n')] }
+          collect_exclusive_reply(message, collector, keys, validate: validate)
         end
 
         def send_command_and_collect!(...)
           send_command_and_collect(...).value!
         end
 
-        def command_collector_list(command_list)
+        def command_collector_list(command_list, require_recent: false)
           list = JSON.parse(JSON.generate(command_list))
+          list.each { |item| item['age'] = 'recent' } if require_recent
           resolved = RSMP::Schema.resolve_sxl({ 'type' => 'CommandRequest', 'arg' => list }, schemas: schemas)
           return list unless resolved
 
@@ -68,6 +74,7 @@ module RSMP
         def process_command_response(message)
           return reject_multiple_command_codes(message) if core_3_3_0_or_newer? && multiple_command_codes?(message)
 
+          component_for_response(message, 'rvs', 'age' => 'undefined', 'v' => nil) if @component_list_received
           log "Received #{message.type}", message: message, level: :log
           acknowledge message
         end

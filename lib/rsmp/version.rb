@@ -1,3 +1,3 @@
 module RSMP
-  VERSION = '0.55.0'.freeze
+  VERSION = '0.56.2'.freeze
 end

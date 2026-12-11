@@ -47,7 +47,11 @@
           "properties" : {
             "s" : {
               "description" : "Cycle counter",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{3,}))$"
+              }
             }
           }
         }
@@ -64,7 +68,11 @@
           "properties" : {
             "s" : {
               "description" : "Base cycle counter",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{3,}))$"
+              }
             }
           }
         }
@@ -81,7 +89,11 @@
           "properties" : {
             "s" : {
               "description" : "Current stage (isolated)",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{3,}))$"
+              }
             }
           }
         }

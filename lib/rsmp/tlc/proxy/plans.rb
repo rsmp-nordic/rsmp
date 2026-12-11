@@ -9,7 +9,7 @@ module RSMP
           readiness = validate_ready 'set dynamic bands'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -37,7 +37,7 @@ module RSMP
           readiness = validate_ready 'set dynamic bands timeout'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -60,7 +60,7 @@ module RSMP
           readiness = validate_ready 'set offset'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -88,7 +88,7 @@ module RSMP
           readiness = validate_ready 'set timeplan'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -109,9 +109,7 @@ module RSMP
             'v' => command_value('M0002', 'timeplan', plan_nr)
           }]
           confirm_status = [{ 'sCI' => 'S0014', 'n' => 'status', 's' => integer_value(plan_nr) }]
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            wait_for_status("timeplan #{plan_nr}", confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, "timeplan #{plan_nr}", confirm_status, within: within)
         end
 
         # M0016 - Set week table (mapping week days to traffic situations).
@@ -119,7 +117,7 @@ module RSMP
           readiness = validate_ready 'set week table'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -142,7 +140,7 @@ module RSMP
           readiness = validate_ready 'set day table'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -165,7 +163,7 @@ module RSMP
           readiness = validate_ready 'set cycle time'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 

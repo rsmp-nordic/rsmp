@@ -770,3 +770,21 @@ Initial release.
 
 ## 0.55.0
 - Add an optional per-node observer for plain RSMP message types and frame sizes.
+
+## 0.56.0
+- Sites and supervisors negotiate compatible Core and SXL versions. Message validation now checks component types, alarm return values and SXL value ranges, including numbers encoded as strings.
+- Concurrent requests match replies by component and message type. Collectors start each run with fresh results, and a single timeout covers a command through status confirmation.
+- Core 3.2 sites support a primary supervisor and multiple secondary supervisors, each with its own subscriptions. The primary receives alarms.
+- Buffered events replay in order for each supervisor after reconnect. Replaying older events preserves the latest status and alarm state. Queues use memory by default. Set `message_buffer.persistent: true` to retain them with SQLite across process restarts.
+- The TLC simulator more closely follows the negotiated SXL for signal plans, emergency routes, detector forcing and priority requests. Startup completes even when the TLC clock changes, and simulated restarts preserve controller command settings.
+- The README examples are runnable Ruby files. The documentation identifies the supported baselines (Core 3.1.2 and TLC 1.0.7) and the bundled draft versions.
+
+**Upgrade notes**
+
+Sites configured for Core 3.3.0 or `latest` must declare their components explicitly. Code that used the misspelled subscription handlers must use `process_status_subscribe` and `process_status_unsubscribe`. Use `:communication_disruption` for the aggregate status key.
+
+## 0.56.1
+- Fixed an intermittent Windows test failure when a matching status update took more than 10 ms to reach the collector.
+
+## 0.56.2
+- Update changelog

@@ -7,11 +7,13 @@ module RSMP
   class Options
     include SxlOptions
 
+    DEFAULT_READY_TIMEOUT = 30
+    DEFAULT_RECONNECT_INTERVAL = 10
     SCHEMAS_PATH = File.expand_path('schemas', __dir__)
 
     attr_reader :data, :log_settings, :source
 
-    def self.load_file(path, validate: true)
+    def self.load_file(path, validate: true, overrides: {})
       raise RSMP::ConfigurationError, "Config #{path} not found" unless File.exist?(path)
       raise RSMP::ConfigurationError, "Config #{path} is not a file" unless File.file?(path)
       raise RSMP::ConfigurationError, "Config #{path} must be a YAML file (.yml or .yaml)" unless yaml_file?(path)
@@ -21,7 +23,7 @@ module RSMP
 
       raw ||= {}
       log_settings = raw.delete('log') || {}
-      new(raw, source: path, log_settings: log_settings, validate: validate)
+      new(raw.merge(overrides), source: path, log_settings: log_settings, validate: validate)
     rescue Psych::SyntaxError => e
       raise RSMP::ConfigurationError, "Cannot read config file #{path}: #{e}"
     end
@@ -91,10 +93,18 @@ module RSMP
 
     private
 
+    def default_intervals
+      { 'timer' => 1, 'watchdog' => 60, 'reconnect' => DEFAULT_RECONNECT_INTERVAL }
+    end
+
+    def default_timeouts
+      { 'ready' => DEFAULT_READY_TIMEOUT, 'watchdog' => 120, 'acknowledgement' => 30 }
+    end
+
     def validate_effective!(_config); end
 
     def apply_defaults(options)
-      defaults.deep_merge(options)
+      Config.merge(defaults, options)
     end
 
     def normalize(value)
@@ -120,6 +130,10 @@ module RSMP
         end
       when Array
         value.map { |item| normalize_config(item) }
+      when Float
+        raise ConfigurationError, 'Configuration numbers must be finite' unless value.finite?
+
+        value
       else
         value
       end

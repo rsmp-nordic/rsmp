@@ -88,9 +88,20 @@ error queue. Subscribers must have an owner that drains or handles them. A
 subscriber callback defect propagates unless the subscriber implements `crash`,
 in which case it receives that exception through its own completion mechanism.
 
+A missed incoming watchdog produces one `:missing_watchdog` event for the silent period.
+The session stays open. Receipt of a Watchdog or the start of a new session rearms detection.
+An unacknowledged outgoing message can still end the session through the acknowledgement timeout.
+
+An alarm report with an earlier timestamp than the current state of the same component
+and alarm code produces a `:historical_alarm` event. Its `message` contains the report.
+Ordinary message receivers also receive the alarm. The component retains its latest state.
+
 ## Restart and shutdown
 
 `stop` cancels the owned main task and its descendants. A TLC restart request is
 not an exception: it resolves an explicit `RSMP::Termination` with reason
 `:restart`. The CLI observes this value, lets the old structured task tree clean
 up, and then constructs a new site.
+
+A library caller can also start the same site instance after its previous task has ended.
+The new run builds fresh connections to the configured supervisors and accepts its own restart request.

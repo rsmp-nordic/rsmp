@@ -54,6 +54,20 @@ describe RSMP::TLC::SupervisorInterface do
       expect(proxy.timeouts).to be == expected
     end
 
+    it 'uses the effective per-site timeout for plan reads and reports an unavailable plan' do
+      supervisor_settings['sites']['TLC001']['timeouts'] = { 'status_response' => 7, 'command' => 12 }
+      interface = proxy
+      expect(interface.timeouts.values_at('status_response', 'command')).to be == [7, 12]
+      deadlines = []
+      message = RSMP::StatusResponse.new('sS' => [{ 'sCI' => 'S0014', 'n' => 'status', 's' => nil, 'q' => 'unknown' }])
+      mock(interface).replace(:request_status_and_collect) do |_, within:|
+        deadlines << within
+        RSMP::Result.success(RSMP::Exchange.new(request: nil, collection: RSMP::Collection.new(messages: [message])))
+      end
+      expect(interface.read_current_plan.failure.code).to be == :status_unavailable
+      expect(deadlines).to be == [7]
+    end
+
     it 'is attached to a SiteProxy connection' do
       expect(connection_proxy).to be_a(RSMP::SiteProxy)
       expect(proxy).to be_a(RSMP::TLC::SupervisorInterface)
@@ -84,6 +98,24 @@ describe RSMP::TLC::SupervisorInterface do
       expect(proxy.timeplan).to be == 3
       expect(proxy.current_plan).to be == 3
       expect(proxy.plan_source).to be == 'forced'
+    end
+
+    it 'caches only recent plan values from the main component in updates and responses' do
+      setup_proxy
+      message = RSMP::StatusResponse.new('cId' => 'TLC001', 'sTs' => RSMP::Clock.to_s,
+                                         'sS' => [{ 'sCI' => 'S0014', 'n' => 'status', 's' => 4, 'q' => 'recent' }])
+      proxy.process_message(message)
+      expect(proxy.current_plan).to be == 4
+      item = message.attributes.fetch('sS').first
+      [['old', 2], ['unknown', nil], ['undefined', nil]].each do |quality, value|
+        item.merge!('q' => quality, 's' => value)
+        proxy.process_message(message)
+        expect(proxy.current_plan).to be == 4
+      end
+      item.merge!('q' => 'recent', 's' => 9)
+      message.attributes['cId'] = 'another'
+      proxy.process_message(message)
+      expect(proxy.current_plan).to be == 4
     end
 
     it 'caches functional_position from S0007 status updates' do
@@ -194,6 +226,23 @@ describe RSMP::TLC::SupervisorInterface do
       end
     end
 
+    it 'shares the timeplan command deadline with the confirmation wait' do
+      setup_proxy
+      connection_proxy.instance_variable_set(:@state, :ready)
+      connection_proxy.instance_variable_set(:@site_settings, { 'security_codes' => { 2 => '0000' } })
+      proxy.define_singleton_method(:send_command_and_collect) do |_, within:|
+        sleep within / 2
+        RSMP::Result.success(:exchange)
+      end
+      proxy.define_singleton_method(:wait_for_status) do |_, _, timeout:|
+        RSMP::Result.failure(:timeout, context: { confirmation_timeout: timeout })
+      end
+
+      result = proxy.set_timeplan(3, within: 0.1)
+      expect(result.failure.code).to be == :timeout
+      expect(result.failure.context.fetch(:confirmation_timeout)).to be < 0.075
+    end
+
     it 'validates proxy is ready before wait_for_status' do
       setup_proxy
       result = proxy.wait_for_status('test status', [{ 'sCI' => 'S0014', 'n' => 'status', 's' => '1' }])
@@ -226,13 +275,11 @@ describe RSMP::TLC::SupervisorInterface do
       expect(result.failure.code).to be == :not_ready
     end
 
-    it 'raises error when main component is missing for set_timeplan' do
+    it 'reports a missing default component when setting a time plan' do
       connection_proxy.instance_variable_set(:@main, nil)
       connection_proxy.instance_variable_set(:@state, :ready)
 
-      expect do
-        proxy.set_timeplan(3, within: 1)
-      end.to raise_exception(RuntimeError, message: be == 'TLC main component not found')
+      expect(proxy.set_timeplan(3, within: 1).failure.code).to be == :missing_component
     end
 
     it 'validates proxy is ready before request_status' do

@@ -1,3 +1,4 @@
 {
+  "allOf": [{ "$ref": "alarm_request_fields.json" }],
   "required" : [ "mId", "cId", "aCId", "xACId", "aSp" ]
 }

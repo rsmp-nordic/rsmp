@@ -5,10 +5,20 @@ module RSMP
       # Handles time plan selection, dynamic bands, schedules, and cycle times
       module Plans
         def current_plan
-          # TODO: plan 0 should means use time table
-          return unless @plans
+          @plans[plan]
+        end
 
-          @plans[plan] || @plans.values.first
+        def validate_plan_command(code, arguments)
+          case code
+          when 'M0002'
+            find_plan(arguments['timeplan']) if arguments['status'] && arguments['timeplan'].to_i.nonzero?
+          when 'M0014' then validate_band_command(arguments)
+          when 'M0015' then find_plan(arguments['plan'])
+          when 'M0016' then week_table_entries(arguments)
+          when 'M0017' then @schedule.switch_entries(status_items(arguments['status']))
+          when 'M0018' then cycle_time_change(arguments)
+          when 'M0023' then dynamic_bands_timeout(arguments)
+          end
         end
 
         # M0002 - Set current time plan
@@ -17,14 +27,19 @@ module RSMP
           if arg['status']
             switch_plan arg['timeplan'], source: 'forced'
           else
-            switch_plan 0, source: 'startup' # TODO: use clock/calender
+            select_programmed_plan(clock.now)
           end
         end
 
         # M0003 - Set traffic situation
         def handle_m0003(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          switch_traffic_situation arg['traficsituation']
+          if arg['status']
+            switch_traffic_situation arg['traficsituation']
+          else
+            @traffic_situation = 1
+            @traffic_situation_source = 'startup'
+          end
         end
 
         def find_plan(plan_nr)
@@ -36,14 +51,18 @@ module RSMP
 
         def switch_plan(plan, source:)
           plan_nr = plan.to_i
-          if plan_nr.zero?
-            log 'Switching to plan selection by time table', level: :info
-          else
-            find_plan plan_nr
-            log "Switching to plan #{plan_nr}", level: :info
-          end
+          return select_programmed_plan(clock.now) if plan_nr.zero?
+
+          find_plan plan_nr
+          log "Switching to plan #{plan_nr}", level: :info
           @plan = plan_nr
           @plan_source = source
+        end
+
+        def select_programmed_plan(now)
+          scheduled = @schedule.plan_at(now)
+          @plan = scheduled.to_i.positive? ? scheduled : @plans.keys.min
+          @plan_source = scheduled.to_i.positive? ? 'calendar_clock' : 'startup'
         end
 
         def switch_traffic_situation(situation)
@@ -55,78 +74,93 @@ module RSMP
         def handle_m0014(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
           plan = find_plan arg['plan']
-          status_items(arg['status']).each do |item|
-            matched = /(\d+)-(\d+)/.match item
-            band = matched[1].to_i
-            value = matched[2].to_i
-            log "Set plan #{arg['plan']} dynamic band #{band} to #{value}", level: :info
-            plan.set_band band, value
-          end
+          plan.update_bands(status_items(arg['status']))
+        end
+
+        def validate_band_command(arg)
+          find_plan(arg['plan']).band_changes(status_items(arg['status']))
         end
 
         # M0015 - Set offset time
         def handle_m0015(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          find_plan(arg['plan']).offset = arg.fetch('status').to_i
         end
 
         # M0016 - Set week time table
         def handle_m0016(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          @schedule.assign_days(week_table_entries(arg))
+          select_programmed_plan(clock.now) unless @plan_source == 'forced'
+        end
+
+        def week_table_entries(arg)
+          status_items(arg.fetch('status')).each_with_object({}) do |item, entries|
+            match = /\A([0-6])-(\d{1,2})\z/.match(item)
+            raise InvalidMessage, "Invalid week table entry #{item}" unless match && match[2].to_i.between?(1, 12)
+
+            day, table = match.captures.map(&:to_i)
+            raise InvalidMessage, "Duplicate day #{day}" if entries.key?(day)
+
+            entries[day] = table
+          end
         end
 
         # M0017 - Set time tables
         def handle_m0017(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          status_items(arg['status']).each do |item|
-            elems = item.split('-')
-            nr = elems[0].to_i
-            plan = elems[1].to_i
-            hour = elems[2].to_i
-            min = elems[3].to_i
-            raise InvalidMessage, "time table id must be between 0 and 12, got #{nr}" if nr.negative? || nr > 12
-
-            @day_time_table[nr] = { plan: plan, hour: hour, min: min }
-          end
+          @schedule.assign_switches(@schedule.switch_entries(status_items(arg['status'])))
+          select_programmed_plan(clock.now) unless @plan_source == 'forced'
         end
 
         # M0018 - Set cycle time
         def handle_m0018(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          plan, cycle_time = cycle_time_change(arg)
+          plan.cycle_time = cycle_time
+          log "Set plan #{plan.number} cycle time to #{cycle_time}", level: :info
+        end
+
+        def cycle_time_change(arg)
           nr = arg['plan'].to_i
-          cycle_time = arg['status'].to_i
           plan = @plans[nr]
           raise RSMP::MessageRejected, "Plan '#{nr}' not found" unless plan
-          raise RSMP::MessageRejected, 'Cycle time must be greater or equal to zero' if cycle_time.negative?
 
-          log "Set plan #{nr} cycle time to #{cycle_time}", level: :info
-          plan.cycle_time = cycle_time
+          seconds = Integer(arg['status'].to_s, 10, exception: false)
+          raise MessageRejected, 'Cycle time must be between 1 and 255 seconds' unless seconds&.between?(1, 255)
+
+          [plan, seconds]
         end
 
         # M0023 - Dynamic bands timeout
         def handle_m0023(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          timeout = arg['status'].to_i
-          unless (timeout >= 0) && (timeout <= 65_535)
-            raise RSMP::MessageRejected,
-                  "Timeout must be in the range 0-65535, got #{timeout}"
-          end
+          return if dynamic_bands_timeout(arg).zero?
 
-          if timeout.zero?
-            log 'Dynamic bands timeout disabled', level: :info
-          else
-            log "Dynamic bands timeout set to #{timeout}min", level: :info
-          end
-          @dynamic_bands_timeout = timeout
+          raise UnknownCommand, 'The TLC simulator has no designated fallback plan for dynamic bands'
+        end
+
+        def dynamic_bands_timeout(arg)
+          timeout = arg['status'].to_i
+          return timeout if timeout.between?(0, 65_535)
+
+          raise MessageRejected, "Timeout must be in the range 0-65535, got #{timeout}"
+        end
+
+        def handle_s0034(_status_code, _status_name = nil, _options = {})
+          TrafficControllerSite.make_status 0
         end
 
         def status_items(status)
-          status.is_a?(Array) ? status : status.split(',')
+          status.is_a?(Array) ? status : status.split(',', -1)
         end
 
         # S0014 - Current signal program
         def handle_s0014(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
+            return [nil, 'unknown'] unless @plan
+
             TrafficControllerSite.make_status @plan
           when 'source'
             TrafficControllerSite.make_status @plan_source
@@ -181,7 +215,10 @@ module RSMP
         def handle_s0024(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status '1-0'
+            return [nil, 'unknown'] if @plans.empty?
+
+            offsets = @plans.values.sort_by(&:number).map { |plan| "#{plan.number}-#{plan.offset}" }
+            TrafficControllerSite.make_status offsets.join(',')
           end
         end
 
@@ -189,7 +226,10 @@ module RSMP
         def handle_s0026(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status '0-00'
+            status = @schedule.week_status
+            return [nil, 'unknown'] if status.empty?
+
+            TrafficControllerSite.make_status status
           end
         end
 
@@ -197,10 +237,7 @@ module RSMP
         def handle_s0027(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            status = @day_time_table.map do |i, item|
-              "#{i}-#{item[:plan]}-#{item[:hour]}-#{item[:min]}"
-            end.join(',')
-            TrafficControllerSite.make_status status
+            TrafficControllerSite.make_status @schedule.switch_status
           end
         end
 

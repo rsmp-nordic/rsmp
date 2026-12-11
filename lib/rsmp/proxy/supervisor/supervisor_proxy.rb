@@ -4,6 +4,7 @@ require_relative 'modules/sxl_hints'
 module RSMP
   # Proxy used by sites to connect to a remote supervisor.
   class SupervisorProxy < Proxy
+    include Proxy::Modules::PeerConnection
     include Modules::Status
     include Modules::Commands
     include Modules::Alarms
@@ -11,11 +12,14 @@ module RSMP
     include Modules::MessageBuffer
     include Modules::SxlHints
 
-    attr_reader :supervisor_id, :site, :message_buffer
+    attr_reader :supervisor_id, :peer_key, :site, :message_buffer
 
     def initialize(options)
       super(options.merge(node: options[:site]))
+      @primary_supervisor = options.fetch(:primary, true)
       @site = options[:site]
+      @site_id = @site.site_id
+      @peer_key = options[:peer_key]&.dup&.freeze
       @site_settings = @site.site_settings.clone
       @ip = options[:ip]
       @port = options[:port]
@@ -23,50 +27,30 @@ module RSMP
       @sxls = configured_sxls
       @accepted_sxls = @sxls.dup
       @rejected_sxls = []
-      @synthetic_id = Supervisor.build_id_from_ip_port @ip, @port
-      @message_buffer = []
+      initialize_message_buffer
     end
 
-    # handle communication
-    # if disconnected, then try to reconnect
-    def run
-      if @protocol
-        run_accepted_connection
-        return
+    def primary_supervisor?
+      @primary_supervisor
+    end
+
+    def process_watchdog(message)
+      if @site_settings['sync_clock_from_watchdog'] && primary_supervisor? && core_version && !core_3_3_0_or_newer?
+        synchronize_clock(message)
       end
-
-      loop do
-        connected = connect
-        unless connected.success?
-          publish_connection_attempt_failure(connected.failure)
-          break unless reconnect_delay?
-
-          next
-        end
-        start_reader
-        start_handshake
-        close_from_result(wait_for_reader)
-        break unless reconnect_delay?
-      ensure
-        close(reason: :internal_failure) if $ERROR_INFO
-        close
-      end
-    end
-
-    def run_accepted_connection
-      begin_session
-      self.state = :connected
-      start_reader
-      start_handshake
-      close_from_result(wait_for_reader)
-    ensure
-      close(reason: :internal_failure) if $ERROR_INFO
-      close
-    end
-
-    def close(...)
-      prune_unbuffered_status_subscriptions
       super
+    end
+
+    def use_alarms?
+      version = core_version || Schema.normalize_core_version(@site_settings['core_version'])
+      return primary_supervisor? if version && version_meets_requirement?(version, ['>=3.2.0', '<3.3.0'])
+
+      super
+    end
+
+    def clear
+      super
+      @supervisor_id = nil
     end
 
     # connect to the supervisor and initiate handshake supervisor
@@ -86,6 +70,8 @@ module RSMP
     def stop_task
       super
       @last_status_sent = nil
+    ensure
+      @message_buffer.close
     end
 
     def connect_tcp
@@ -123,16 +109,18 @@ module RSMP
       sxl_summary = accepted_sxls.map { |item| "#{item['name']} #{item['version']}" }.join(', ')
       log "Connection to supervisor established, using core #{@core_version}, SXLs [#{sxl_summary}]",
           level: :info
-      super
-      start_watchdog
-      @initial_alarm_events = [] if core_3_3_0_or_newer?
-      if core_3_3_0_or_newer? || @site_settings['send_after_connect']
-        send_all_aggregated_status unless core_3_3_0_or_newer?
-        send_active_alarms if use_alarms?
+      flush_message_buffer do
+        super
+        start_watchdog
+        @initial_alarm_events = [] if core_3_3_0_or_newer?
+        if core_3_3_0_or_newer? || @site_settings['send_after_connect']
+          send_all_aggregated_status(buffer: false) unless core_3_3_0_or_newer?
+          send_active_alarms(buffer: false) if use_alarms?
+        end
       end
-      flush_message_buffer
-      @initial_alarm_events = nil
       synchronize_site_state if core_3_3_0_or_newer?
+    ensure
+      @initial_alarm_events = nil
     end
 
     def process_message(message)
@@ -164,9 +152,9 @@ module RSMP
       when StatusRequest
         process_status_request message
       when StatusSubscribe
-        process_status_subcribe message
+        process_status_subscribe message
       when StatusUnsubscribe
-        process_status_unsubcribe message
+        process_status_unsubscribe message
       when Alarm, AlarmAcknowledged, AlarmSuspend, AlarmResume, AlarmRequest
         process_alarm message
       end
@@ -183,16 +171,6 @@ module RSMP
       end
     end
 
-    def reconnect_delay?
-      return false if @site_settings['intervals']['reconnect'] == :no
-
-      interval = @site_settings['intervals']['reconnect']
-      log "Will try to reconnect again every #{interval} seconds...", level: :info
-      @logger.mute @ip, @port
-      @task.sleep interval
-      true
-    end
-
     def version_accepted(message)
       log "Received Version message, using RSMP #{@core_version}", message: message, level: :log
       start_timer
@@ -207,7 +185,7 @@ module RSMP
       check_core_version message
       validate_version! message, step: 'Response'
       check_sxl_version message
-      @site_id = Supervisor.build_id_from_ip_port @ip, @port
+      @supervisor_id = -message.attribute('supervisorId') if core_3_3_0_or_newer?
       version_accepted message
     end
 
@@ -217,22 +195,41 @@ module RSMP
         @accepted_sxls, @rejected_sxls = message.sxls.partition { |item| item['status'] == 'ok' }
         @use_alarms = message.attributes.fetch('useAlarms', true)
       else
-        primary = @sxls.first
-        raise HandshakeError, 'Legacy Version response received, but no SXL is configured' unless primary
-
-        returned = message.attribute('SXL')
-        unless RSMP::Schema.sanitize_version(returned) == primary['version']
-          raise HandshakeError, "Supervisor returned SXL #{returned}, but the site offered #{primary['version']}"
-        end
-
-        @accepted_sxls = [primary]
+        @accepted_sxls = [accepted_legacy_sxl(message)]
         @rejected_sxls = []
       end
-      build_sxl_interfaces
+      build_negotiated_sxl_interfaces
     end
 
     def main
       @site.main
+    end
+
+    private
+
+    def synchronize_clock(message)
+      clock.set(Time.iso8601(message.wire_timestamp('wTs')))
+    rescue ArgumentError
+      raise InvalidMessage, 'Invalid watchdog timestamp'
+    end
+
+    def accepted_legacy_sxl(message)
+      primary = @initial_version_request ? @initial_version_request.sxls.first : @sxls.first
+      raise HandshakeError, 'Legacy Version response received, but no SXL is configured' unless primary
+
+      returned = message.attribute('SXL')
+      unless RSMP::Schema.sanitize_version(returned) == primary['version']
+        raise HandshakeError, "Supervisor returned SXL #{returned}, but the site offered #{primary['version']}"
+      end
+
+      validate_sxl_core!(primary)
+      primary
+    end
+
+    def release_connection
+      prune_unbuffered_status_subscriptions
+    ensure
+      super
     end
   end
 end

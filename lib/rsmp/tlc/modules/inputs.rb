@@ -2,7 +2,6 @@ module RSMP
   module TLC
     module Modules
       # Input programming, control, and status for traffic controllers
-      # Handles input commands and queries
       module Inputs
         def setup_inputs(inputs)
           if inputs
@@ -42,33 +41,42 @@ module RSMP
         # M0006 - Set input
         def handle_m0006(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          input = arg['input'].to_i
+          input = input_number(arg)
           status = arg['status']
-          raise MessageRejected, "Input must be in the range 1-#{@inputs.size}" unless input.between?(1, @inputs.size)
 
           if status
             log "Activating input #{input}", level: :info
           else
             log "Deactivating input #{input}", level: :info
           end
-          change = @inputs.set input, status
-          input_logic input, change unless change.nil?
+          set_input(input, status)
         end
 
         # M0012 - Set input (simple)
         def handle_m0012(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          raise UnknownCommand, 'Signal group orders are unavailable'
         end
 
         # M0013 - Set input (complex bit pattern)
         def handle_m0013(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          set, clear = parse_input_status(arg['status'])
-          validate_input_ranges(set, clear)
-          apply_input_changes(set, clear)
+          apply_input_changes(*input_changes(arg))
         end
 
-        # Helper: Parse input status string into set and clear arrays
+        def input_changes(arg)
+          changes = parse_input_status(arg['status'])
+          validate_input_ranges(*changes)
+          changes
+        end
+
+        def input_number(arg)
+          input = arg['input'].to_i
+          return input if input.between?(1, @inputs.size)
+
+          raise MessageRejected, "Input must be in the range 1-#{@inputs.size}"
+        end
+
         def parse_input_status(status_string)
           set = []
           clear = []
@@ -81,20 +89,18 @@ module RSMP
 
           set = set.uniq.sort
           clear = clear.uniq.sort
-          # if input is both activated and deactivated, there is no need to activate first
-          set -= (set & clear)
+          # A clear bit takes precedence over a set bit for the same input.
+          set -= clear
 
           [set, clear]
         end
 
-        # Helper: Extract individual input bits from a bit pattern
         def extract_input_bits(bits, offset, target_array)
           bits.to_s(2).reverse.each_char.with_index do |bit, i|
             target_array << (i + offset) if bit == '1'
           end
         end
 
-        # Helper: Validate that input indices are in valid range
         def validate_input_ranges(set, clear)
           [set, clear].each do |inputs|
             inputs.each do |input|
@@ -112,34 +118,23 @@ module RSMP
           end
         end
 
-        # Helper: Apply input changes (activate/deactivate)
         def apply_input_changes(set, clear)
           log "Activating inputs #{set} and deactivating inputs #{clear}", level: :info
 
-          set.each do |input|
-            change = @inputs.set input, true
-            input_logic input, change unless change.nil?
-          end
-          clear.each do |input|
-            change = @inputs.set input, false
-            input_logic input, change unless change.nil?
-          end
+          set.each { |input| set_input(input, true) }
+          clear.each { |input| set_input(input, false) }
         end
 
-        # Helper: Set a specific input value
-        def set_input(input_index, _value)
-          return unless input_index >= 0 && input_index < @num_inputs
-
-          @inputs[input_index] = bool_to_digit arg['value']
+        def set_input(input, value)
+          input_logic(input, @inputs.set(input, value))
         end
 
         # M0019 - Force input
         def handle_m0019(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
-          input = arg['input'].to_i
+          input = input_number(arg)
           force = arg['status']
           forced_value = arg['inputValue']
-          raise MessageRejected, "Input must be in the range 1-#{@inputs.size}" unless input.between?(1, @inputs.size)
 
           if force
             log "Forcing input #{input} to #{forced_value}", level: :info

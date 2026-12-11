@@ -1,6 +1,9 @@
 module RSMP
   # RSMP component
   class Component < ComponentBase
+    # Raise a peer message error for invalid arguments before the site accepts the command.
+    def validate_command(_command_code, _arguments); end
+
     def handle_command(command_code, _arg)
       raise UnknownCommand, "Command #{command_code} not implemented by #{self.class}"
     end
@@ -56,5 +59,11 @@ module RSMP
     end
 
     def status_updates_sent; end
+
+    def subscription_value(_code, _name, value, _peer)
+      value
+    end
+
+    def status_items_delivered(_items, _peer); end
   end
 end

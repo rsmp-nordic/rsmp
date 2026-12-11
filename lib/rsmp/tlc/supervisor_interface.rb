@@ -3,6 +3,7 @@ module RSMP
   module TLC
     # Supervisor-side TLC SXL interface.
     class SupervisorInterface < RSMP::SXL::SupervisorInterface
+      include ComponentTypes
       include Proxy::Control
       include Proxy::IO
       include Proxy::Plans
@@ -21,7 +22,8 @@ module RSMP
         @functional_position = nil
         @yellow_flash = nil
         @traffic_situation = nil
-        @timeouts = node.supervisor_settings.dig('default', 'timeouts') || {}
+        settings = proxy.site_settings || node.site_id_to_site_setting(proxy.site_id)
+        @timeouts = settings.fetch('timeouts', {})
       end
 
       def current_plan
@@ -42,7 +44,7 @@ module RSMP
         ]
         status_list.each { |item| item['sOc'] = true } if use_soc?
 
-        raise 'TLC main component not found' unless main
+        return proxy.missing_component_result unless main
 
         subscribe_to_status status_list, component: main.c_id
       end
@@ -55,11 +57,20 @@ module RSMP
         status_values = message.attribute('sS')
         return unless status_values
 
-        status_values.each { |item| cache_status_item(item) }
+        component = main
+        return unless component && component.c_id == message.attribute('cId')
+
+        timestamp = message.wire_timestamp('sTs')
+        status_values.each do |item|
+          next unless item['q'] == 'recent' && !item['s'].nil?
+          next if component.historical_status_item?(item, timestamp)
+
+          cache_status_item(item)
+        end
       end
 
       def process_message(message)
-        process_status_update message if message.is_a?(RSMP::StatusUpdate)
+        process_status_update message if message.is_a?(RSMP::StatusUpdate) || message.is_a?(RSMP::StatusResponse)
       end
 
       def timeplan_attributes
@@ -136,7 +147,7 @@ module RSMP
 
       def cache_s0014_attribute(item)
         case item['n']
-        when 'status' then @timeplan = item['s'].to_i
+        when 'status' then @timeplan = Integer(item['s'].to_s, 10, exception: false)
         when 'source' then @timeplan_source = item['s']
         end
       end

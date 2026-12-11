@@ -6,8 +6,8 @@ describe 'SXL testing hints' do
   let(:site) { build_site(core_version: '3.2.2', 'sxls' => { 'tlc' => ['1.2.1', '1.0.15', '1.2.0'] }) }
   let(:proxy) { new_connection(site) }
 
-  def new_connection(site, port: 12_345)
-    connection = build_supervisor_proxy(site, core_version: nil, port: port, state: :connected,
+  def new_connection(site, port: 12_345, peer_key: nil)
+    connection = build_supervisor_proxy(site, core_version: nil, port: port, peer_key: peer_key, state: :connected,
                                               version_determined: false, session_closed: false)
     connection.start_handshake
     connection
@@ -71,13 +71,17 @@ describe 'SXL testing hints' do
     expect(messages(proxy).first['SXL']).to be == '1.0.15'
   end
 
-  it 'retains server-site selections when the supervisor reconnects from a different source port' do
+  it 'keeps reverse hints with the configured peer across port changes and separates peers sharing an IP' do
     server = build_site(core_version: '3.2.2', 'connection_role' => 'server', 'port' => 13_111,
                         'sxls' => { 'tlc' => ['1.2.1', '1.0.15'] })
-    connection = new_connection(server)
-    reject(connection, 'hint: 1.0.15')
-    replacement = new_connection(server, port: 12_346)
-    expect(messages(replacement).first['SXLS']).to be == [{ 'name' => 'tlc', 'version' => '1.0.15' }]
+    [[nil, 12_345], ['A', 12_346]].each do |key, port|
+      connection = new_connection(server, port: port, peer_key: key)
+      reject(connection, 'hint: 1.0.15')
+    end
+    { nil => '1.2.1', 'B' => '1.2.1', 'A' => '1.0.15' }.each_pair do |key, expected|
+      connection = new_connection(server, port: 12_347, peer_key: key)
+      expect(messages(connection).first.fetch('SXL')).to be == expected
+    end
   end
 
   it 'ignores hints when the initial request offers Core 3.3, including mixed-version offers' do
@@ -126,7 +130,7 @@ describe 'SXL testing hints' do
   end
 
   it 'clears buffered messages and subscriptions when changing SXL version' do
-    proxy.instance_variable_set(:@message_buffer, [:old_message])
+    proxy.enqueue_buffered_message(RSMP::AggregatedStatus.new)
     proxy.instance_variable_set(:@status_subscriptions, { 'C1' => {} })
     reject(proxy, 'hint: 1.0.15')
     expect(proxy.message_buffer).to be == []
@@ -134,11 +138,12 @@ describe 'SXL testing hints' do
   end
 
   it 'preserves buffered messages when a rejection does not change SXL version' do
+    message = RSMP::AggregatedStatus.new
+    proxy.enqueue_buffered_message(message)
     ['No hint', 'hint: 1.2.1', 'hint: 9.0.0'].each do |reason|
       reconnect(proxy)
-      proxy.instance_variable_set(:@message_buffer, [:retained_message])
       reject(proxy, reason)
-      expect(proxy.message_buffer).to be == [:retained_message]
+      expect(proxy.message_buffer.map(&:m_id)).to be == [message.m_id]
     end
   end
 

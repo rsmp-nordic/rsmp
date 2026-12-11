@@ -67,15 +67,14 @@ module RSMP
       change
     end
 
-    # according to the rsmp core spec, the only time an alarm changes to unanknowledged,
-    # is when it's activated. See:
-    # https://rsmp-nordic.org/rsmp_specifications/core/3.2.0/applicability/basic_structure.html#alarm-status
     def activate
-      change = !@active
-      @active = true
-      @acknowledged = false
-      update_timestamp if change
-      change
+      changed = !@active
+      if changed
+        @active = true
+        @acknowledged = false
+        update_timestamp
+      end
+      changed
     end
 
     def deactivate
@@ -97,8 +96,7 @@ module RSMP
       return true if category_differs?(message)
       return true if priority_differs?(message)
 
-      # return true @rvs = message.attribute('rvs')
-      false
+      @rvs != message.attribute('rvs')
     end
 
     def clear_timestamp
@@ -113,13 +111,24 @@ module RSMP
 
     # update from rsmp message
     # component id, alarm code and specialization are not updated
-    def update_from_message(message)
+    def update_from_message(message, allow_history: false)
+      if older_message?(message)
+        return :historical if allow_history
+
+        raise TimestampError, "timestamp is earlier than previous alarm #{message.m_id_short}"
+      end
       unless differ_from_message? message
         raise RepeatedAlarmError,
               "no changes from previous alarm #{message.m_id_short}"
       end
-      raise TimestampError, "timestamp is earlier than previous alarm #{message.m_id_short}" if older_message? message
-    ensure
+
+      apply_message(message)
+      :current
+    end
+
+    private
+
+    def apply_message(message)
       @timestamp = RSMP::Clock.parse message.attribute('aTs')
       @acknowledged = message.attribute('ack').downcase == 'acknowledged'
       @suspended = message.attribute('sS').downcase == 'suspended'
@@ -129,10 +138,8 @@ module RSMP
       @rvs = message.attribute('rvs')
     end
 
-    private
-
     def timestamp_differs?(message)
-      RSMP::Clock.to_s(@timestamp) != message.attribute('aTs')
+      @timestamp.nil? || RSMP::Clock.to_s(@timestamp) != message.attribute('aTs')
     end
 
     def acknowledgment_differs?(message)

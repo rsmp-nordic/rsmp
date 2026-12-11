@@ -129,10 +129,9 @@ collector = RSMP::Collector.new(
 )
 ```
 
-Predicates also work with `StatusCollector`. They do not suppress failures such
-as a rejection of the initiating request or an invalid peer message. `Filter`
-admits `MessageNotAck` even when a different message type is requested, so a
-predicate that accesses type-specific attributes should check the message type.
+Predicates also work with `StatusCollector`. A peer rejection of the initiating
+request fails the collection before the predicate runs. Other negative
+acknowledgements go through the ordinary type, direction and component filters.
 
 ### Status collection
 
@@ -170,6 +169,11 @@ queue. The proxy calls `start` on the returned object and exposes it through
 `proxy.collector`. This starts receiving before the handshake can deliver
 messages. Return an unstarted object; the factory runs before version negotiation
 and should not rely on the proxy being fully initialized or connected.
+
+The configured receiver belongs to the peer. Reconnection preserves the queue and any unread
+messages. A configured collector that finished or stopped starts a fresh collection on the next
+connection attempt. A collector configured to stay active across disconnects keeps its existing
+collection and deadline. Ad hoc collectors attached by the caller retain their own lifecycle.
 
 ```ruby
 proxy_options = {
@@ -235,7 +239,13 @@ message = proxy.send_command!(command_list, component: 'C1')
 
 Methods ending in `_and_collect` start their collector before sending, so an
 immediate peer response cannot be missed. They return `Result<RSMP::Exchange>`.
-The exchange contains the request and the immutable completed collection.
+The exchange keeps immutable copies of the sent request and collected replies,
+including nested values and the original message attached to an acknowledgement.
+Use the message ID to identify a snapshot across calls.
+The `within:` deadline covers the write and the reply. A write interrupted by
+that deadline closes the session because the peer may have received only part
+of the frame. TLC helpers that confirm a command through a status subscription
+use the time remaining after the command reply.
 
 ```ruby
 result = proxy.send_command_and_collect(command_list, component: 'C1', within: 5)
@@ -246,6 +256,21 @@ if result.success?
   puts exchange.collection.messages
 end
 ```
+
+By default, command collection retains `unknown` and `undefined` results so a
+test can inspect the peer's reply. Pass `require_recent: true` to
+`send_command_and_collect` or its bang variant to wait for every requested
+argument to have age `recent` and the expected value. The wait times out if the
+peer supplies only stale or unavailable values. To verify a physical effect,
+check the corresponding status as well.
+
+Command replies carry the component, command code and argument name. If two collecting calls
+on a connection expect the same argument for the same command code and
+component, the second returns an `exchange_in_progress` failure before sending.
+Aggregated status requests use the same rule per component through Core 3.2.2
+and per site from Core 3.3.0. RSMP supplies no request ID in these replies.
+An unsolicited aggregated status in the same scope, or a late reply after a
+timeout, is indistinguishable from the expected reply.
 
 Status requests and subscriptions use the same shape:
 

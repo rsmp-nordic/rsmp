@@ -33,11 +33,7 @@ module RSMP
     def run
       return connect_to_sites if client_role?
 
-      log "Starting supervisor on port #{@supervisor_settings['port']}",
-          level: :info,
-          timestamp: @clock.now
-
-      @endpoint = IO::Endpoint.tcp('0.0.0.0', @supervisor_settings['port'])
+      prepare_listener
       barrier = Async::Barrier.new(parent: @task)
       @accept_task = barrier.async do |task|
         task.annotate 'supervisor accept loop'
@@ -51,6 +47,14 @@ module RSMP
       barrier.wait
     ensure
       barrier.cancel if barrier && !barrier.empty?
+    end
+
+    def prepare_listener
+      log "Starting supervisor on port #{@supervisor_settings['port']}",
+          level: :info,
+          timestamp: @clock.now
+
+      @endpoint = @listen_endpoint || IO::Endpoint.tcp(@supervisor_settings['ip'], @supervisor_settings['port'])
     end
 
     def connect_to_sites
@@ -68,10 +72,9 @@ module RSMP
 
     def build_outbound_proxies
       site_entries = (@supervisor_settings['sites'] || {}).except('default')
-      site_entries.each_pair do |site_id, site_settings|
-        endpoints = site_settings['supervisors'] || []
-        merged_settings = site_id_to_site_setting site_id
-        endpoints.each do |endpoint|
+      site_entries.each_key do |site_id|
+        merged_settings = site_id_to_site_setting(site_id)
+        merged_settings.fetch('supervisors', []).each do |endpoint|
           @proxies << SiteProxy.new({
                                       supervisor: self,
                                       task: @task,

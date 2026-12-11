@@ -2,6 +2,7 @@ module RSMP
   # Handles a supervisor-side proxy for a connected site.
   class SiteProxy < Proxy
     include Components
+    include SiteComponentInventory
     include Modules::Status
     include Modules::AggregatedStatus
     include Modules::Alarms
@@ -9,7 +10,7 @@ module RSMP
     include SiteProxyConnection
     include SiteSxlSelection
 
-    attr_reader :supervisor, :site_id
+    attr_reader :supervisor, :site_id, :site_ids
 
     def initialize(options)
       super(options.merge(node: options[:supervisor]))
@@ -19,6 +20,11 @@ module RSMP
       @site_id = options[:site_id]
       @configured_site_settings = options[:site_settings]
       @status_subscriptions = {}
+    end
+
+    def clear
+      super
+      @site_ids = [].freeze
     end
 
     def revive(options)
@@ -86,7 +92,7 @@ module RSMP
       log "Received Version message for site #{@site_id}", message: message, level: :log
       start_timer
       acknowledge message
-      response_id = core_3_3_0_or_newer? ? (@supervisor.site_id || @site_id) : @site_id
+      response_id = core_3_3_0_or_newer? ? (@supervisor.site_id || @site_id) : @site_ids
       send_version_response response_id, core_versions
       @use_alarms = @site_settings['use_alarms'] != false if core_3_3_0_or_newer?
       @version_determined = true
@@ -126,42 +132,19 @@ module RSMP
       validate_ready(action).value!
     end
 
+    def missing_component_result
+      Result.failure(:missing_component, source: :local, message: 'Site has no main component. Supply a component ID.')
+    end
+
     def version_acknowledged; end
-
-    def process_component_list(message)
-      log "Received #{message.type}", message: message, level: :log
-      rebuild_components_from_list message.attributes['components']
-      acknowledge message
-      @component_list_received = true
-    end
-
-    def rebuild_components_from_list(items)
-      main_id = @site_settings.dig('components', 'main')&.keys&.first
-      ids = items.map { |item| item['id'] }
-      raise MessageRejected, 'Duplicate component IDs' unless ids.uniq == ids
-
-      previous = @components
-      @components = {}
-      @main = nil
-      items.each do |item|
-        grouped = item['id'] == main_id
-        component = listed_component(item, previous[item['id']], grouped)
-        @components[component.c_id] = component
-        @main = component if grouped
-      end
-    end
-
-    def listed_component(item, previous, grouped)
-      if previous && previous.component_type == item['type']
-        previous.update_metadata(name: item['name'] || item['id'])
-        return previous
-      end
-
-      ComponentProxy.new(id: item['id'], node: self, type: item['type'], name: item['name'], grouped: grouped)
-    end
 
     def site_ids_changed
       @supervisor.site_ids_changed
+    end
+
+    def state_changed
+      super
+      site_ids_changed
     end
 
     def watchdog_interval=(interval)
@@ -179,59 +162,26 @@ module RSMP
     end
 
     def check_site_ids(message)
-      # RSMP support multiple site ids. we don't support this yet. instead we use the first id only
-      site_id = message.attribute('siteId').map { |item| item['sId'] }.first
+      ids = message.site_ids
+      site_id = ids.first
       raise HandshakeError, 'Unexpected site identity' if core_3_3_0_or_newer? && @site_id && @site_id != site_id
 
-      @site_id ||= site_id
       @supervisor.check_site_id site_id
+      @site_ids = ids.map(&:-@).freeze
+      @site_id ||= site_id
       site_ids_changed
     end
 
-    def find_site_settings(_site_id)
-      base = @settings['default'] || {}
-
-      if @settings['sites']
-        site_specific = @settings['sites'][@site_id] || @settings['sites']['default']
-        if site_specific
-          label = @settings['sites'][@site_id] ? "site id #{@site_id}" : 'default'
-          log "Using #{label} site settings", level: :debug
-          return base.deep_merge(site_specific)
-        end
-      end
-
-      unless base.empty?
-        log 'Using default site settings', level: :debug
-        return base
-      end
-
-      nil
+    def find_site_settings(site_id)
+      @supervisor.site_id_to_site_setting(site_id)
     end
 
     def setup_site_settings
       @site_settings = @configured_site_settings || find_site_settings(@site_id)
-      if @site_settings
-        @sxls = configured_sxls
-        @accepted_sxls = @sxls.dup
-        build_sxl_interfaces
-        setup_components @site_settings['components']
-      else
-        dont_acknowledge message, 'Rejected', "No config found for site #{@site_id}"
-      end
-    end
-
-    def build_component(id:, type:, settings: {})
-      settings ||= {}
-      if type == 'main'
-        ComponentProxy.new id: id, node: self, type: type, name: settings['name'], grouped: true,
-                           ntsoid: settings['ntsOId'], xnid: settings['xNId']
-      else
-        ComponentProxy.new id: id, node: self, type: type, name: settings['name'], grouped: false
-      end
-    end
-
-    def infer_component_type(_component_id)
-      ComponentProxy
+      @sxls = configured_sxls
+      @accepted_sxls = @sxls.dup
+      build_sxl_interfaces
+      setup_components @site_settings['components']
     end
   end
 end

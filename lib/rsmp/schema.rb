@@ -238,9 +238,10 @@ module RSMP
       catalogue = sxl_catalogue(type, version, kind)
       prefix = sxl_prefix(type, version, options)
       code = code.to_s
-      unprefixed = prefix && code.start_with?(prefix) ? code[prefix.length..] : code
-      catalogue[code] || catalogue[code.to_sym] ||
-        catalogue[unprefixed] || catalogue[unprefixed.to_sym]
+      return if prefix && !code.start_with?(prefix)
+
+      key = prefix ? code.delete_prefix(prefix) : code
+      catalogue[code] || catalogue[code.to_sym] || catalogue[key] || catalogue[key.to_sym]
     end
 
     def self.sxl_argument_descriptor(type, version, kind, code, name)

@@ -1,6 +1,29 @@
 module RSMP
   class Proxy
     module Modules
+      # Runs accepted sessions once and reconnects outbound peers according to their settings.
+      module PeerConnection
+        def run
+          @protocol ? run_accepted_connection : run_outbound_connection
+        end
+
+        def run_accepted_connection
+          run_connection_session(accepted: true) { start_handshake }
+        end
+
+        def run_outbound_connection
+          loop do
+            prepare_outbound_connection
+            run_connection_session { start_handshake }
+            break unless reconnect_delay?
+          end
+        end
+
+        def prepare_outbound_connection; end
+
+        def start_handshake; end
+      end
+
       # Owns one connection session and translates expected termination into
       # lifecycle events without swallowing unexpected task exceptions.
       module Lifecycle
@@ -17,14 +40,46 @@ module RSMP
           connect.value!
         end
 
+        def run_connection_session(accepted: false)
+          if accepted
+            begin_session
+            self.state = :connected
+          end
+          accepted_at = @connection_info&.dig(:accepted_at) if accepted
+          with_handshake_deadline(accepted_at) do
+            unless accepted
+              result = connect
+              return publish_connection_attempt_failure(result.failure) if result.failure?
+            end
+            start_reader
+            yield if block_given?
+            close_from_result(wait_for_reader)
+          end
+        rescue HandshakeTimeout => e
+          handshake_timed_out(e)
+        ensure
+          close(reason: $ERROR_INFO ? :internal_failure : :peer_closed)
+        end
+
         def wait_for_reader
           wait_for_session
+        end
+
+        def reconnect_delay?
+          interval = @site_settings.fetch('intervals', {}).fetch('reconnect', Options::DEFAULT_RECONNECT_INTERVAL)
+          return false if [false, :no].include?(interval)
+
+          log "Will try to reconnect again every #{interval} seconds...", level: :info
+          @logger.mute @ip, @port
+          @task.sleep interval
+          true
         end
 
         def begin_session
           clear
           @session_id += 1
           @session_closed = false
+          @collector.start if @collector && !receivers.include?(@collector)
           @session_id
         end
 
@@ -32,18 +87,16 @@ module RSMP
           return if session_id != @session_id || @session_closed
 
           @session_closed = true
-          log 'Closing connection', level: :warning
-          close_stream
-          close_socket
-          stop_reader
-          self.state = :disconnected
-          publish_connection_end(reason, failure, session_id)
-          stop_timer
+          begin
+            release_connection
+          ensure
+            publish_connection_end(reason, failure, session_id)
+          end
         end
 
         def stop_subtasks
-          stop_timer
-          stop_reader
+          stop_session_tasks
+        ensure
           clear
           super
         end
@@ -66,6 +119,7 @@ module RSMP
           @stream&.close
         ensure
           @stream = nil
+          @protocol = nil
         end
 
         def close_socket
@@ -76,6 +130,7 @@ module RSMP
 
         def stop_task
           close(reason: :local_stop)
+        ensure
           super
         end
 
@@ -115,6 +170,51 @@ module RSMP
         end
 
         private
+
+        def release_connection
+          begin
+            self.state = :disconnected
+            log 'Closing connection', level: :warning
+          ensure
+            close_transport
+          end
+        ensure
+          stop_session_tasks
+        end
+
+        def close_transport
+          close_stream
+        ensure
+          close_socket
+        end
+
+        def stop_session_tasks
+          stop_reader
+        ensure
+          stop_timer
+        end
+
+        def handshake_timed_out(error)
+          failure = Failure.new(code: :handshake_timeout, source: :timeout, message: error.message, cause: error)
+          if session_active?
+            close(reason: :handshake_timeout, failure: failure)
+          else
+            publish_connection_attempt_failure(failure)
+          end
+        end
+
+        def with_handshake_deadline(accepted_at)
+          timeout = @site_settings&.dig('timeouts', 'ready') || Options::DEFAULT_READY_TIMEOUT
+          remaining = accepted_at ? timeout - (Async::Clock.now - accepted_at) : timeout
+          raise HandshakeTimeout, 'Connection establishment timed out' unless remaining.positive?
+
+          @task.with_timeout(remaining, HandshakeTimeout, 'Connection establishment timed out') do |timer|
+            @handshake_timer = timer
+            yield
+          end
+        ensure
+          @handshake_timer = nil
+        end
 
         def publish_connection_end(reason, failure, session_id)
           failure ||= connection_end_failure(reason)

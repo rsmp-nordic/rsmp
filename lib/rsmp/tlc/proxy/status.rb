@@ -26,7 +26,9 @@ module RSMP
           readiness = validate_ready 'wait for status'
           return readiness if readiness.failure?
 
-          component_id ||= main.c_id
+          component_id ||= main&.c_id
+          return proxy.missing_component_result unless component_id
+
           timeout ||= @timeouts['command']
 
           subscribe_list = status_list.map do |item|
@@ -37,12 +39,7 @@ module RSMP
 
           log "Wait for #{description}", level: :debug
 
-          begin
-            subscribe_to_status_and_collect(subscribe_list, component: component_id, within: timeout)
-          ensure
-            unsubscribe_list = status_list.map { |item| item.slice('sCI', 'n') }
-            unsubscribe_to_status unsubscribe_list, component: component_id
-          end
+          proxy.wait_for_subscribed_status(subscribe_list, component: component_id, within: timeout)
         end
 
         def wait_for_status!(...)
@@ -100,8 +97,14 @@ module RSMP
         # Returns the plan number as an Integer.
         def read_current_plan(options: {})
           timeout = options[:timeout] || @timeouts['status_response']
-          request_status_and_collect({ S0014: [:status] }, within: timeout).map do |exchange|
-            exchange.collection.messages.first.attributes['sS'].first['s'].to_i
+          request_status_and_collect({ S0014: [:status] }, within: timeout).and_then do |exchange|
+            item = exchange.collection.messages.first.attributes.fetch('sS').find do |entry|
+              entry.values_at('sCI', 'n') == %w[S0014 status]
+            end
+            plan = Integer(item['s'].to_s, 10, exception: false) if item && item['q'] == 'recent'
+            next Result.success(plan) if plan
+
+            Result.failure(:status_unavailable, source: :peer, message: 'No recent time plan in S0014 response')
           end
         end
 
@@ -123,6 +126,18 @@ module RSMP
         end
 
         private
+
+        def send_command_and_confirm(command_list, description, statuses, within:)
+          deadline = Async::Deadline.start(within)
+          send_command_and_collect(command_list, within: within).and_then do |exchange|
+            next Result.success(exchange) if statuses.empty?
+            if deadline&.expired?
+              next Result.failure(:timeout, source: :timeout, message: "Deadline expired confirming #{description}")
+            end
+
+            wait_for_status(description, statuses, timeout: deadline&.remaining).map { exchange }
+          end
+        end
 
         def extract_band_value(collector, plan, band)
           status_items(collector.messages.first.attributes['sS'].first['s']).each do |item|

@@ -1,44 +1,10 @@
 module RSMP
   # Connection management for supervisor-side site proxies.
   module SiteProxyConnection
-    # handle communication
-    # when we're created, the socket is already open
-    def run
-      if @protocol
-        run_accepted_connection
-      else
-        run_outbound_connection
-      end
-    end
+    include Proxy::Modules::PeerConnection
 
-    def run_accepted_connection
-      begin_session
-      self.state = :connected
-      start_reader
-      ended = wait_for_reader
-      close_from_result(ended)
-    ensure
-      close(reason: :internal_failure) if $ERROR_INFO
-      close
-    end
-
-    def run_outbound_connection
-      loop do
-        setup_site_settings
-        connected = connect
-        unless connected.success?
-          publish_connection_attempt_failure(connected.failure)
-          break unless reconnect_delay?
-
-          next
-        end
-        start_reader
-        close_from_result(wait_for_reader)
-        break unless reconnect_delay?
-      ensure
-        close(reason: :internal_failure) if $ERROR_INFO
-        close
-      end
+    def prepare_outbound_connection
+      setup_site_settings
     end
 
     def connect
@@ -69,16 +35,6 @@ module RSMP
         context: { ip: @ip, port: @port, session_id: @session_id },
         cause: e
       )
-    end
-
-    def reconnect_delay?
-      return false if @site_settings['intervals']['reconnect'] == :no
-
-      interval = @site_settings['intervals']['reconnect'] || 0.1
-      log "Will try to reconnect again every #{interval} seconds...", level: :info
-      @logger.mute @ip, @port
-      @task.sleep interval
-      true
     end
   end
 end

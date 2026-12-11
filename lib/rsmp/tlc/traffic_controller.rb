@@ -5,6 +5,7 @@ module RSMP
     # and keeps track of signal plans, detector logics, inputs, etc. which do
     # not have dedicated components.
     class TrafficController < Component
+      include Modules::CommandValidation
       include TLC::Modules::System
       include TLC::Modules::Modes
       include TLC::Modules::Plans
@@ -32,55 +33,50 @@ module RSMP
         )
         @signal_groups = []
         @detector_logics = []
-        @plans = options[:signal_plans]
+        @plans = options[:signal_plans] || {}
         @num_traffic_situations = 1
         setup_inputs(options[:inputs])
         @startup_sequence = StartupSequence.new(options[:startup_sequence])
         @live_output = options[:live_output]
         reset
+        traffic_configuration
       end
 
       def reset
         reset_modes
+        end_startup_sequence
         @cycle_counter = 0
-        @plan = 1
+        @signal_change_millisecond = nil
+        @plan = @plans.keys.min
         @plan_source = 'startup'
         @intersection = 0
         @intersection_source = 'startup'
-        @emergency_routes = Set.new
-        @last_emergency_route = nil
-        @traffic_situation = 0
+        @emergency_routes = []
+        @traffic_situation = 1
         @traffic_situation_source = 'startup'
-        @day_time_table = {}
+        @schedule = PlanSchedule.new(@plans)
         @time_int = nil
         @inputs.reset
         @signal_priorities = []
-        @dynamic_bands_timeout = 0
+        @terminal_recipients = {}
       end
 
-      def timer(_now)
-        # TODO: use monotone timer, to avoid jumps in case the user sets the system time
-        return unless move_cycle_counter
-
-        check_functional_position_timeout
-        @startup_sequence.advance if @startup_sequence.active?
-
-        @signal_groups.each(&:timer)
+      def timer(now)
+        select_programmed_plan(now) unless @plan_source == 'forced'
+        move_cycle_counter(now)
+        check_functional_position_timeout(now)
+        @startup_sequence.advance
+        update_signal_groups(now)
         @signal_priorities.each(&:timer)
+        prune_priorities
 
         output_states
       end
 
-      # this method is called by the supervisor proxy each time status updates have been send
-      # we can then prune our priority request list
-      def status_updates_sent
-        prune_priorities
-      end
-
-      def move_cycle_counter
+      def move_cycle_counter(now = clock.now)
         plan = current_plan
         counter = if plan
-                    Time.now.to_i % plan.cycle_time
+                    plan.cycle_millisecond(now) / 1000
                   else
                     0
                   end
@@ -89,14 +85,29 @@ module RSMP
         changed
       end
 
-      def handle_command(command_code, arg, options = {})
+      def validate_command(code, arguments)
+        super
+        case code
+        when 'M0001' then validate_mode_command(arguments)
+        when 'M0006', 'M0019' then input_number(arguments)
+        when 'M0013' then input_changes(arguments)
+        when 'M0022' then validate_priority_request(arguments)
+        when 'M0104' then command_time(arguments)
+        else validate_plan_command(code, arguments)
+        end
+      end
+
+      # A command may yield an action to run after its response has been sent.
+      def handle_command(command_code, arg, options = {}, &)
         case command_code
         when 'M0001', 'M0002', 'M0003', 'M0004', 'M0005', 'M0006', 'M0007',
-             'M0012', 'M0013', 'M0014', 'M0015', 'M0016', 'M0017', 'M0018',
+             'M0012', 'M0013',
              'M0019', 'M0020', 'M0021', 'M0022', 'M0023',
              'M0103', 'M0104'
 
-          send("handle_#{command_code.downcase}", arg, options)
+          send("handle_#{command_code.downcase}", arg, options, &)
+        when 'M0014', 'M0015', 'M0016', 'M0017', 'M0018'
+          send("handle_#{command_code.downcase}", arg, options, &).tap { traffic_configuration }
         else
           raise UnknownCommand, "Unknown command #{command_code}"
         end
@@ -108,7 +119,7 @@ module RSMP
              'S0008', 'S0009', 'S0010', 'S0011', 'S0012', 'S0013', 'S0014',
              'S0015', 'S0016', 'S0017', 'S0018', 'S0019', 'S0020', 'S0021',
              'S0022', 'S0023', 'S0024', 'S0026', 'S0027', 'S0028',
-             'S0029', 'S0030', 'S0031', 'S0032', 'S0033', 'S0035',
+             'S0029', 'S0030', 'S0031', 'S0032', 'S0033', 'S0034', 'S0035',
              'S0091', 'S0092', 'S0095', 'S0096', 'S0097', 'S0098',
              'S0205', 'S0206', 'S0207', 'S0208'
           send("handle_#{code.downcase}", code, name, options)

@@ -1,3 +1,5 @@
+require 'async/clock'
+
 module RSMP
   module TLC
     # Manages startup sequence state machine for traffic controllers
@@ -42,14 +44,14 @@ module RSMP
         @sequence[@position]
       end
 
-      def advance
+      def advance(now = Async::Clock.now)
         return unless @active
 
         if @initiated_at.nil?
-          @initiated_at = Time.now.to_i + 1
+          @initiated_at = now.to_i + 1
           @position = 0
         else
-          @position = Time.now.to_i - @initiated_at
+          @position = [now.to_i - @initiated_at, 0].max
         end
 
         stop if complete?

@@ -1,11 +1,8 @@
 {
-  "properties" : {
-    "ack" : {
-      "description" : "Acknowledgement",
-      "type" : "string",
-      "enum" : [ "Acknowledged", "notAcknowledged" ]
-    },
-    "aTs" : { "$ref": "definitions.json#/timestamp" }
-  },
-  "required" : [ "mId", "cId", "aCId", "xACId", "aSp", "aTs" ]
+  "title": "Alarm acknowledgement or suspension",
+  "required": [ "mId", "cId", "aCId", "xACId", "aSp" ],
+  "oneOf": [
+    { "$ref": "alarm_request_fields.json" },
+    { "$ref": "alarm_suspended_resumed.json" }
+  ]
 }

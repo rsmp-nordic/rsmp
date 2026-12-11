@@ -7,9 +7,9 @@ module RSMP
       else
         select_legacy_sxl message
       end
-      build_sxl_interfaces
+      build_negotiated_sxl_interfaces
     rescue RSMP::Schema::UnknownSchemaError => e
-      dont_acknowledge message, "Rejected #{message.type} message,", e.to_s
+      raise HandshakeError, e.message
     end
 
     def select_legacy_sxl(message)
@@ -17,13 +17,14 @@ module RSMP
       raise HandshakeError, 'Legacy Version message received, but no SXL is configured' unless primary
 
       sanitized_version = RSMP::Schema.sanitize_version(message.attribute('SXL'))
-      versions = primary['versions'] || [primary['version']]
+      versions = compatible_sxl_versions(primary)
+      raise HandshakeError, "No configured #{primary['name']} version supports Core #{core_version}" if versions.empty?
+
       unless versions.include?(sanitized_version)
         raise HandshakeError,
               "SXL #{primary['name']} version #{message.attribute('SXL')} requested, " \
               "but only #{versions.join(', ')} supported; hint: #{versions.first}"
       end
-      RSMP::Schema.find_schema! primary['name'], sanitized_version
       @accepted_sxls = [{ 'name' => primary['name'], 'version' => message.attribute('SXL') }]
       @rejected_sxls = []
     end
@@ -41,10 +42,11 @@ module RSMP
       configured = configured_sxls.find { |item| item['name'] == requested['name'] }
       return { 'name' => requested['name'], 'status' => 'unsupported' } unless configured
 
-      versions = configured['versions'] || [configured['version']]
+      versions = compatible_sxl_versions(configured)
+      return { 'name' => requested['name'], 'status' => 'unsupported' } if versions.empty?
+
       version = requested['version']
       if versions.include?(version)
-        RSMP::Schema.find_schema! requested['name'], version
         { 'name' => requested['name'], 'status' => 'ok', 'version' => version }
       else
         { 'name' => requested['name'], 'status' => 'mismatch',

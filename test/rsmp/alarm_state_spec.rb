@@ -2,8 +2,8 @@ require 'timecop'
 
 describe RSMP::AlarmState do
   let(:times) do
-    now = Time.new(2022, 9, 30, 14, 55, 17).utc
-    later = Time.new(2022, 1, 23, 23, 17, 59).utc
+    now = Time.utc(2022, 9, 30, 14, 55, 17)
+    later = now + 60
     {
       now: now,
       later: later,
@@ -76,6 +76,14 @@ describe RSMP::AlarmState do
 
   with 'incoming component alarms' do
     let(:component) { RSMP::ComponentProxy.new node: node, id: 'C1' }
+
+    it 'accepts the first observation even when its timestamp and flags match the local defaults' do
+      Timecop.freeze(times[:now]) do
+        message = alarm_message(ack: 'notAcknowledged', suspended: 'notSuspended', active: 'inActive')
+        expect(component.handle_alarm(message)).to be == :current
+        expect(component.get_alarm_state('A0301').timestamp).to be == times[:now]
+      end
+    end
 
     it 'stores an active, acknowledged and suspended alarm' do
       component.handle_alarm(alarm_message(ack: 'Acknowledged', suspended: 'Suspended', active: 'Active'))
@@ -268,28 +276,43 @@ describe RSMP::AlarmState do
   end
 
   with '#differ_from_message?' do
+    it 'applies changed return values at the same timestamp and rejects an exact repeat' do
+      alarm = create_state(rvs: [{ 'n' => 'detector', 'v' => '1' }])
+      report = RSMP::AlarmIssue.new(alarm.to_hash.merge('rvs' => [{ 'n' => 'detector', 'v' => '2' }]))
+      expect(alarm.update_from_message(report)).to be == :current
+      expect(alarm.rvs).to be == [{ 'n' => 'detector', 'v' => '2' }]
+      expect { alarm.update_from_message(report) }.to raise_exception(RSMP::RepeatedAlarmError)
+    end
+
+    it 'preserves acknowledgement and timestamp on duplicate activation' do
+      alarm = create_state(active: true, acknowledged: true)
+      expect(alarm.activate).to be == false
+      expect(alarm.acknowledged).to be == true
+      expect(alarm.timestamp).to be == times[:now]
+    end
+
     it 'returns false if no attribute differs' do
       s = create_state
       message = RSMP::AlarmIssue.new(s.to_hash)
       expect(s.differ_from_message?(message)).to be == false
     end
 
-    it 'returns true if any attribute differs' do
-      s = create_state
-      message = RSMP::AlarmIssue.new(create_state(acknowledged: true))
-      expect(s.differ_from_message?(message)).to be == true
+    { acknowledged: true, suspended: true, active: true, category: 'B', priority: 1,
+      rvs: [{ 'n' => 'detector', 'v' => '1' }] }.each do |attribute, value|
+      it "detects a change in #{attribute} alone" do
+        original = create_state
+        changed = create_state(**{ attribute => value })
+        message = RSMP::AlarmIssue.new(changed.to_hash)
+        expect(original.differ_from_message?(message)).to be == true
+      end
+    end
 
-      message = RSMP::AlarmIssue.new(create_state(suspended: true))
-      expect(s.differ_from_message?(message)).to be == true
-
-      message = RSMP::AlarmIssue.new(create_state(active: true))
-      expect(s.differ_from_message?(message)).to be == true
-
-      message = RSMP::AlarmIssue.new(create_state(category: 'B'))
-      expect(s.differ_from_message?(message)).to be == true
-
-      message = RSMP::AlarmIssue.new(create_state(priority: 1))
-      expect(s.differ_from_message?(message)).to be == true
+    it 'preserves every observed field after rejecting an older alarm' do
+      current = create_state(active: true, timestamp: times[:later])
+      before = current.to_hash
+      older = RSMP::AlarmIssue.new(create_state(acknowledged: true).to_hash)
+      expect { current.update_from_message(older) }.to raise_exception(RSMP::TimestampError)
+      expect(current.to_hash).to be == before
     end
   end
 end

@@ -15,10 +15,6 @@ module RSMP
           !skip.include?(klass)
         end
 
-        def process_deferred
-          @node.process_deferred
-        end
-
         def verify_sequence(message)
           expect_version_message(message) unless @version_determined
         end
@@ -26,7 +22,6 @@ module RSMP
         def process_packet(json)
           attributes = Message.parse_attributes(json)
           message = Message.build(attributes, json)
-          message.attributes['mId'] = attributes['mId'] if message.is_a?(Version)
           process_incoming_message(message)
         rescue InvalidPacket => e
           reject_invalid_packet(json, e)
@@ -36,14 +31,12 @@ module RSMP
           reject_processed_message(message, e)
         rescue HandshakeError, FatalError => e
           reject_fatal_message(message, e)
-        ensure
-          @node&.clear_deferred
         end
 
         def reject_malformed_version_or_packet(json, attributes, error)
-          if attributes.is_a?(Hash) && attributes['type'] == 'Version' && core_3_3_0_or_newer?
-            message = Version.new(attributes)
-            message.attributes['mId'] = attributes['mId']
+          if attributes.is_a?(Hash) && attributes['type'] == 'Version' && (!@version_determined || core_3_3_0_or_newer?)
+            message = Version.new(attributes, :in)
+            message.json = json
             reject_fatal_message(message, error)
           else
             reject_malformed_packet(json, attributes, error)
@@ -61,6 +54,7 @@ module RSMP
         end
 
         def process_incoming_message(message)
+          verify_sequence(message)
           check_core_3_3_permissions!(message)
           validate = should_validate_ingoing_message?(message)
           if validate
@@ -68,13 +62,11 @@ module RSMP
             return reject_invalid_message(message, validation) if validation.invalid?
           end
 
-          verify_sequence(message)
           message.decode_for(schemas) if validate
           with_deferred_distribution do
             distribute(message)
             process_message(message)
           end
-          process_deferred
           Result.success(message)
         end
 
@@ -107,7 +99,7 @@ module RSMP
           )
           publish_peer_failure(failure, message: message)
           log(text, message: message, level: :warning)
-          dont_acknowledge(message, text, reason)
+          reject_received_message(message, text, reason)
           complete_initial_status(message) if respond_to?(:complete_initial_status)
           Result.failure(failure: failure)
         end
@@ -124,7 +116,7 @@ module RSMP
           text = "Received invalid #{message.type}: #{error.message}"
           failure = peer_failure(code, text, message: message)
           publish_peer_failure(failure, message: message)
-          dont_acknowledge(message, "Received invalid #{message.type}", error.message.to_s)
+          reject_received_message(message, "Received invalid #{message.type}", error.message.to_s)
           Result.failure(failure: failure)
         end
 
@@ -132,16 +124,18 @@ module RSMP
           text = "Rejected #{message&.type || 'message'}: #{error.message}"
           failure = peer_failure(:protocol_failure, text, message: message)
           publish_peer_failure(failure, message: message)
-          if message && (!message.is_a?(Version) || valid_received_message_id?(message))
-            dont_acknowledge(message, "Rejected #{message.type}", error.message.to_s)
-          end
+          reject_received_message(message, "Rejected #{message.type}", error.message.to_s) if message
           close(reason: :protocol_failure, failure: failure)
           Result.failure(failure: failure)
         end
 
-        def valid_received_message_id?(message)
-          id = message.m_id
-          id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
+        def reject_received_message(message, text, reason)
+          return if message.is_a?(MessageAcking) || !Message.valid_m_id?(message.m_id)
+
+          version = @site_settings&.dig('core_version')
+          return unless @version_determined || Message.acknowledge_before_version?(message.attributes, version)
+
+          dont_acknowledge(message, text, reason)
         end
 
         def peer_failure(code, text, message: nil, **context)

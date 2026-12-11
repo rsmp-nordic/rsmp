@@ -2,6 +2,8 @@ module RSMP
   module TLC
     # Signal group representation for the TLC.
     class SignalGroup < Component
+      include Modules::CommandValidation
+
       attr_reader :plan, :state
 
       # plan is a string, with each character representing a signal phase at a particular second in the cycle
@@ -56,17 +58,13 @@ module RSMP
       # Start of signal group. Orders a signal group to green
       def handle_m0010(arg, _options = {})
         @node.verify_security_code 2, arg['securityCode']
-        return unless arg['status']
-
-        log "Start signal group #{c_id}, go to green", level: :info
+        raise UnknownCommand, 'Signal group orders are unavailable'
       end
 
       # Stop of signal group. Orders a signal group to red
       def handle_m0011(arg, _options = {})
         @node.verify_security_code 2, arg['securityCode']
-        return unless arg['status']
-
-        log "Stop signal group #{c_id}, go to red", level: :info
+        raise UnknownCommand, 'Signal group orders are unavailable'
       end
 
       def get_status(code, name = nil, _options = {})

@@ -124,6 +124,17 @@ describe RSMP::Collector do
       expect(collector.messages.size).to be == 0
     end
 
+    it 'rejects a matching message after the deadline even before the first wait' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      collector = subject.new(proxy, num: 1, timeout: 0.005)
+      collector.start
+      sleep 0.02
+      proxy.distribute RSMP::Watchdog.new
+
+      expect(collector.wait.failure&.code).to be == :timeout
+      expect(collector.messages).to be == []
+    end
+
     it 'can be called with no timeout' do
       task = Async::Task.current
       proxy = RSMP::SiteProxyStub.new task
@@ -147,10 +158,11 @@ describe RSMP::Collector do
         expect(result.success?).to be == true
         expect(collector.messages).to be_a(Array)
         expect(collector.messages.size).to be == 1
-        expect(collector.messages.first).to be_a(RSMP::StatusUpdate)
+        expect(collector.messages.first.attributes['cId']).to be == 'good'
       end
-      proxy.distribute RSMP::StatusUpdate.new(cId: 'bad')
-      proxy.distribute RSMP::StatusUpdate.new(cId: 'good')
+      proxy.distribute RSMP::StatusUpdate.new
+      proxy.distribute RSMP::StatusUpdate.new('cId' => 'bad')
+      proxy.distribute RSMP::StatusUpdate.new('cId' => 'good')
       collect_task.wait
     end
 
@@ -159,6 +171,39 @@ describe RSMP::Collector do
       proxy = RSMP::SiteProxyStub.new task
       collector = subject.new proxy
       expect { collector.collect }.to raise_exception(ArgumentError)
+    end
+
+    it 'only collects an aggregated status for the requested component' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      request_id = RSMP::Message.make_m_id
+      collector = RSMP::AggregatedStatusCollector.new(proxy, component: 'C1', m_id: request_id, num: 1)
+      collector.start
+      proxy.distribute RSMP::MessageNotAck.new('oMId' => RSMP::Message.make_m_id)
+      outgoing = RSMP::MessageNotAck.new('oMId' => request_id)
+      outgoing.direction = :out
+      proxy.distribute outgoing
+      proxy.distribute RSMP::AggregatedStatus.new
+      reply = RSMP::AggregatedStatus.new('cId' => 'C1')
+      proxy.distribute reply
+
+      expect(collector.wait!.map(&:attributes)).to be == [reply.attributes]
+    end
+
+    it 'preserves the original request in a collected acknowledgement and in the exchange' do
+      proxy = RSMP::SiteProxyStub.new Async::Task.current
+      request = RSMP::Watchdog.new('wTs' => '2024-01-01T10:00:00.000Z')
+      ack = RSMP::MessageAck.build_from(request)
+      ack.original = request
+      collector = RSMP::AckCollector.new(proxy, m_id: request.m_id, timeout: 1)
+      collector.start
+      proxy.distribute(ack)
+      exchange = RSMP::Exchange.new(request: request, collection: collector.wait.value!)
+
+      request.attributes.fetch('wTs').clear
+      expect(exchange.request.attribute('wTs')).to be == '2024-01-01T10:00:00.000Z'
+      expect(exchange.messages.first.original.attributes).to be == exchange.request.attributes
+      expect { exchange.request.attributes.clear }.to raise_exception(FrozenError)
+      expect { exchange.messages.first.original.attributes.clear }.to raise_exception(FrozenError)
     end
 
     it 'can cancel on MessageNotAck' do
@@ -216,7 +261,7 @@ describe RSMP::Collector do
 
       accepted = RSMP::StatusUpdate.new('cId' => 'C1')
       proxy.distribute accepted
-      expect(collector.wait!).to be == [accepted]
+      expect(collector.wait!.map(&:attributes)).to be == [accepted.attributes]
       expect(callbacks).to be == [accepted]
       expect(collector.active?).to be == false
     end

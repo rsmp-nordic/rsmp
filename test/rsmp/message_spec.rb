@@ -95,6 +95,24 @@ describe RSMP::Message do
       }
     end
 
+    it 'keeps the original wire attributes for specialised messages' do
+      alarm = JSON.parse(message_config[:alarm_suspended]).except('ntsOId', 'xACId')
+      rejection = JSON.parse(message_config[:not_ack_str]).except('rea').merge('mId' => RSMP::Message.make_m_id)
+      [alarm, rejection].each do |packet|
+        json = JSON.generate(packet)
+        message = RSMP::Message.build(packet, json)
+        expect(message.attributes).to be == packet
+        expect(message.direction).to be == :in
+        expect(message.json).to be == json
+      end
+    end
+
+    it 'keeps outbound alarm defaults independent between messages' do
+      first = RSMP::AlarmIssue.new
+      first.attributes.fetch('xACId') << 'local'
+      expect(RSMP::AlarmIssue.new.attributes.fetch('xACId')).to be == ''
+    end
+
     it 'builds Version when parsing JSON' do
       expect(build(message_config[:version_str])).to be_a(RSMP::Version)
     end
@@ -292,6 +310,19 @@ describe RSMP::Message do
       expect(message.attributes['sS'].first['s']).to be == [{ 'intersection' => '1', 'startup' => 'True' }]
     end
 
+    it 'can reuse the same semantic arguments across negotiated SXL versions' do
+      arguments = [
+        { 'cCI' => 'M0019', 'n' => 'input', 'cO' => 'setValue', 'v' => 3 },
+        { 'cCI' => 'M0019', 'n' => 'inputValue', 'cO' => 'setValue', 'v' => false }
+      ]
+      %w[1.2.1 1.3.0].each do |version|
+        message = RSMP::CommandRequest.new('cId' => 'C1', 'arg' => arguments)
+        message.encode_for(core: '3.3.0', tlc: version)
+        expect(message.attributes['arg'].map { |item| item['v'] }).to be == %w[3 False]
+        expect(arguments.map { |item| item['v'] }).to be == [3, false]
+      end
+    end
+
     it 'encodes command values using SXL argument types' do
       message = RSMP::CommandRequest.new(
         'cId' => 'TLC001',
@@ -457,11 +488,20 @@ describe RSMP::Message do
       expect(message.validate_type?).to be == false
     end
 
+    it 'validates the Core envelope and accepts an explicit schema selection' do
+      expect(RSMP::Watchdog.new.valid?).to be == false
+      watchdog = RSMP::Watchdog.new('wTs' => RSMP::Clock.to_s)
+      expect(watchdog.valid?).to be == true
+      expect(watchdog.valid?(core: '3.1.2')).to be == true
+      expect(RSMP::MessageAck.build_from(watchdog).validate_id?).to be == true
+      expect(RSMP::MessageAck.new('oMId' => 'bad').validate_id?).to be == false
+    end
+
     it 'validates message id format' do
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',
                          'mId' => 'c014bd2d-5671-4a19-b37e-50deef301b82').validate_id?).to be == true
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',
-                         'mId' => '0c014bd2d-5671-4a19-b37e-50deef301b82').validate_id?).to be == true
+                         'mId' => '0c014bd2d-5671-4a19-b37e-50deef301b82').validate_id?).to be == false
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',
                          'mId' => '.014bd2d-5671-4a19-b37e').validate_id?).to be == false
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',

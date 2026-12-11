@@ -11,34 +11,43 @@ module RSMP
         end
 
         def configured_sxls
-          selections = @site.hinted_sxl_versions(@ip, @port)
+          selections = @site.hinted_sxl_versions(@ip, @port, peer_key: @peer_key)
+          core = RSMP::Schema.normalize_core_version(@site_settings['core_version'])
           super.map do |item|
-            version = selections[item['name']]
-            item['versions']&.include?(version) ? item.merge('version' => version) : item
+            next item unless item['versions']
+
+            versions = core ? compatible_sxl_versions(item, core) : item['versions']
+            hint = selections&.fetch(item['name'], nil)
+            selected = versions.include?(hint) ? hint : versions.first
+            selected ? item.merge('version' => selected) : item
           end
         end
 
         def process_not_ack(message)
           original = find_original_for_message(message)
-          initial = original.is_a?(Version) && original.m_id == @initial_version_request_id && !@version_determined
+          initial = original.is_a?(Version) && original.m_id == @initial_version_request&.m_id && !@version_determined
           super
           return unless initial
 
           legacy = original.versions.all? { |version| version_meets_requirement?(version, '<3.3.0') }
-          apply_sxl_hint(message.attributes['rea']) if legacy
+          apply_sxl_hint(message.attributes['rea'], original.versions) if legacy
           close(reason: :version_rejected)
         end
 
-        def apply_sxl_hint(reason)
+        def apply_sxl_hint(reason, offered = core_versions)
+          selections = @site.hinted_sxl_versions(@ip, @port, peer_key: @peer_key)
+          return unless selections
+
           version = parse_sxl_hint(reason)
           return unless version
 
           configured = primary_configured_sxl
           return unless configured && configured['versions']&.include?(version)
           return if configured['version'] == version
+          return unless offered.any? { |core| RSMP::Schema.sxl_supports_core?(configured['name'], version, core) }
 
           name = configured['name']
-          @site.hinted_sxl_versions(@ip, @port)[name] = version
+          selections[name] = version
           # Subscriptions and queued messages belong to the previous SXL version.
           @status_subscriptions.clear
           @message_buffer.clear

@@ -44,7 +44,11 @@
           "properties" : {
             "s" : {
               "description" : "Occupancy in percent (0-100%)",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[2-9][0-9]{2}|1[1-9][0-9]{1}|10[1-9]|[1-9][0-9]{3,}))$"
+              }
             }
           }
         }

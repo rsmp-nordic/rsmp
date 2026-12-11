@@ -1,16 +1,25 @@
+require_relative 'status_waits'
+
 module RSMP
   class SiteProxy < Proxy
     module Modules
       # Handles status requests, responses, subscriptions and updates
       module Status
+        include StatusWaits
+
+        PendingStatusChange = Data.define(:component, :items, :temporary)
+
         def clear
           super
-          @pending_status_unsubscriptions = {}
+          @status_waits&.each_pair { |key, wait| remove_subscription_item(*key) unless wait.persistent }
+          @pending_status_changes = {}
+          @status_waits = {}
+          @status_wait_ids = Set.new
         end
 
         def process_not_ack(message)
-          @pending_status_unsubscriptions.delete(message.attribute('oMId'))
-          super
+          change = @pending_status_changes.delete(message.attribute('oMId'))
+          super.tap { settle_status_change(change) }
         end
 
         # Build and send a StatusRequest. Returns Result<StatusRequest>.
@@ -18,7 +27,9 @@ module RSMP
           readiness = validate_ready 'request status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id ||= RSMP::Message.make_m_id
 
           list = RSMP::StatusList.new(status_list)
@@ -45,7 +56,9 @@ module RSMP
           readiness = validate_ready 'request status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id ||= RSMP::Message.make_m_id
 
           list = RSMP::StatusList.new(status_list)
@@ -60,7 +73,8 @@ module RSMP
                                               'mId' => m_id
                                             })
           apply_nts_message_attributes message
-          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id)
+          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id,
+                                                           component: component, updates: false)
           send_message_and_collect(message, collector, validate: validate)
         end
 
@@ -69,26 +83,17 @@ module RSMP
         end
 
         def process_status_response(message)
-          component = find_component message.attribute('cId')
-          component.store_status message
+          component = component_for_response(message, 'sS', 'q' => 'undefined', 's' => nil)
+          component&.store_status(message)
           log "Received #{message.type}", message: message, level: :log
           acknowledge message
         end
 
-        def ensure_subscription_path(component_id, code, name)
-          @status_subscriptions[component_id] ||= {}
-          @status_subscriptions[component_id][code] ||= {}
-          @status_subscriptions[component_id][code][name] ||= {}
-        end
-
-        def update_subscription(component_id, subscribe_list)
-          subscribe_list.each do |item|
-            code = item['sCI']
-            name = item['n']
-            ensure_subscription_path(component_id, code, name)
-            # Replace the record so an older unsubscribe ACK cannot remove it.
-            @status_subscriptions[component_id][code][name] = item.slice('uRt', 'sOc')
-          end
+        def status_subscribe_request(list, component, m_id)
+          items = list.map { |item| item.slice('sCI', 'n', 'uRt', 'sOc') }
+          request = StatusSubscribe.new('cId' => component, 'sS' => items, 'mId' => m_id || Message.make_m_id)
+          apply_nts_message_attributes(request)
+          request
         end
 
         # Build and send a StatusSubscribe. Returns Result<StatusSubscribe>.
@@ -96,21 +101,10 @@ module RSMP
           readiness = validate_ready 'subscribe to status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
-          m_id ||= RSMP::Message.make_m_id
+          component ||= main&.c_id
+          return missing_component_result unless component
 
-          list = RSMP::StatusList.new(status_list)
-          subscribe_list = list.map { |item| item.slice('sCI', 'n', 'uRt', 'sOc') }
-
-          update_subscription(component, subscribe_list)
-          find_component component
-
-          message = RSMP::StatusSubscribe.new({
-                                                'cId' => component,
-                                                'sS' => subscribe_list,
-                                                'mId' => m_id
-                                              })
-          apply_nts_message_attributes message
+          message = status_subscribe_request(StatusList.new(status_list), component, m_id)
           send_message(message, validate: validate).map(&:message)
         end
 
@@ -123,22 +117,13 @@ module RSMP
           readiness = validate_ready 'subscribe to status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
-          m_id ||= RSMP::Message.make_m_id
+          component ||= main&.c_id
+          return missing_component_result unless component
 
-          list = RSMP::StatusList.new(status_list)
-          subscribe_list = list.map { |item| item.slice('sCI', 'n', 'uRt', 'sOc') }
-
-          update_subscription(component, subscribe_list)
-          find_component component
-
-          message = RSMP::StatusSubscribe.new({
-                                                'cId' => component,
-                                                'sS' => subscribe_list,
-                                                'mId' => m_id
-                                              })
-          apply_nts_message_attributes message
-          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: m_id)
+          list = StatusList.new(status_list)
+          message = status_subscribe_request(list, component, m_id)
+          collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: message.m_id,
+                                                           component: component, responses: false)
           send_message_and_collect(message, collector, validate: validate)
         end
 
@@ -155,7 +140,8 @@ module RSMP
         end
 
         def unsubscribe_to_status(status_list, component: nil, validate: nil)
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
 
           # Local subscription state must be cleaned up even when the peer has
           # already disconnected. In that case there is nothing left to send.
@@ -171,32 +157,79 @@ module RSMP
                                                   'sS' => status_list
                                                 })
           apply_nts_message_attributes message
-          track_status_unsubscribe(message)
-          delivery = send_message(message, validate: validate)
-          delivery.map(&:message)
-        ensure
-          @pending_status_unsubscriptions.delete(message.m_id) if message && !delivery&.success?
+          send_message(message, validate: validate).map(&:message)
         end
 
-        def track_status_unsubscribe(message)
-          component = message.attribute('cId')
-          @pending_status_unsubscriptions[message.m_id] = message.attribute('sS').map do |item|
-            code = item['sCI']
-            name = item['n']
-            [code, name, @status_subscriptions.dig(component, code, name)]
+        def write_protocol(message)
+          return super unless message.is_a?(StatusSubscribe) || message.is_a?(StatusUnsubscribe)
+
+          change = pending_status_change(message)
+          return super unless change
+
+          pending = @pending_status_changes
+          id = message.m_id
+          pending[id] = change
+          delivery = super
+        ensure
+          settle_status_change(pending.delete(id)) if pending && !delivery&.success? && pending[id].equal?(change)
+        end
+
+        def pending_status_change(message)
+          wire = JSON.parse(message.json)
+          return if @component_list_received && !components.key?(wire['cId'])
+
+          items = wire['sS']
+          return unless valid_subscription_items?(items)
+
+          entries = items.to_h { |item| [item.values_at('sCI', 'n'), item] }
+          PendingStatusChange.new(wire['cId'], entries, @status_wait_ids.include?(message.m_id))
+        end
+
+        def valid_subscription_items?(items)
+          items.is_a?(Array) && items.all? { |item| item.is_a?(Hash) && item['sCI'] && item['n'] }
+        end
+
+        def take_status_change(id)
+          change = @pending_status_changes[id]
+          return unless change
+
+          # A later confirmation supersedes only overlapping attributes of earlier requests.
+          @pending_status_changes.each_pair do |older_id, older|
+            break if older_id == id
+            next unless older.component == change.component
+
+            change.items.each_key { |key| older.items.delete(key) }
           end
+          @pending_status_changes.delete(id)
+        end
+
+        def status_subscribe_acknowledged(original)
+          change = take_status_change(original.m_id)
+          return if !change || change.items.empty?
+
+          change.items.each_pair do |key, item|
+            confirm_subscription_item(change, key, item.slice('uRt', 'sOc'))
+          end
+          find_component(change.component).allow_repeat_updates(change.items.values)
+          settle_status_change(change)
+        end
+
+        def confirm_subscription_item(change, key, settings)
+          code, name = key
+          by_code = (@status_subscriptions[change.component] ||= {})
+          (by_code[code] ||= {})[name] = settings
+          remember_status_owner(change, key, settings)
         end
 
         def status_unsubscribe_acknowledged(original)
-          component = original.attribute('cId')
-          subscriptions = @pending_status_unsubscriptions.delete(original.m_id)
-          return unless subscriptions
+          change = take_status_change(original.m_id)
+          return unless change
 
-          subscriptions.each do |code, name, subscription|
-            next unless @status_subscriptions.dig(component, code, name).equal?(subscription)
-
-            remove_subscription_item(component, code, name)
+          change.items.each_key do |key|
+            remove_subscription_item(change.component, *key)
+            remember_status_owner(change, key, nil)
           end
+          settle_status_change(change)
         end
 
         def unsubscribe_to_status!(...)
@@ -205,7 +238,9 @@ module RSMP
 
         # unsubscribes to all statuses (with all attributes) defined in the used SXL
         def unsubscribe_from_all(component: nil)
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           catalogue = accepted_sxls.each_with_object({}) do |sxl, memo|
             version = RSMP::Schema.sanitize_version(sxl['version'].to_s)
             memo.merge! RSMP::Schema.status_catalogue(sxl['name'], version)

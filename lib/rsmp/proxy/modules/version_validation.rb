@@ -3,6 +3,13 @@ module RSMP
     module Modules
       # Shape and cross-message constraints for version negotiation.
       module VersionValidation
+        def build_negotiated_sxl_interfaces
+          Schema.check_sxl_ownership!(schemas)
+          build_sxl_interfaces
+        rescue Schema::AmbiguousMessageCodeError => e
+          raise HandshakeError, e.message
+        end
+
         def validate_version_array!(message)
           items = message.attributes['RSMP']
           valid = items.is_a?(Array) && !items.empty? && items.all? do |item|
@@ -43,20 +50,25 @@ module RSMP
         end
 
         def validate_sxl_response!(sxls)
-          offered = sxl_request_items
-          names = offered.map { |item| item['name'] }
+          items = @initial_version_request&.sxls || sxl_request_items
+          offered = items.to_h { |item| item.values_at('name', 'version') }
           returned = sxls.reject { |item| item['status'] == 'expected' }.map { |item| item['name'] }
-          raise HandshakeError, 'SXLS must report every offered SXL exactly once' unless returned.sort == names.sort
+          unless returned.sort == offered.keys.sort
+            raise HandshakeError,
+                  'SXLS must report every offered SXL exactly once'
+          end
 
-          sxls.each { |item| validate_sxl_status!(item, names) }
+          sxls.each { |item| validate_sxl_status!(item, offered) }
         end
 
-        def validate_sxl_status!(item, names)
+        def validate_sxl_status!(item, offered)
           case item['status']
           when 'ok'
-            raise HandshakeError, 'SXL version must match the request exactly' unless valid_sxl_response?(item)
+            raise HandshakeError, 'SXL version must match the request exactly' unless valid_sxl_response?(item, offered)
+
+            validate_sxl_core!(item)
           when 'expected'
-            raise HandshakeError, 'Expected SXL was offered' if names.include?(item['name'])
+            raise HandshakeError, 'Expected SXL was offered' if offered.key?(item['name'])
           when 'mismatch'
             supported = item['supported']
             unless supported == supported.sort_by { |version| Gem::Version.new(version) }
@@ -65,10 +77,14 @@ module RSMP
           end
         end
 
-        def valid_sxl_response?(accepted)
-          requested = sxl_request_items.find { |item| item['name'] == accepted['name'] }
-          RSMP::Schema.strict_version?(accepted['version']) && requested &&
-            requested['version'] == accepted['version']
+        def validate_sxl_core!(sxl)
+          return if RSMP::Schema.sxl_supports_core?(sxl.fetch('name'), sxl.fetch('version'), core_version)
+
+          raise HandshakeError, "SXL #{sxl['name']} #{sxl['version']} does not support Core #{core_version}"
+        end
+
+        def valid_sxl_response?(accepted, offered)
+          RSMP::Schema.strict_version?(accepted['version']) && offered[accepted['name']] == accepted['version']
         end
       end
     end

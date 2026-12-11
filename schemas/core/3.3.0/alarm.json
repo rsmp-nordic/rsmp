@@ -25,35 +25,9 @@
     },
     {
       "if": {
-        "allOf" : [
-          {
-            "required" : [ "aSp" ],
-            "properties" : {
-              "aSp" : { "enum" : [ "Suspend", "Resume"] }
-            }
-          },
-          {
-            "not": { "required" : [ "sS" ] }
-          }
-        ]
-      },
-      "then": { "$ref": "alarm_suspend_resume.json" }
-    },
-    {
-      "if": {
-        "required" : [ "aSp", "sS" ],
-        "properties" : {
-          "aSp" : { "enum" : [ "Suspend", "Resume"] },
-          "sS" : { "enum" : [ "Suspended", "notSuspended"] }
-        }
-      },
-      "then": { "$ref": "alarm_suspended_resumed.json" }
-    },
-    {
-      "if": {
         "required" : [ "aSp" ],
         "properties" : {
-          "aSp" : { "enum" : [ "Request"] }
+          "aSp" : { "enum" : [ "Request", "Resume" ] }
         }
       },
       "then": { "$ref": "alarm_request.json" }
@@ -62,7 +36,7 @@
       "if": {
         "required" : [ "aSp" ],
         "properties" : {
-          "aSp" : { "enum" : [ "Acknowledge"] }
+          "aSp" : { "enum" : [ "Acknowledge", "Suspend" ] }
         }
       },
       "then": { "$ref": "alarm_acknowledge.json" }

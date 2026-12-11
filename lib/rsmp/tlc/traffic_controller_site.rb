@@ -8,20 +8,13 @@ module RSMP
         RSMP::TLC::TrafficControllerSite::Options
       end
 
-      def initialize(options = {})
-        # setup options before calling super initializer,
-        # since build of components depend on options
-        @sxl = 'traffic_light_controller'
-        @security_codes = normalize_security_codes(options.dig(:site_settings, 'security_codes'))
-        @interval = options[:site_settings].dig('intervals', 'timer') || 1
-        @startup_sequence = options[:site_settings]['startup_sequence'] || 'efg'
-        build_plans options[:site_settings]['signal_plans']
-
-        super
-
-        return if main
-
-        raise ConfigurationError, 'TLC must have a main component'
+      def setup_components(settings)
+        check_main_component(settings)
+        @security_codes = normalize_security_codes(@site_settings['security_codes'])
+        @interval = @site_settings.dig('intervals', 'timer') || 1
+        @startup_sequence = @site_settings.fetch('startup_sequence', 'efg')
+        build_plans(@site_settings['signal_plans'])
+        super(settings.slice('main').merge(settings))
       end
 
       def site_type_name
@@ -44,13 +37,9 @@ module RSMP
         return unless signal_plans
 
         signal_plans.each_pair do |id, settings|
-          states = nil
-          cycle_time = settings['cycle_time']
-          states = settings['states'] if settings
-          dynamic_bands = settings['dynamic_bands'] if settings
-
           @signal_plans[id.to_i] =
-            SignalPlan.new(number: id.to_i, cycle_time: cycle_time, states: states, dynamic_bands: dynamic_bands)
+            SignalPlan.new(number: id.to_i, cycle_time: settings.fetch('cycle_time'),
+                           states: settings['states'], dynamic_bands: settings['dynamic_bands'])
         end
       end
 
@@ -79,6 +68,8 @@ module RSMP
           logic = DetectorLogic.new node: self, id: id, type: type, name: settings['name']
           main.add_detector_logic logic
           logic
+        else
+          raise ConfigurationError, "Unknown TLC component group #{type.inspect} for #{id}"
         end
       end
 
@@ -93,21 +84,7 @@ module RSMP
       end
 
       def run_tlc_timer(task)
-        next_time = Time.now.to_f
-        loop do
-          timer(@clock.now)
-          # adjust sleep duration to avoid drift. so wake up always happens on the
-          # same fractional second.
-          # note that Time.now is not monotonic. If the clock is changed,
-          # either manaully or via NTP, the sleep interval might jump.
-          # an alternative is to use ::Process.clock_gettime(::Process::CLOCK_MONOTONIC),
-          # to get the current time. this ensures a constant interval, but
-          # if the clock is changed, the wake up would then happen on a different
-          # fractional second
-          next_time += @interval
-          duration = [next_time - Time.now.to_f, 0].max
-          task.sleep duration
-        end
+        each_tick(task, @interval) { timer(@clock.now) }
       end
 
       def stop_tlc_timer
@@ -125,9 +102,9 @@ module RSMP
 
       def verify_security_code(level, code)
         raise ArgumentError, "Level must be 1-2, got #{level}" unless (1..2).include?(level)
-        return unless @security_codes[level] != code
+        return if !code.nil? && @security_codes[level] == code
 
-        raise MessageRejected, "Wrong security code for level #{level}"
+        raise MessageRejected, 'Incorrect security code'
       end
 
       def normalize_security_codes(codes)
@@ -148,12 +125,10 @@ module RSMP
         [value, quality]
       end
 
-      def do_deferred(key, _item = nil)
-        case key
-        when :restart
-          log 'Restarting TLC', level: :info
-          restart
-        end
+      def restart
+        log 'Restarting TLC', level: :info
+        components.each_value { |component| component.alarms.clear }
+        super
       end
     end
   end

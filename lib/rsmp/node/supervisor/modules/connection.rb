@@ -8,7 +8,7 @@ module RSMP
           remote_hostname = socket.remote_address.ip_address
           remote_ip = socket.remote_address.ip_address
 
-          info = { ip: remote_ip, port: remote_port, hostname: remote_hostname, now: Clock.now }
+          info = { ip: remote_ip, port: remote_port, hostname: remote_hostname, now: Clock.now, accepted_at: Async::Clock.now }
           if accept? socket, info
             accept_connection socket, info
           else
@@ -22,10 +22,15 @@ module RSMP
 
         def report_connection_rejection(error, remote_ip, remote_port)
           log "Rejected connection from #{remote_ip}:#{remote_port}, #{error}", level: :warning
+          code = case error
+                 when HandshakeTimeout then :handshake_timeout
+                 when HandshakeError then :handshake_failed
+                 else :connection_rejected
+                 end
           failure = Failure.new(
-            code: error.is_a?(HandshakeError) ? :handshake_failed : :connection_rejected,
+            code: code,
             message: error.message,
-            source: :peer,
+            source: error.is_a?(HandshakeTimeout) ? :timeout : :peer,
             context: { ip: remote_ip, port: remote_port }
           )
           publish_event(
@@ -51,24 +56,18 @@ module RSMP
         end
 
         def authorize_ip(ip)
-          return if @supervisor_settings['ips'] == 'all'
-          return if @supervisor_settings['ips'].include? ip
+          return unless @allowed_ips
+          return if @allowed_ips.include?(IPAddr.new(ip).native)
 
-          raise ConnectionError, 'default ip not allowed'
+          raise ConnectionError, "Peer address #{ip} is not allowed"
         end
 
         def check_max_sites
           max = @supervisor_settings['max_sites']
           return unless max
-          return unless @proxies.size >= max
+          return unless @proxies.count(&:connected?) >= max
 
           raise ConnectionError, "maximum of #{max} sites already connected"
-        end
-
-        def peek_version_message(protocol)
-          json = protocol.peek_line
-          attributes = Message.parse_attributes json
-          Message.build attributes, json
         end
 
         def build_proxy_settings(socket, info)
@@ -92,37 +91,52 @@ module RSMP
             site_id: site_id,
             site_settings: site_settings
           }
-        rescue HandshakeError => e
-          reject_initial_version(protocol, e)
-          raise
         end
 
-        def reject_initial_version(protocol, error)
-          attributes = Message.parse_attributes(protocol.peek_line)
-          id = attributes['mId']
-          if id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
-            protocol.write_lines(JSON.generate('mType' => 'rSMsg', 'type' => 'MessageNotAck',
-                                               'oMId' => id, 'rea' => error.message))
-          end
+        def reject_initial_version(protocol, attributes, error)
+          return unless Message.acknowledge_before_version?(attributes, @core_version)
+
+          protocol.write_lines(JSON.generate('mType' => 'rSMsg', 'type' => 'MessageNotAck',
+                                             'oMId' => attributes['mId'], 'rea' => error.message))
+        rescue Errno::EPIPE, Errno::ECONNRESET, Errno::ECONNABORTED
+          nil
         end
 
         def retrieve_site_id(protocol)
-          version_message = peek_version_message protocol
-          ids = version_message.attributes['siteId']
+          json = protocol.peek_line
+          raise HandshakeError, 'Connection closed before the first Version frame' unless json
+
+          attributes = Message.parse_attributes(json)
+          initial_site_id(attributes)
+        rescue Protocol::FrameTimeout => e
+          raise HandshakeTimeout, e.message
+        rescue InvalidPacket, MalformedMessage, Protocol::FrameError => e
+          reject_initial_version(protocol, attributes, e)
+          raise HandshakeError, e.message
+        rescue Errno::ECONNRESET, Errno::ECONNABORTED => e
+          raise ConnectionError, e.message
+        end
+
+        def initial_site_id(attributes)
+          Message.validate_message_type(attributes)
+          raise MalformedMessage, 'Expected Version as the first frame' unless attributes['type'] == 'Version'
+
+          ids = attributes['siteId']
           unless ids.is_a?(Array) && ids.first.is_a?(Hash) && ids.first['sId'].is_a?(String)
-            raise HandshakeError, 'Invalid siteId in Version request'
+            raise MalformedMessage, 'Invalid siteId in Version request'
           end
 
           ids.first['sId']
         end
 
-        def setup_proxy(proxy, settings, id)
-          if proxy
-            raise ConnectionError, "Site #{id} already connected from port #{proxy.port}" if proxy.connected?
+        def setup_proxy(settings, id)
+          proxy = @proxies.find { |site| site.site_id == id }
+          raise ConnectionError, "Site #{id} already connected from port #{proxy.port}" if proxy&.task&.running?
 
+          check_max_sites
+          if proxy
             proxy.revive settings
           else
-            check_max_sites
             proxy = build_proxy settings
             @proxies.push proxy
           end
@@ -148,14 +162,16 @@ module RSMP
 
           authorize_ip info[:ip]
 
-          settings = build_proxy_settings(socket, info)
+          timeout = @supervisor_settings.dig('default', 'timeouts', 'ready')
+          settings = Async::Task.current.with_timeout(timeout, HandshakeTimeout, 'Timed out waiting for Version') do
+            build_proxy_settings(socket, info)
+          end
           id = settings[:site_id]
-          proxy = setup_proxy(find_site(id), settings, id)
+          proxy = setup_proxy(settings, id)
 
           validate_and_start_proxy(proxy, settings[:protocol])
         ensure
           site_ids_changed
-          stop if @supervisor_settings['one_shot']
         end
 
         def reject_connection(_socket, info)

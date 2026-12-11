@@ -5,19 +5,14 @@ module RSMP
     include Reporting
     include Logging
 
-    attr_reader :messages, :m_id, :initiator
+    attr_reader :messages, :m_id, :initiator, :deadline
 
     # :predicate optionally receives each message accepted by the filter. A falsey
     # result skips the message before collection callbacks or item matching.
     # Rejection and invalid-message failures are handled independently of it.
     def initialize(distributor, options = {})
       initialize_receiver distributor, filter: options[:filter]
-      @options = {
-        cancel: {
-          invalid_message: true,
-          disconnect: true
-        }
-      }.deep_merge(options)
+      @options = Config.merge({ cancel: { invalid_message: true, disconnect: true } }, options)
       @timeout = options[:timeout]
       @num = options[:num]
       @predicate = options[:predicate]
@@ -69,7 +64,8 @@ module RSMP
     def wait
       raise 'collector has not been started' unless active? || @completion.resolved?
 
-      observed = @completion.wait(timeout: @timeout)
+      expire_if_due if active?
+      observed = @completion.wait(timeout: @deadline&.remaining&.clamp(0, Float::INFINITY))
       if timeout_result?(observed)
         finish_failure(observed.failure.with(message: describe_progress))
         observed = @completion.wait
@@ -88,6 +84,7 @@ module RSMP
       raise ArgumentError, 'num, timeout or block must be provided' unless @num || @timeout || @block
 
       reset
+      @deadline = Async::Deadline.start(@timeout)
       @active = true
       log_start
       @distributor.add_receiver(self)
@@ -106,13 +103,14 @@ module RSMP
     def reject_not_ack?(message)
       return false unless @m_id
       return false unless message.is_a?(MessageNotAck)
+      return false if message.direction == :out
       return false unless message.attribute('oMId') == @m_id
 
       m_id_short = RSMP::Message.shorten_m_id(@m_id, 8)
       finish_failure(
         Failure.new(
           code: :message_rejected,
-          message: "#{@title} #{m_id_short} was rejected with '#{message.attribute('rea')}'",
+          message: "#{@title} #{m_id_short} was rejected with '#{message.attributes.fetch('rea', 'Unknown reason')}'",
           source: :peer,
           context: { message: message, original_message_id: @m_id }
         )
@@ -123,8 +121,9 @@ module RSMP
 
     def receive(message)
       return unless active?
+      return if expire_if_due
 
-      if perform_match?(message)
+      if perform_match?(message) && !expire_if_due
         done? ? complete : incomplete
       end
       active?
@@ -222,6 +221,12 @@ module RSMP
     end
 
     private
+
+    def expire_if_due
+      return unless @deadline&.expired?
+
+      finish_failure(Failure.new(code: :timeout, source: :timeout, message: describe_progress))
+    end
 
     def timeout_result?(result)
       result.failure? && result.failure.code == :timeout && !@completion.resolved?

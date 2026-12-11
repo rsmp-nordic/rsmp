@@ -13,18 +13,34 @@ module RSMP
           end
         end
 
-        def fetch_status_values(component, args)
+        def fetch_status_values(component, args, subscription: false)
           args.map do |arg|
-            fetch_status_value component, arg
+            fetch_status_value(component, arg, subscription: subscription)
           end
         end
 
-        def fetch_status_value(component, arg)
-          value, quality = component.get_status arg['sCI'], arg['n'], { sxl_version: sxl_version }
+        def fetch_status_value(component, arg, subscription: false)
+          value, quality = read_component_status(component, arg['sCI'], arg['n'])
+          value = component.subscription_value(arg['sCI'], arg['n'], value, self) if subscription
           { 's' => rsmpify_value(value, quality), 'q' => quality.to_s }.merge arg
         rescue UnknownStatus => e
           log e.to_s, level: :warning
           { 's' => nil, 'q' => 'unknown' }.merge arg
+        end
+
+        def read_component_status(component, code, name)
+          reader = component.method(:get_status)
+          case reader.parameters.map(&:first) - [:block]
+          in [(:req | :opt), (:req | :opt)]
+            reader.call(code, name)
+          else
+            reader.call(code, name, sxl_version: status_schema(code).last)
+          end
+        end
+
+        def status_schema(code)
+          probe = { 'type' => 'StatusUpdate', 'sS' => [{ 'sCI' => code }] }
+          RSMP::Schema.resolve_sxl(probe, schemas: schemas)
         end
 
         def build_undefined_statuses(args)
@@ -57,66 +73,43 @@ module RSMP
           send_generated_message response
         end
 
-        def add_status_subscription(component_id, subs, update_list, arg, now)
-          sci = arg['sCI']
-          name = arg['n']
-          subcription = { interval: arg['uRt'].to_f, last_sent_at: now }
-          subcription[:on_change] = arg['sOc'] if core_3_3_0_or_newer?
-          subs[sci] ||= {}
-          subs[sci][name] = subcription
-          update_list[component_id][sci] ||= []
-          update_list[component_id][sci] << name
-        end
-
-        def process_status_subcribe(message)
+        def process_status_subscribe(message)
           log "Received #{message.type}", message: message, level: :log
-
-          return process_core_3_3_subscription(message) if core_3_3_0_or_newer?
-
-          update_list = {}
-          component_id = message.attributes['cId']
-          @status_subscriptions[component_id] ||= {}
-          update_list[component_id] ||= {}
-          now = Time.now
-          subs = @status_subscriptions[component_id]
-
-          message.attributes['sS'].each do |arg|
-            add_status_subscription(component_id, subs, update_list, arg, now)
-          end
-          acknowledge message
-          send_status_updates update_list
-        end
-
-        def process_core_3_3_subscription(message)
-          validate_core_3_3_subscription!(message)
+          modern = core_3_3_0_or_newer?
+          validate_core_3_3_subscription!(message) if modern
           id = message.attributes['cId']
-          args = message.attributes['sS']
-          component = @site.find_component(id, build: false)
-          values = component ? fetch_status_values(component, args) : build_undefined_statuses(args)
-          subs = (@status_subscriptions[id] ||= {})
-          update_core_3_3_subscriptions(id, args, values, subs)
-          @status_subscriptions.delete(id) if subs.empty?
-          acknowledge message
-          update = core_3_3_subscription_update(id, values)
-          send_generated_message update
-          store_last_sent_status update
+          component = @site.find_component(id, build: !modern)
+          samples = initial_status_samples(component, id, message.attributes['sS'])
+
+          deliver_status_samples(id, component, samples, Async::Clock.now) { acknowledge(message) }
         end
 
-        def core_3_3_subscription_update(id, values)
-          values = values.map { |value| value.except('uRt', 'sOc') }
-          StatusUpdate.new('cId' => id, 'sTs' => clock.to_s, 'sS' => values)
+        def initial_status_samples(component, id, args)
+          values = component ? fetch_status_values(component, args, subscription: true) : build_undefined_statuses(args)
+          subscriptions = @status_subscriptions.fetch(id, {}).transform_values(&:dup)
+          samples = values.map { |value| subscribe_status_item(subscriptions, value, core_3_3_0_or_newer?) }
+          store_status_subscriptions(id, subscriptions)
+          samples
         end
 
-        def update_core_3_3_subscriptions(id, args, values, subs)
-          updates = { id => {} }
-          values.each_with_index do |value, index|
-            arg = args[index]
-            if %w[unknown undefined].include?(value['q'])
-              remove_status_subscription(subs, arg)
-            else
-              add_status_subscription(id, subs, updates, arg, Time.now)
-            end
+        def store_status_subscriptions(id, subscriptions)
+          if subscriptions.empty?
+            @status_subscriptions.delete(id)
+          else
+            @status_subscriptions[id] = subscriptions
           end
+        end
+
+        def subscribe_status_item(subs, value, modern)
+          if modern && %w[unknown undefined].include?(value['q'])
+            remove_status_subscription(subs, value)
+          else
+            interval = value['uRt'].to_f
+            on_change = use_soc? ? value['sOc'] : interval.zero?
+            subscription = { interval: interval, on_change: on_change }
+            (subs[value['sCI']] ||= {})[value['n']] = subscription
+          end
+          StatusSample.new(value.except('uRt', 'sOc'), subscription)
         end
 
         def validate_core_3_3_subscription!(message)
@@ -141,7 +134,7 @@ module RSMP
           subs.delete(sci) if subs[sci].empty?
         end
 
-        def process_status_unsubcribe(message)
+        def process_status_unsubscribe(message)
           log "Received #{message.type}", message: message, level: :log
           component = message.attributes['cId']
 

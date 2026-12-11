@@ -42,6 +42,11 @@ module RSMP
       @matchers = want.map { |item| build_matcher item }
     end
 
+    def reset
+      super
+      @matchers&.each(&:forget)
+    end
+
     # Build a matcher object.
     # Sub-classes should override to use their own matcher classes.
     def build_matcher(want)
