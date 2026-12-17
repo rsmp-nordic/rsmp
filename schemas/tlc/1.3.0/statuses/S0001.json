@@ -48,7 +48,11 @@
           "properties" : {
             "s" : {
               "description" : "Base cycle counter.\nUpdates once per second, counting from 0 and wrapping around when reaching the cycle time.",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{3,}))$"
+              }
             }
           }
         }
@@ -65,7 +69,11 @@
           "properties" : {
             "s" : {
               "description" : "Cycle counter.\nUpdates once per second, counting from 0 and wrapping around when reaching the cycle time.",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{3,}))$"
+              }
             }
           }
         }
@@ -82,7 +90,11 @@
           "properties" : {
             "s" : {
               "description" : "Provides the cycle counter (not base cycle counter) in milliseconds\nof when the last signal group state changed occured.\nUpdates only when the signalgroupstatus attribute changes.",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{6,}))$"
+              }
             }
           }
         }
@@ -99,7 +111,11 @@
           "properties" : {
             "s" : {
               "description" : "Current stage (isolated)",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[1-9][0-9]{3,}))$"
+              }
             }
           }
         }

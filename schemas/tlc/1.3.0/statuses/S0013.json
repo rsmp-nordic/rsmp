@@ -27,7 +27,11 @@
           "properties" : {
             "s" : {
               "description" : "Comma separated list of intersections which the status relates to, e.g. \u201c1,2\u201d.\nUse \u201c0\u201d for all intersections of the TLC.",
-              "$ref" : "../defs/definitions.json#/integer_list"
+              "$ref" : "../defs/definitions.json#/integer_list",
+              "not" : {
+                "type" : "string",
+                "pattern" : "(?:^|,)(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))(?:,|$)"
+              }
             }
           }
         }

@@ -1,0 +1,12 @@
+{
+  "title": "Supervisor request",
+  "properties": {
+    "ack": false,
+    "aS": false,
+    "sS": false,
+    "aTs": false,
+    "cat": false,
+    "pri": false,
+    "rvs": false
+  }
+}
