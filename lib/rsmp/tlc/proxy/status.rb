@@ -97,8 +97,14 @@ module RSMP
         # Returns the plan number as an Integer.
         def read_current_plan(options: {})
           timeout = options[:timeout] || @timeouts['status_response']
-          request_status_and_collect({ S0014: [:status] }, within: timeout).map do |exchange|
-            exchange.collection.messages.first.attributes['sS'].first['s'].to_i
+          request_status_and_collect({ S0014: [:status] }, within: timeout).and_then do |exchange|
+            item = exchange.collection.messages.first.attributes.fetch('sS').find do |entry|
+              entry.values_at('sCI', 'n') == %w[S0014 status]
+            end
+            plan = Integer(item['s'].to_s, 10, exception: false) if item && item['q'] == 'recent'
+            next Result.success(plan) if plan
+
+            Result.failure(:status_unavailable, source: :peer, message: 'No recent time plan in S0014 response')
           end
         end
 

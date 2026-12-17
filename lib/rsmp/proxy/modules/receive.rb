@@ -15,10 +15,6 @@ module RSMP
           !skip.include?(klass)
         end
 
-        def process_deferred
-          @node.process_deferred
-        end
-
         def verify_sequence(message)
           expect_version_message(message) unless @version_determined
         end
@@ -35,8 +31,6 @@ module RSMP
           reject_processed_message(message, e)
         rescue HandshakeError, FatalError => e
           reject_fatal_message(message, e)
-        ensure
-          @node&.clear_deferred
         end
 
         def reject_malformed_version_or_packet(json, attributes, error)
@@ -73,7 +67,6 @@ module RSMP
             distribute(message)
             process_message(message)
           end
-          process_deferred
           Result.success(message)
         end
 

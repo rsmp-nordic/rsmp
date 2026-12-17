@@ -8,9 +8,10 @@ module RSMP
           @detector_logics << logic
         end
 
-        # M0021 - Force detector logic
+        # M0021 - Set loop detector trigger sensitivity
         def handle_m0021(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          raise UnknownCommand, 'Loop detector trigger sensitivity is unavailable'
         end
 
         # S0002 - Detector logic status
@@ -41,7 +42,7 @@ module RSMP
         def handle_s0031(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status ''
+            [nil, 'unknown']
           end
         end
       end

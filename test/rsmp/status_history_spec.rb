@@ -5,7 +5,10 @@ describe 'Supervisor status history' do
 
   def receiver(version)
     sxls = [{ 'name' => 'tlc', 'version' => '1.2.1' }]
-    build_site_proxy(core_version: version, site_settings: {}, accepted_sxls: sxls).tap(&:build_sxl_interfaces)
+    build_site_proxy(core_version: version, site_settings: {}, accepted_sxls: sxls).tap do |peer|
+      peer.setup_components('main' => { 'C1' => {} })
+      peer.build_sxl_interfaces
+    end
   end
 
   def timestamp(second)

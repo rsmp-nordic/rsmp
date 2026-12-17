@@ -1,5 +1,3 @@
-require 'timecop'
-
 describe RSMP::TLC::StartupSequence do
   let(:sequence) { %w[state1 state2 state3] }
   let(:startup_sequence) { subject.new(sequence) }
@@ -85,9 +83,7 @@ describe RSMP::TLC::StartupSequence do
     with 'when active and advanced' do
       it 'returns first state' do
         startup_sequence.start
-        Timecop.freeze(Time.now) do
-          startup_sequence.advance
-        end
+        startup_sequence.advance
         expect(startup_sequence.current_state).to be == 'state1'
       end
     end
@@ -95,12 +91,8 @@ describe RSMP::TLC::StartupSequence do
     with 'when position is beyond sequence' do
       it 'returns nil' do
         startup_sequence.start
-        Timecop.freeze(Time.now) do
-          startup_sequence.advance
-          Timecop.travel(sequence.size + 1) do
-            startup_sequence.advance
-          end
-        end
+        startup_sequence.advance(0)
+        startup_sequence.advance(sequence.size + 1)
         expect(startup_sequence.current_state).to be_nil
       end
     end
@@ -118,54 +110,33 @@ describe RSMP::TLC::StartupSequence do
     with 'when active' do
       it 'initializes position to 0 on first call' do
         startup_sequence.start
-        Timecop.freeze(Time.now) do
-          startup_sequence.advance
-          expect(startup_sequence.position).to be == 0
-        end
+        startup_sequence.advance
+        expect(startup_sequence.position).to be == 0
       end
 
       it 'sets initiated_at to next second on first call' do
         startup_sequence.start
-        now = Time.now
-        Timecop.freeze(now) do
-          startup_sequence.advance
-          expect(startup_sequence.initiated_at).to be == (now.to_i + 1)
-        end
+        startup_sequence.advance(10.5)
+        expect(startup_sequence.initiated_at).to be == 11
       end
 
       it 'increments position based on elapsed time' do
         startup_sequence.start
-        Timecop.freeze(Time.now) do |now|
-          startup_sequence.advance
-          expect(startup_sequence.position).to be == 0
-
-          Timecop.travel(now + 1) do
-            startup_sequence.advance
-            expect(startup_sequence.position).to be == 0
-          end
-
-          Timecop.travel(now + 2) do
-            startup_sequence.advance
-            expect(startup_sequence.position).to be == 1
-          end
-
-          Timecop.travel(now + 3) do
-            startup_sequence.advance
-            expect(startup_sequence.position).to be == 2
-          end
-        end
+        startup_sequence.advance(0)
+        expect(startup_sequence.position).to be == 0
+        startup_sequence.advance(1)
+        expect(startup_sequence.position).to be == 0
+        startup_sequence.advance(2)
+        expect(startup_sequence.position).to be == 1
+        startup_sequence.advance(3)
+        expect(startup_sequence.position).to be == 2
       end
 
       it 'stops when sequence is complete' do
         startup_sequence.start
-        Timecop.freeze(Time.now) do |now|
-          startup_sequence.advance
-
-          Timecop.travel(now + sequence.size + 1) do
-            startup_sequence.advance
-            expect(startup_sequence.active?).to be == false
-          end
-        end
+        startup_sequence.advance(0)
+        startup_sequence.advance(sequence.size + 1)
+        expect(startup_sequence.active?).to be == false
       end
     end
   end
@@ -187,9 +158,7 @@ describe RSMP::TLC::StartupSequence do
     with 'when position is within sequence' do
       it 'returns false' do
         startup_sequence.start
-        Timecop.freeze(Time.now) do
-          startup_sequence.advance
-        end
+        startup_sequence.advance
         expect(startup_sequence.complete?).to be == false
       end
     end
@@ -197,16 +166,10 @@ describe RSMP::TLC::StartupSequence do
     with 'when position reaches sequence size' do
       it 'stops automatically' do
         startup_sequence.start
-        now = Time.now
-        Timecop.freeze(now) do
-          startup_sequence.advance
-          expect(startup_sequence.active?).to be == true
-
-          Timecop.freeze(now + sequence.size + 1) do
-            startup_sequence.advance
-            expect(startup_sequence.active?).to be == false
-          end
-        end
+        startup_sequence.advance(0)
+        expect(startup_sequence.active?).to be == true
+        startup_sequence.advance(sequence.size + 1)
+        expect(startup_sequence.active?).to be == false
       end
     end
   end
@@ -216,10 +179,8 @@ describe RSMP::TLC::StartupSequence do
 
     it 'completes immediately on first advance' do
       empty_sequence.start
-      Timecop.freeze(Time.now) do
-        empty_sequence.advance
-        expect(empty_sequence.active?).to be == false
-      end
+      empty_sequence.advance
+      expect(empty_sequence.active?).to be == false
     end
   end
 end

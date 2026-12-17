@@ -2,19 +2,29 @@ module RSMP
   module TLC
     # Representation of a priority request for a TLC signal.
     class SignalPriority
-      attr_reader :state, :node, :id, :level, :eta, :vehicle_type, :age, :updated
+      attr_reader :state, :node, :id, :level, :eta, :vehicle_type, :age, :updated, :reference
 
-      def initialize(node:, id:, level:, eta:, vehicle_type:)
+      def initialize(node:, id:, reference: {}, **details)
         @node = node
         @id = id
+        @level = details[:level]
+        @eta = details[:eta]
+        @vehicle_type = details[:vehicle_type]
+        @reference = reference.dup.freeze
+        self.state = 'received'
+      end
+
+      def update(level: @level, eta: @eta)
         @level = level
         @eta = eta
-        @vehicle_type = vehicle_type
-        self.state = 'received'
       end
 
       def prune?
         @state == 'stale' || @state == 'completed'
+      end
+
+      def terminal_report?(report)
+        prune? && @state == report['s'] && Clock.to_s(@updated) == report['t']
       end
 
       def cancel
