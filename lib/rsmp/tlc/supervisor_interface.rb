@@ -3,6 +3,7 @@ module RSMP
   module TLC
     # Supervisor-side TLC SXL interface.
     class SupervisorInterface < RSMP::SXL::SupervisorInterface
+      include ComponentTypes
       include Proxy::Control
       include Proxy::IO
       include Proxy::Plans

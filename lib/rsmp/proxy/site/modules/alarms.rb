@@ -17,11 +17,9 @@ module RSMP
         end
 
         def send_alarm_acknowledgement(component, alarm_code, options = {})
-          message = RSMP::AlarmAcknowledged.new({
-                                                  'cId' => component,
-                                                  'aCId' => alarm_code
-                                                })
-          send_message(message, validate: options[:validate]).map(&:message)
+          message = RSMP::AlarmAcknowledge.new('cId' => component, 'aCId' => alarm_code)
+          apply_nts_message_attributes(message)
+          send_message(message, validate: options.fetch(:validate, true)).map(&:message)
         end
 
         def send_alarm_acknowledgement!(...)

@@ -44,7 +44,24 @@ module RSMP
         proxy.core_version
       end
 
-      def validate_message!(_message); end
+      def sxl_component_type(component)
+        component.component_type
+      end
+
+      def validate_message!(message)
+        component = components[message.attributes['cId']]
+        return unless component && (type = sxl_component_type(component))
+
+        attributes = message.attributes
+        kind = Schema.message_code_kind(attributes)
+        catalogue = Schema.sxl_catalogue(name, Schema.sanitize_version(sxl_version), kind)
+        Schema.message_codes(attributes).each do |code|
+          owner = catalogue.dig(code, 'component')
+          next if !owner || owner == type
+
+          raise MessageRejected, "#{code} requires #{owner}. Component #{component.c_id} has type #{type}"
+        end
+      end
     end
   end
 end

@@ -25,7 +25,7 @@ module RSMP
 
         def self.index_item(item, legacy_types:)
           arguments = item['arguments'] || {}
-          entry = {}
+          entry = item.slice('component', 'priority', 'category')
           required = typed_arguments(arguments.reject { |_name, argument| argument['optional'] == true },
                                      legacy_types: legacy_types)
           optional = typed_arguments(arguments.select { |_name, argument| argument['optional'] == true },
