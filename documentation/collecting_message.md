@@ -221,7 +221,10 @@ end
 ```
 
 This example assumes the queue is already started. Both timeout sources use the
-same failure code; `failure.cause` retains the original Async exception.
+same failure code, and `failure.cause` retains the original Async exception.
+If the queue's timeout expires, the message reports its configured duration.
+If the caller's deadline expires first, the message reports the time spent
+waiting for this message, which may be shorter than the caller's total timeout.
 
 ## Sending and collecting atomically
 
