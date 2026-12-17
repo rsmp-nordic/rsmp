@@ -1,21 +1,25 @@
+require_relative '../support/listener_helper'
 require_relative '../support/proxy_helper'
 require_relative '../support/async_helper'
 
 describe 'Connecting' do
+  include ListenerHelper
+
   let(:config) do
     {
-      timeout: 1,
-      ip: 'localhost',
-      port: 13_111,
+      timeout: 5,
+      ip: '127.0.0.1',
+      port: listener_port,
       site_id: 'RN+SI0001',
       site_settings: {
         'site_id' => 'RN+SI0001',
+        'intervals' => { 'reconnect' => 0.02 },
         'supervisors' => [
-          { 'ip' => 'localhost', 'port' => 13_111 }
+          { 'ip' => '127.0.0.1', 'port' => listener_port }
         ]
       },
       supervisor_settings: {
-        'port' => 13_111,
+        'port' => listener_port,
         'default' => { 'sxls' => { 'tlc' => RSMP::Schema.latest_version(:tlc) } }
       },
       log_settings: { 'active' => false }
@@ -25,14 +29,14 @@ describe 'Connecting' do
   let(:site) do
     RSMP::Site.new(
       site_settings: config[:site_settings],
-      log_settings: config[:log_settings]
+      listen_endpoint: listener, log_settings: config[:log_settings]
     )
   end
 
   let(:supervisor) do
     RSMP::Supervisor.new(
       supervisor_settings: config[:supervisor_settings],
-      log_settings: config[:log_settings]
+      listen_endpoint: listener, log_settings: config[:log_settings]
     )
   end
 
@@ -43,7 +47,6 @@ describe 'Connecting' do
 
     with_async_context(context: lambda {
       supervisor.start
-      supervisor.ready_condition.wait
       site.start
     }) do |_task|
       site_proxy = supervisor.wait_for_site! config[:site_id], timeout: config[:timeout]
@@ -71,7 +74,6 @@ describe 'Connecting' do
     with_async_context(context: lambda {
       site.start
       supervisor.start
-      supervisor.ready_condition.wait
     }) do |_task|
       site_proxy = supervisor.wait_for_site! config[:site_id], timeout: config[:timeout]
       supervisor_proxy = site.wait_for_supervisor! config[:ip], timeout: config[:timeout]
@@ -98,7 +100,6 @@ describe 'Connecting' do
 
     with_async_context(context: lambda {
       supervisor.start
-      supervisor.ready_condition.wait
       site.start
     }) do |_task|
       site_proxy = supervisor.wait_for_site! config[:site_id], timeout: config[:timeout]
@@ -125,7 +126,6 @@ describe 'Connecting' do
 
     with_async_context(context: lambda {
       supervisor.start
-      supervisor.ready_condition.wait
       site.start
     }) do |task|
       connection = site.proxies.first
@@ -147,8 +147,107 @@ describe 'Connecting' do
     config[:site_settings]['core_version'] = '3.2.2'
     config[:site_settings]['intervals'] = { 'reconnect' => 0.01 }
     supervisor.start
-    supervisor.ready_condition.wait
     site.start
+  end
+
+  it 'completes the mandatory handshake with periodic watchdogs and retries disabled' do
+    settings = { 'core_version' => '3.2.2', 'intervals' => { 'watchdog' => false, 'reconnect' => false } }
+    config[:site_settings].merge!(settings)
+    config[:supervisor_settings]['default'].merge!(settings)
+    supervisor.start
+    site.start
+    connection = site.proxies.first
+    connection.wait_for_state!(:ready, timeout: config[:timeout])
+    remote = supervisor.wait_for_site!(config[:site_id], timeout: config[:timeout])
+    remote.wait_for_state!(:ready, timeout: config[:timeout])
+    remote.disconnect!
+    Async::Task.current.with_timeout(config[:timeout]) { connection.wait }
+    expect(connection.disconnected?).to be == true
+    expect(connection.session_id).to be == 1
+  ensure
+    site.stop
+    supervisor.stop
+  end
+
+  it 'starts the same client site again after stopping and after a requested restart' do
+    supervisor.start
+    %i[stop restart restart].each_with_index do |action, index|
+      waiting = Async { site.wait_for_supervisor!(config[:ip], timeout: config[:timeout]) }
+      run = site.start
+      peer = supervisor.wait_for_site!(config[:site_id], timeout: config[:timeout])
+      peer.wait_for_state!(:ready, timeout: config[:timeout])
+      connection = waiting.wait
+      connection.wait_for_state!(:ready, timeout: config[:timeout])
+      expect(site.proxies.size).to be == 1
+      expect(peer.session_id).to be == index + 1
+      if action == :stop
+        site.stop
+        expect(run.cancelled?).to be == true
+      else
+        site.restart
+        expect(run.wait.value!.reason).to be == :restart
+      end
+      supervisor.wait_for_site_disconnect!(config[:site_id], timeout: config[:timeout])
+    end
+  ensure
+    site.stop
+    supervisor.stop
+  end
+
+  it 'wakes supervisor waiters when a site connects and disconnects' do
+    id = config[:site_id]
+    expect(supervisor.wait_for_site_disconnect!(id, timeout: 0)).to be == true
+    supervisor.start
+    connected = Async { supervisor.wait_for_site!(id, timeout: config[:timeout]) }
+    site.start
+    proxy = connected.wait
+    proxy.wait_for_state!(:ready, timeout: config[:timeout])
+    expect(supervisor.site_connected?(id)).to be == true
+    disconnected = Async { supervisor.wait_for_site_disconnect!(id, timeout: config[:timeout]) }
+    site.stop
+    expect(disconnected.wait).to be == true
+    expect(supervisor.find_site(:any)).to be_nil
+    expect(supervisor.site_connected?(id)).to be == false
+    expect(supervisor.wait_for_site_disconnect!(:any, timeout: 0)).to be == true
+  ensure
+    site.stop
+    supervisor.stop
+  end
+
+  it 'applies the site limit to live connections, including returning sites' do
+    config[:supervisor_settings]['max_sites'] = 1
+    first_id = config[:site_id]
+    other_id = 'RN+SI0002'
+    other = RSMP::Site.new(site_settings: config[:site_settings].merge('site_id' => other_id),
+                           log_settings: config[:log_settings])
+    returning = RSMP::Site.new(site_settings: config[:site_settings], log_settings: config[:log_settings])
+    supervisor.start
+    site.start
+    first = supervisor.wait_for_site!(first_id, timeout: config[:timeout])
+    first.wait_for_state!(:ready, timeout: config[:timeout])
+    site.stop
+    supervisor.wait_for_site_disconnect!(first_id, timeout: config[:timeout])
+
+    other.start
+    supervisor.wait_for_site!(other_id, timeout: config[:timeout]).wait_for_state!(:ready, timeout: config[:timeout])
+    rejected = Async::Promise.new
+    receiver = Object.new
+    receiver.define_singleton_method(:receive_event) do |event|
+      rejected.resolve(event) if event.type == :connection_rejected
+    end
+    supervisor.add_event_receiver(receiver)
+    returning.start
+    expect(rejected.wait(timeout: config[:timeout]).failure.message).to be == 'maximum of 1 sites already connected'
+    expect(supervisor.find_site(first_id)).to be_nil
+    other.stop
+    expect(supervisor.wait_for_site!(first_id, timeout: 2)).to be == first
+    first.wait_for_state!(:ready, timeout: config[:timeout])
+    expect(first.session_id).to be == 2
+  ensure
+    returning&.stop
+    other&.stop
+    site.stop
+    supervisor.stop
   end
 
   def with_connected_site
@@ -158,6 +257,18 @@ describe 'Connecting' do
       peer = supervisor.proxies.first
       peer.wait_for_state!(:ready, timeout: config[:timeout])
       yield(connection, peer, task)
+    end
+  end
+
+  it 'keeps established sessions open beyond their readiness deadline' do
+    config[:site_settings]['timeouts'] = { 'ready' => 0.3 }
+    config[:supervisor_settings]['default']['timeouts'] = { 'ready' => 0.3 }
+    with_connected_site do |connection, peer, task|
+      sessions = [connection.session_id, peer.session_id]
+      task.sleep(0.35)
+      expect(connection.ready?).to be == true
+      expect(peer.ready?).to be == true
+      expect([connection.session_id, peer.session_id]).to be == sessions
     end
   end
 
@@ -211,7 +322,6 @@ describe 'Connecting' do
 
     with_async_context(context: lambda {
       supervisor.start
-      supervisor.ready_condition.wait
       site.start
     }) do |task|
       connection = site.proxies.first
@@ -231,7 +341,6 @@ describe 'Connecting' do
 
     with_async_context(context: lambda {
       supervisor.start
-      supervisor.ready_condition.wait
       site.start
     }) do |_task|
       site_proxy = supervisor.wait_for_site! config[:site_id], timeout: config[:timeout]
@@ -259,7 +368,6 @@ describe 'Connecting' do
       config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.2.1' }
       with_async_context(context: lambda {
         supervisor.start
-        supervisor.ready_condition.wait
         site.start
       }) do |_task|
         peer = supervisor.wait_for_site!(config[:site_id], timeout: config[:timeout])
@@ -274,7 +382,6 @@ describe 'Connecting' do
   end
 
   it 'builds proxies for reversed client/server roles' do
-    config[:port] = 13_112
     config[:site_settings]['connection_role'] = 'server'
     config[:site_settings]['ip'] = '127.0.0.1'
     config[:site_settings]['port'] = config[:port]
@@ -296,6 +403,46 @@ describe 'Connecting' do
     expect(supervisor.proxies.first.site_id).to be == config[:site_id]
   end
 
+  it 'replays outage events to the same supervisor after reverse-role reconnects' do
+    ip = '127.0.0.1'
+    config[:site_settings].merge!('connection_role' => 'server', 'ip' => ip, 'port' => config[:port],
+                                  'core_version' => '3.3.0', 'components' => { 'device' => { 'a' => {} } })
+    config[:supervisor_settings].merge!(
+      'connection_role' => 'client',
+      'sites' => { config[:site_id] => { 'supervisors' => [{ 'ip' => ip, 'port' => config[:port] }],
+                                         'core_version' => '3.3.0', 'sxls' => { 'tlc' => '1.3.0' },
+                                         'intervals' => { 'reconnect' => 0.1 } } }
+    )
+    site.start
+    supervisor.start
+    peer = supervisor.proxies.first
+    peer.wait_for_state!(:ready, timeout: config[:timeout])
+    proxy = site.wait_for_supervisor!(ip, timeout: config[:timeout])
+    proxy.wait_for_state!(:ready, timeout: config[:timeout])
+    TCPSocket.open(ip, config[:port]) { |duplicate| expect(duplicate.read(1)).to be_nil }
+
+    2.times do
+      session = proxy.session_id
+      proxy.disconnect!
+      proxy.wait
+      peer.wait_for_state!(:disconnected, timeout: config[:timeout])
+      expect(site.find_supervisor(ip)).to be_nil
+      id = RSMP::Message.make_m_id
+      collector = RSMP::Collector.new(peer, num: 1, timeout: config[:timeout],
+                                            predicate: ->(message) { message.m_id == id })
+      collector.start
+      expect(proxy.send_site_aggregated_status(m_id: id).value!.buffered?).to be == true
+      expect(collector.wait!.first.m_id).to be == id
+      expect(site.find_supervisor(ip)).to be == proxy
+      expect(proxy.session_id).to be == session + 1
+      expect(proxy.message_buffer).to be == []
+      expect(site.proxies).to be == [proxy]
+    end
+  ensure
+    supervisor.stop
+    site.stop
+  end
+
   it 'stores useAlarms false from a 3.3.0 Version response' do
     config[:site_settings]['core_version'] = '3.3.0'
     config[:site_settings]['components'] = { 'device' => { 'sensor/1' => {} } }
@@ -304,7 +451,6 @@ describe 'Connecting' do
 
     with_async_context(context: lambda {
       supervisor.start
-      supervisor.ready_condition.wait
       site.start
     }) do |_task|
       supervisor_proxy = site.wait_for_supervisor! config[:ip], timeout: config[:timeout]

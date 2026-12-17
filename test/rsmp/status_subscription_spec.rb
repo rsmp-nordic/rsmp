@@ -147,9 +147,9 @@ describe RSMP::SiteProxy do
 
   it 'preserves subscriptions on acknowledgement timeout' do
     acknowledge(subscribe)
-    request = unsubscribe
+    unsubscribe
 
-    result = proxy.check_ack_timeout(request.timestamp + 2)
+    result = proxy.check_ack_timeout(Async::Clock.now + 2)
 
     expect(result.failure.code).to be == :missing_acknowledgement
     expect(subscriptions.dig('C1', 'S0001', 'cyclecounter', 'uRt')).to be == '1'

@@ -43,7 +43,6 @@ Metrics/ParameterLists:
 Metrics/BlockLength:
   Exclude:
     - 'test/**/*'
-    - 'test/**/*'
     - 'features/**/*'
     - '*.gemspec'
 
@@ -51,7 +50,6 @@ Style/NumericPredicate:
   Exclude:
     - 'test/**/*.rb'
 
-# From Ruby 3.4, frozen string literals are the default anyways
 Style/FrozenStringLiteralComment:
   Enabled: false
 

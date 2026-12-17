@@ -76,6 +76,7 @@ module RSMP
       @pending_reply_keys = []
       @awaiting_acknowledgement = {}
       @latest_watchdog_received = nil
+      @watchdog_missing = false
       @watchdog_started = false
       @version_determined = false
       @initial_version_request_id = nil
@@ -89,9 +90,6 @@ module RSMP
       @component_list_received = false
       @outgoing_watchdog_acknowledged = false
       @sxl_interfaces = {}
-
-      @acknowledgements = {}
-      @acknowledgement_condition = Async::Notification.new
     end
 
     # revive after a reconnect
@@ -99,30 +97,41 @@ module RSMP
       setup options
     end
 
-    def setup(options)
-      @settings = options[:settings]
+    def attach_transport(options)
       @socket = options[:socket]
       @stream = options[:stream]
       @protocol = options[:protocol]
       @ip = options[:ip]
       @port = options[:port]
       @connection_info = options[:info]
+    end
+
+    def setup(options)
+      @settings = options[:settings]
+      attach_transport(options)
       @sxls = []
       @accepted_sxls = []
       @rejected_sxls = []
       @use_alarms = true
       @site_settings = nil # can't pick until we know the site id
-      collect = options[:collect]
-      return unless collect
-
-      @collector = if collect.is_a?(Proc)
-                     collect.call(self)
-                   else
-                     RSMP::Collector.new self, collect
-                   end
-
-      @collector.start
+      configure_collector(options[:collect]) if options.key?(:collect)
     end
+
+    def configure_collector(options)
+      return if options == @collector_options
+
+      replacement = if options.is_a?(Proc)
+                      options.call(self)
+                    elsif options
+                      Collector.new(self, options)
+                    end
+      replacement&.start
+      @collector.cancel('Capture replaced') if @collector.is_a?(Collector) && @collector.active?
+      @collector&.stop
+      @collector = replacement
+      @collector_options = options
+    end
+    private :configure_collector
 
     def clock
       @node.clock

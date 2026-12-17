@@ -27,6 +27,7 @@ module RSMP
         end
 
         def handshake_complete
+          @handshake_timer&.cancel!
           self.state = :ready
         end
       end

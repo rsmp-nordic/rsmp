@@ -27,6 +27,26 @@ end
 describe RSMP::Task do
   let(:obj) { TaskTest.new }
 
+  it 'schedules ticks by elapsed time and skips missed intervals after an overrun' do
+    elapsed = 40.0
+    mock(Async::Clock).replace(:now) { elapsed }
+    delays = []
+    sleeper = Object.new
+    sleeper.define_singleton_method(:sleep) do |delay|
+      delays << delay
+      elapsed += delay
+    end
+    ticks = []
+    obj.each_tick(sleeper, 1.0) do |now|
+      ticks << now
+      break if ticks.size == 3
+
+      elapsed += ticks.one? ? 0.25 : 3.25
+    end
+    expect(ticks).to be == [40.0, 41.0, 45.25]
+    expect(delays).to be == [0.75, 1.0]
+  end
+
   with 'initialize' do
     it 'does not create task' do
       expect(obj.task).to be_nil

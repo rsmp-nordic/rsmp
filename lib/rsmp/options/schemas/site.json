@@ -3,6 +3,7 @@
   "$id": "site.json",
   "type": "object",
   "properties": {
+    "framing": { "$ref": "config_common.json#/$defs/framing" },
     "site_id": { "type": "string" },
     "type": { "type": "string" },
     "connection_role": { "enum": ["client", "server"] },

@@ -1,11 +1,14 @@
+require_relative '../support/listener_helper'
 require_relative '../support/async_helper'
 
 describe RSMP::Supervisor do
-  let(:collect_timeout) { 1 }
+  include ListenerHelper
+
+  let(:collect_timeout) { 5 }
 
   let(:supervisor_settings) do
     {
-      'port' => 13_111,
+      'port' => listener_port,
       'default' => {
         'sxls' => { 'tlc' => RSMP::Schema.latest_version(:tlc) }
       }
@@ -50,7 +53,7 @@ describe RSMP::Supervisor do
     let(:supervisor) do
       subject.new(
         supervisor_settings: supervisor_settings,
-        log_settings: log_settings
+        listen_endpoint: listener, log_settings: log_settings
       )
     end
 
@@ -69,7 +72,6 @@ describe RSMP::Supervisor do
       mock(SecureRandom).replace(:uuid) { uuids.next }
 
       endpoint = IO::Endpoint.tcp('127.0.0.1', supervisor.supervisor_settings['port'])
-      supervisor.ready_condition.wait
       socket = endpoint.connect
       stream = IO::Stream::Buffered.new(socket)
       RSMP::Protocol.new(stream)
@@ -375,7 +377,7 @@ describe RSMP::Supervisor do
         # verify log content
         got = supervisor.archive.by_level(%i[log info]).map { |item| item[:text] }
         expected = [
-          'Starting supervisor on port 13111',
+          "Starting supervisor on port #{listener_port}",
           'Site connected from ********',
           'Received Version message for site RN+SI0001',
           'Sent MessageAck for Version 8db0',

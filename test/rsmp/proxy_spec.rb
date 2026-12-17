@@ -1,3 +1,4 @@
+require 'timecop'
 require_relative '../support/proxy_helper'
 require_relative '../support/site_proxy_stub'
 
@@ -33,10 +34,91 @@ describe RSMP::Proxy do
   let(:options) { {} }
   let(:proxy) { subject.new options }
 
+  with 'acknowledgement tracking' do
+    [RSMP::MessageAck, RSMP::MessageNotAck].each do |type|
+      it "releases originals after #{type} leaves the log archive" do
+        site = build_site(core_version: '3.2.2')
+        peer = subject.new(node: site, archive: RSMP::Archive.new(1), log_settings: { 'active' => false })
+        originals = ObjectSpace::WeakMap.new
+        correlated = 20.times.all? do
+          original = RSMP::Watchdog.new
+          originals[original] = true
+          peer.expect_acknowledgement(original)
+          ack = type.new('oMId' => original.m_id)
+          peer.process_message(ack)
+          ack.original.equal?(original) && peer.find_original_for_message(ack).nil?
+        end
+        expect(correlated).to be == true
+        GC.start
+        expect(originals.keys.size).to be <= 2
+        expect(peer.archive.items.size).to be == 1
+      end
+    end
+  end
+
   with 'collect option' do
     let(:collect_timeout) { 0.01 }
     let(:node) do
       RSMP::Site.new(site_settings: { 'supervisors' => [] }, log_settings: { 'active' => false })
+    end
+
+    it 'keeps one queue and its unread messages when reviving a peer' do
+      queues = []
+      capture = proc { |peer| RSMP::Queue.new(peer).tap { |queue| queues << queue } }
+      options = { node: node, collect: capture }
+      peer = subject.new(options)
+      first, second = Array.new(2) { RSMP::Watchdog.new }
+      peer.begin_session
+      peer.distribute(first)
+      peer.disconnect!
+      peer.revive(options)
+      peer.begin_session
+      peer.distribute(second)
+
+      expect(queues).to be == [peer.collector]
+      expect(peer.receivers).to be == [peer.collector]
+      expect(peer.collector.messages).to be == [first, second]
+    end
+
+    it 'rearms the configured capture on reconnect without restarting unrelated collectors' do
+      peer = subject.new(node: node, collect: { num: 2 })
+      capture = peer.collector
+      peer.begin_session
+      unrelated = RSMP::Collector.new(peer, num: 1).start
+      peer.distribute(RSMP::Watchdog.new)
+      peer.disconnect!
+      expect(capture.wait.failure.code).to be == :cancelled
+      peer.begin_session
+      expect(peer.collector).to be == capture
+      expect(peer.receivers).to be == [capture]
+      expect(unrelated.active?).to be == false
+      messages = Array.new(2) { RSMP::Watchdog.new }
+      messages.each { |message| peer.distribute(message) }
+      expect(capture.wait!.map(&:m_id)).to be == messages.map(&:m_id)
+    end
+
+    it 'keeps the active collection and deadline when capture spans sessions' do
+      peer = subject.new(node: node, collect: { num: 2, timeout: 60, cancel: { disconnect: false } })
+      capture = peer.collector
+      deadline = capture.deadline
+      first, second = Array.new(2) { RSMP::Watchdog.new }
+      peer.begin_session
+      peer.distribute(first)
+      peer.disconnect!
+      peer.begin_session
+      peer.distribute(second)
+      expect(capture.deadline).to be == deadline
+      expect(capture.wait!.map(&:m_id)).to be == [first.m_id, second.m_id]
+    end
+
+    it 'removes disabled capture and resolves its pending collection' do
+      peer = subject.new(node: node, collect: { num: 2 })
+      capture = peer.collector
+      peer.revive(node: node, collect: false)
+      peer.begin_session
+      expect(capture.wait.failure.code).to be == :cancelled
+      expect(peer.collector).to be_nil
+      expect(peer.receivers).to be == []
     end
 
     it 'starts a collector using a filter options hash' do
@@ -233,15 +315,56 @@ describe RSMP::Proxy do
   end
 
   with 'timer termination' do
+    it 'publishes one missing-watchdog event per silent period and rearms on a new session' do
+      site = build_site(core_version: '3.2.2')
+      peer = build_supervisor_proxy(site, core_version: '3.2.2', latest_watchdog_received: Async::Clock.now)
+      events = []
+      receiver = Object.new
+      receiver.define_singleton_method(:receive_event) { |event| events << event }
+      site.add_event_receiver(receiver)
+      overdue = Async::Clock.now + peer.site_settings['timeouts']['watchdog'] + 1
+      3.times { peer.check_watchdog_timeout(overdue) }
+      expect(events.map(&:type)).to be == [:missing_watchdog]
+      expect(peer.ready?).to be == true
+
+      peer.process_watchdog(RSMP::Watchdog.new('wTs' => site.clock.to_s))
+      2.times { peer.check_watchdog_timeout(overdue + 1) }
+      expect(events.map(&:session_id)).to be == [0, 0]
+
+      peer.begin_session
+      configure_proxy(peer, core_version: '3.2.2', latest_watchdog_received: Async::Clock.now)
+      2.times { peer.check_watchdog_timeout(overdue + 2) }
+      expect(events.map(&:session_id)).to be == [0, 0, 1]
+      expect(peer.archive.items.count { |item| item[:text].include?('No Watchdog received') }).to be == 3
+    end
+
+    it 'keeps watchdog timing independent of the timestamps sent on the wire' do
+      site = build_site(core_version: '3.2.2', 'intervals' => { 'watchdog' => 1 })
+      peer = build_supervisor_proxy(site, core_version: '3.2.2')
+      started = Async::Clock.now
+      Timecop.freeze(Time.utc(2001)) do
+        peer.start_watchdog
+        peer.send_watchdog
+        peer.process_watchdog(RSMP::Watchdog.new('wTs' => site.clock.to_s))
+      end
+      Timecop.freeze(Time.utc(2099)) do
+        peer.watchdog_send_timer(started + 0.1)
+        expect(peer.check_watchdog_timeout(started + 0.1)).to be_nil
+        peer.watchdog_send_timer(Async::Clock.now + 3)
+      end
+      timestamps = messages(peer).select { |message| message['type'] == 'Watchdog' }.map { |message| message['wTs'] }
+      expect(timestamps).to be == %w[2001-01-01T00:00:00.000Z 2099-01-01T00:00:00.000Z]
+    end
+
     it 'returns a missing acknowledgement failure without closing from the timer task' do
-      message = Struct.new(:timestamp, :type, :m_id_short).new(0, 'Watchdog', '1234')
+      message = RSMP::Watchdog.new
       proxy.instance_variable_set(:@site_settings, { 'timeouts' => { 'acknowledgement' => 0.5 } })
-      proxy.instance_variable_set(:@awaiting_acknowledgement, 'id' => message)
+      proxy.expect_acknowledgement(message)
       proxy.define_singleton_method(:log) { |_message, **_options| nil }
       proxy.define_singleton_method(:distribute_event) { |_event| nil }
       proxy.define_singleton_method(:close) { |**| raise 'timer must not own connection teardown' }
 
-      result = proxy.check_ack_timeout(1)
+      result = proxy.check_ack_timeout(Async::Clock.now + 1)
 
       expect(result.failure?).to be == true
       expect(result.failure.code).to be == :missing_acknowledgement
@@ -339,14 +462,15 @@ describe RSMP::Proxy do
       %w[Request Response].each do |direction|
         it "rejects a #{direction} with a different SXL version" do
           connection = negotiating_proxy(direction, version)
+          sent = messages(connection)
           message = RSMP::Version.new(version_attributes.merge('SXL' => '1.2.1'))
 
           result = connection.process_packet(JSON.generate(message.attributes))
 
           expect(result.failure&.code).to be == :protocol_failure
           expect(connection.disconnected?).to be == true
-          expect(messages(connection).map { |item| item['type'] }).to be == ['MessageNotAck']
-          expect(messages(connection).last&.fetch('oMId')).to be == message.m_id
+          expect(sent.map { |item| item['type'] }).to be == ['MessageNotAck']
+          expect(sent.last&.fetch('oMId')).to be == message.m_id
         end
 
         it "validates a #{direction} using the selected legacy version and ignores newer fields" do
@@ -366,11 +490,12 @@ describe RSMP::Proxy do
             { 'siteId' => [{ 'sId' => 123 }] }, { 'SXL' => [] }, { 'SXL' => 'invalid' }
           ].each do |invalid|
             connection = negotiating_proxy(direction, version)
+            sent = messages(connection)
             message = RSMP::Version.new(version_attributes.merge(invalid))
             result = connection.process_packet(JSON.generate(message.attributes))
             expect(result.failure.code).to be == :protocol_failure
             expect(connection.disconnected?).to be == true
-            expect(messages(connection).last['type']).to be == 'MessageNotAck'
+            expect(sent.last['type']).to be == 'MessageNotAck'
           end
         end
 
@@ -1167,6 +1292,36 @@ describe RSMP::Proxy do
   end
 
   with 'acknowledgement tracking during writes' do
+    it 'measures ACK expiry from the start of transmission even if the wall clock changes' do
+      site = build_site(core_version: '3.2.2')
+      peer = build_supervisor_proxy(site, core_version: '3.2.2')
+      message = Timecop.freeze(Time.utc(2001)) { RSMP::Watchdog.new('wTs' => site.clock.to_s) }
+      before = Async::Clock.now
+      peer.send_message!(message)
+      after = Async::Clock.now
+      timeout = peer.site_settings['timeouts']['acknowledgement']
+
+      Timecop.freeze(Time.utc(2099)) do
+        expect(peer.check_ack_timeout(before + timeout).success?).to be == true
+      end
+      Timecop.freeze(Time.utc(1999)) do
+        failure = peer.check_ack_timeout(after + timeout + 1).failure
+        expect(failure.code).to be == :missing_acknowledgement
+        expect(failure.context[:message]).to be == message
+      end
+    end
+
+    it 'runs the first outgoing acknowledgement hook once per type and session' do
+      connection = build_supervisor_proxy(build_site(core_version: '3.2.2'), core_version: '3.2.2')
+      observed = []
+      connection.define_singleton_method(:acknowledged_first_outgoing) { |message| observed << [session_id, message.type] }
+      2.times do
+        connection.begin_session
+        2.times { connection.check_outgoing_acknowledged(RSMP::Watchdog.new) }
+      end
+      expect(observed).to be == [[1, 'Watchdog'], [2, 'Watchdog']]
+    end
+
     it 'recognizes a Watchdog ACK received before the write returns' do
       site = build_site(core_version: '3.3.0')
       connection = build_supervisor_proxy(site, core_version: '3.3.0')
@@ -1181,8 +1336,38 @@ describe RSMP::Proxy do
       connection.send_message!(watchdog)
 
       expect(acknowledgement.original).to be == watchdog
-      deadline = watchdog.timestamp + connection.site_settings['timeouts']['acknowledgement']
+      deadline = Async::Clock.now + connection.site_settings['timeouts']['acknowledgement']
       expect(connection.check_ack_timeout(deadline + 1).success?).to be == true
+    end
+  end
+
+  with 'malformed outbound items' do
+    { RSMP::StatusUpdate => 'sS', RSMP::CommandRequest => 'arg', RSMP::CommandResponse => 'rvs',
+      RSMP::AlarmIssue => 'rvs', RSMP::StatusRequest => 'sS' }.each do |klass, field|
+      it "reports invalid #{klass} item lists as local failures" do
+        peer = build_site_proxy(core_version: '3.3.0')
+        [42, ['bad'], [nil], {}].each do |items|
+          message = klass.new('cId' => 'C1', field => items)
+          result = peer.send_message(message)
+          expect(result.failure.code).to be == :invalid_outbound_message
+          expect(result.failure.context.fetch(:validation).invalid?).to be == true
+        end
+        expect(messages(peer)).to be == []
+      end
+    end
+
+    it 'can log a local validation failure with a non-string message ID' do
+      peer = build_site_proxy(core_version: '3.3.0')
+      peer.instance_variable_set(:@logger, RSMP::Logger.new('stream' => StringIO.new))
+      result = peer.send_message(RSMP::Watchdog.new('mId' => 42, 'wTs' => RSMP::Clock.to_s))
+      expect(result.failure.code).to be == :invalid_outbound_message
+    end
+
+    it 'rejects malformed command collection before installing its collector' do
+      peer = build_site_proxy(core_version: '3.3.0')
+      result = peer.send_command_and_collect([nil], component: 'C1', within: 1)
+      expect(result.failure.code).to be == :invalid_outbound_message
+      expect(messages(peer)).to be == []
     end
   end
 
@@ -1501,6 +1686,7 @@ describe RSMP::Proxy do
     it 'closes invalid Version responses and only rejects valid received message IDs' do
       [nil, 'invalid', RSMP::Message.make_m_id].each do |id|
         proxy = build_supervisor_proxy(site, core_version: core_version).tap(&:build_sxl_interfaces)
+        sent = messages(proxy)
         proxy.instance_variable_set(:@version_determined, false)
         proxy.instance_variable_set(:@session_closed, false)
         packet = version_response([]).attributes.merge('mId' => id, 'RSMP' => [])
@@ -1508,7 +1694,7 @@ describe RSMP::Proxy do
         expect(proxy.process_packet(JSON.generate(packet)).failure?).to be == true
         expect(proxy.disconnected?).to be == true
         expected = id && id != 'invalid' ? ['MessageNotAck'] : []
-        expect(messages(proxy).map { |message| message['type'] }).to be == expected
+        expect(sent.map { |message| message['type'] }).to be == expected
       end
     end
 
