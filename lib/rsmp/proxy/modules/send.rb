@@ -40,8 +40,8 @@ module RSMP
         end
 
         def core_3_3_send_failure(message)
-          return unless core_3_3_0_or_newer?
           return 'Alarm exchange is disabled' if message.is_a?(Alarm) && !use_alarms?
+          return unless core_3_3_0_or_newer?
 
           'Communication establishment is incomplete' if !ready? && application_message?(message)
         end

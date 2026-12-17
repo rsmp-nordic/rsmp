@@ -27,7 +27,9 @@ module RSMP
           readiness = validate_ready 'request status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id ||= RSMP::Message.make_m_id
 
           list = RSMP::StatusList.new(status_list)
@@ -54,7 +56,9 @@ module RSMP
           readiness = validate_ready 'request status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id ||= RSMP::Message.make_m_id
 
           list = RSMP::StatusList.new(status_list)
@@ -79,8 +83,8 @@ module RSMP
         end
 
         def process_status_response(message)
-          component = find_component message.attribute('cId')
-          component.store_status message
+          component = component_for_response(message, 'sS', 'q' => 'undefined', 's' => nil)
+          component&.store_status(message)
           log "Received #{message.type}", message: message, level: :log
           acknowledge message
         end
@@ -97,7 +101,9 @@ module RSMP
           readiness = validate_ready 'subscribe to status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           message = status_subscribe_request(StatusList.new(status_list), component, m_id)
           send_message(message, validate: validate).map(&:message)
         end
@@ -111,7 +117,9 @@ module RSMP
           readiness = validate_ready 'subscribe to status'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           list = StatusList.new(status_list)
           message = status_subscribe_request(list, component, m_id)
           collector = StatusCollector.new(self, list.to_a, timeout: within, m_id: message.m_id,
@@ -132,7 +140,8 @@ module RSMP
         end
 
         def unsubscribe_to_status(status_list, component: nil, validate: nil)
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
 
           # Local subscription state must be cleaned up even when the peer has
           # already disconnected. In that case there is nothing left to send.
@@ -167,6 +176,8 @@ module RSMP
 
         def pending_status_change(message)
           wire = JSON.parse(message.json)
+          return if @component_list_received && !components.key?(wire['cId'])
+
           items = wire['sS']
           return unless valid_subscription_items?(items)
 
@@ -227,7 +238,9 @@ module RSMP
 
         # unsubscribes to all statuses (with all attributes) defined in the used SXL
         def unsubscribe_from_all(component: nil)
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           catalogue = accepted_sxls.each_with_object({}) do |sxl, memo|
             version = RSMP::Schema.sanitize_version(sxl['version'].to_s)
             memo.merge! RSMP::Schema.status_catalogue(sxl['name'], version)

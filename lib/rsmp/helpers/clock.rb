@@ -32,7 +32,7 @@ module RSMP
     end
 
     def self.to_s(time = nil)
-      (time || now).strftime('%FT%T.%3NZ')
+      (time || now).getutc.strftime('%FT%T.%3NZ')
     end
 
     def self.parse(str)

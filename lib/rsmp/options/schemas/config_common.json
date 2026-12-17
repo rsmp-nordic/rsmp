@@ -22,13 +22,16 @@
       ]
     },
     "endpoint": {
+      "$ref": "#/$defs/endpoint_address",
+      "unevaluatedProperties": false
+    },
+    "endpoint_address": {
       "type": "object",
       "properties": {
         "ip": { "type": "string" },
         "port": { "type": ["integer", "string"] }
       },
-      "required": ["ip", "port"],
-      "additionalProperties": false
+      "required": ["ip", "port"]
     },
     "positive_seconds": { "type": "number", "exclusiveMinimum": 0 },
     "optional_seconds": { "oneOf": [{ "$ref": "#/$defs/positive_seconds" }, { "const": false }] },

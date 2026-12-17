@@ -12,12 +12,7 @@ module RSMP
     # Rejection and invalid-message failures are handled independently of it.
     def initialize(distributor, options = {})
       initialize_receiver distributor, filter: options[:filter]
-      @options = {
-        cancel: {
-          invalid_message: true,
-          disconnect: true
-        }
-      }.deep_merge(options)
+      @options = Config.merge({ cancel: { invalid_message: true, disconnect: true } }, options)
       @timeout = options[:timeout]
       @num = options[:num]
       @predicate = options[:predicate]

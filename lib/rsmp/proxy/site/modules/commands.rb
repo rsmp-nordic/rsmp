@@ -8,7 +8,9 @@ module RSMP
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           m_id = RSMP::Message.make_m_id
           message = RSMP::CommandRequest.new({
                                                'cId' => component,
@@ -28,7 +30,9 @@ module RSMP
           readiness = validate_ready 'send command'
           return readiness if readiness.failure?
 
-          component ||= main.c_id
+          component ||= main&.c_id
+          return missing_component_result unless component
+
           message = CommandRequest.new('cId' => component, 'arg' => command_list)
           apply_nts_message_attributes message
           unless command_list.is_a?(Array) && command_list.all?(Hash)
@@ -70,6 +74,7 @@ module RSMP
         def process_command_response(message)
           return reject_multiple_command_codes(message) if core_3_3_0_or_newer? && multiple_command_codes?(message)
 
+          component_for_response(message, 'rvs', 'age' => 'undefined', 'v' => nil) if @component_list_received
           log "Received #{message.type}", message: message, level: :log
           acknowledge message
         end

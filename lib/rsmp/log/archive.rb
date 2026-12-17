@@ -1,6 +1,6 @@
 module RSMP
   # Archive of log items, which can be messages or info items.
-  # All items are timestamped, and stored chronologically.
+  # All items are timestamped, and stored in insertion order.
   class Archive
     attr_reader :items
 
@@ -23,7 +23,7 @@ module RSMP
       raise ArgumentError unless item.is_a? Hash
 
       cleaned = item.slice(:author, :level, :ip, :port, :site_id, :component, :text, :message, :exception)
-      cleaned[:timestamp] = Clock.now
+      cleaned[:timestamp] = item[:timestamp] || Clock.now
       if item[:message]
         cleaned[:direction] = item[:message].direction
         cleaned[:component] = item[:message].attributes['cId']
@@ -45,7 +45,7 @@ module RSMP
     end
 
     def strings
-      items.map { |item| item[:str] }
+      items.map { |item| item[:text] }
     end
 
     def add(item)
@@ -59,11 +59,9 @@ module RSMP
     private
 
     def find(options, &)
-      # search backwards from newest to older, stopping once messages
-      # are older that options[:earliest]
       out = []
       @items.reverse_each do |item|
-        break if too_old?(item, options[:earliest])
+        next if too_old?(item, options[:earliest])
         next unless matches_filters?(item, options, &)
 
         out.unshift item

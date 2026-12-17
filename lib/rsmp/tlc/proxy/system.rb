@@ -10,7 +10,7 @@ module RSMP
           readiness = validate_ready 'set security code'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           command_list = [{
             'cCI' => 'M0103',
@@ -40,7 +40,7 @@ module RSMP
           readiness = validate_ready 'set clock'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           send_command_and_collect(clock_command_list(clock), within: within)
         end

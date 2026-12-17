@@ -9,7 +9,7 @@ module RSMP
           readiness = validate_ready 'set dynamic bands'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -37,7 +37,7 @@ module RSMP
           readiness = validate_ready 'set dynamic bands timeout'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -60,7 +60,7 @@ module RSMP
           readiness = validate_ready 'set offset'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -88,7 +88,7 @@ module RSMP
           readiness = validate_ready 'set timeplan'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -117,7 +117,7 @@ module RSMP
           readiness = validate_ready 'set week table'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -140,7 +140,7 @@ module RSMP
           readiness = validate_ready 'set day table'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -163,7 +163,7 @@ module RSMP
           readiness = validate_ready 'set cycle time'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 

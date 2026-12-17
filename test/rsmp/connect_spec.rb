@@ -12,6 +12,7 @@ describe 'Connecting' do
       port: listener_port,
       site_id: 'RN+SI0001',
       site_settings: {
+        'components' => { 'main' => { 'C1' => {} } },
         'site_id' => 'RN+SI0001',
         'intervals' => { 'reconnect' => 0.02 },
         'supervisors' => [
@@ -144,6 +145,7 @@ describe 'Connecting' do
   end
 
   def start_reconnecting_site
+    config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.2.1' }
     config[:site_settings]['core_version'] = '3.2.2'
     config[:site_settings]['intervals'] = { 'reconnect' => 0.01 }
     supervisor.start
@@ -151,7 +153,8 @@ describe 'Connecting' do
   end
 
   it 'completes the mandatory handshake with periodic watchdogs and retries disabled' do
-    settings = { 'core_version' => '3.2.2', 'intervals' => { 'watchdog' => false, 'reconnect' => false } }
+    settings = { 'core_version' => '3.2.2', 'sxls' => { 'tlc' => '1.2.1' },
+                 'intervals' => { 'watchdog' => false, 'reconnect' => false } }
     config[:site_settings].merge!(settings)
     config[:supervisor_settings]['default'].merge!(settings)
     supervisor.start
@@ -363,9 +366,9 @@ describe 'Connecting' do
   %w[3.1.2 3.1.3 3.1.4 3.1.5 3.2.0 3.2.1 3.2.2].each do |version|
     it "preserves the legacy handshake for Core #{version}" do
       config[:site_settings]['core_version'] = version
-      config[:site_settings]['sxls'] = { 'tlc' => '1.2.1' }
+      config[:site_settings]['sxls'] = { 'tlc' => '1.0.15' }
       config[:supervisor_settings]['default']['core_version'] = version
-      config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.2.1' }
+      config[:supervisor_settings]['default']['sxls'] = { 'tlc' => '1.0.15' }
       with_async_context(context: lambda {
         supervisor.start
         site.start
@@ -401,6 +404,31 @@ describe 'Connecting' do
     expect(supervisor.proxies.size).to be == 1
     expect(supervisor.proxies.first).to be_a(RSMP::SiteProxy)
     expect(supervisor.proxies.first.site_id).to be == config[:site_id]
+  end
+
+  it 'connects two identified reverse supervisors from the same IP independently' do
+    ip = '127.0.0.1'
+    config[:site_settings].merge!('connection_role' => 'server', 'ip' => ip, 'port' => config[:port], 'core_version' => '3.3.0')
+    keys = %w[west east].each
+    site.define_singleton_method(:supervisor_peer_key) { |_socket| keys.next }
+    site.start
+    supervisors = []
+    %w[west east].each do |key|
+      endpoint = { 'ip' => ip, 'port' => config[:port] }
+      settings = { 'connection_role' => 'client', 'site_id' => "CONTROL-#{key}",
+                   'sites' => { config[:site_id] => { 'supervisors' => [endpoint] } } }
+      node = RSMP::Supervisor.new(supervisor_settings: settings, log_settings: config[:log_settings])
+      supervisors << node
+      node.start
+      peer = site.wait_for_supervisor!(ip, peer_key: key, timeout: config[:timeout])
+      peer.wait_for_state!(:ready, timeout: config[:timeout])
+      expect(peer.supervisor_id).to be == "CONTROL-#{key}"
+      expect(site.find_supervisor(ip, port: peer.port)).to be == peer
+    end
+    expect(site.proxies.map(&:peer_key)).to be == %w[west east]
+  ensure
+    supervisors&.each(&:stop)
+    site.stop
   end
 
   it 'replays outage events to the same supervisor after reverse-role reconnects' do

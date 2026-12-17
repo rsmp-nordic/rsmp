@@ -38,7 +38,7 @@ describe 'Handshake deadlines' do
     proxy = RSMP::SiteProxy.new(
       supervisor: supervisor, ip: '127.0.0.1', port: 12_345, socket: local, stream: stream,
       protocol: RSMP::Protocol.new(stream), site_id: 'TLC001', info: { accepted_at: Async::Clock.now - 10 },
-      site_settings: supervisor.supervisor_settings['default'].deep_merge('timeouts' => { 'ready' => 5 })
+      site_settings: RSMP::Config.merge(supervisor.supervisor_settings['default'], 'timeouts' => { 'ready' => 5 })
     )
     proxy.setup_site_settings
     proxy.start

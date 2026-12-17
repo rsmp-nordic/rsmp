@@ -9,7 +9,7 @@ module RSMP
           readiness = validate_ready 'set functional position'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           command_list = functional_position_command_list(status, timeout_minutes)
           confirm_status = functional_position_confirm_status(status)
@@ -25,7 +25,7 @@ module RSMP
           readiness = validate_ready 'set emergency route'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -58,7 +58,7 @@ module RSMP
           readiness = validate_ready 'set fixed time'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -87,7 +87,7 @@ module RSMP
           readiness = validate_ready 'set traffic situation'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
@@ -121,7 +121,7 @@ module RSMP
           readiness = validate_ready 'unset traffic situation'
           return readiness if readiness.failure?
 
-          raise 'TLC main component not found' unless main
+          return proxy.missing_component_result unless main
 
           security_code = security_code_for(2)
 
