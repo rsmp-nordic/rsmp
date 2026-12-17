@@ -126,7 +126,7 @@ describe 'SXL testing hints' do
   end
 
   it 'clears buffered messages and subscriptions when changing SXL version' do
-    proxy.instance_variable_set(:@message_buffer, [:old_message])
+    proxy.enqueue_buffered_message(RSMP::AggregatedStatus.new)
     proxy.instance_variable_set(:@status_subscriptions, { 'C1' => {} })
     reject(proxy, 'hint: 1.0.15')
     expect(proxy.message_buffer).to be == []
@@ -134,11 +134,12 @@ describe 'SXL testing hints' do
   end
 
   it 'preserves buffered messages when a rejection does not change SXL version' do
+    message = RSMP::AggregatedStatus.new
+    proxy.enqueue_buffered_message(message)
     ['No hint', 'hint: 1.2.1', 'hint: 9.0.0'].each do |reason|
       reconnect(proxy)
-      proxy.instance_variable_set(:@message_buffer, [:retained_message])
       reject(proxy, reason)
-      expect(proxy.message_buffer).to be == [:retained_message]
+      expect(proxy.message_buffer.map(&:m_id)).to be == [message.m_id]
     end
   end
 

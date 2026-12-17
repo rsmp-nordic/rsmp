@@ -29,6 +29,7 @@ module RSMP
 
       def default_message_buffer
         {
+          'persistent' => false,
           'max_messages' => 10_000,
           'statuses' => true
         }

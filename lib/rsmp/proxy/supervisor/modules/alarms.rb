@@ -3,7 +3,7 @@ module RSMP
     module Modules
       # Alarm handling
       module Alarms
-        def send_active_alarms
+        def send_active_alarms(buffer: true)
           @site.components.each_pair do |_c_id, component|
             component.alarms.each_pair do |_alarm_code, alarm_state|
               next unless alarm_state.active || core_3_3_0_or_newer?
@@ -11,8 +11,8 @@ module RSMP
               alarm = AlarmIssue.new(alarm_state.to_hash.merge('aSp' => 'Issue'))
               next if core_3_3_0_or_newer? && !sxl_message_allowed?(alarm)
 
-              send_generated_message alarm
-              @initial_alarm_events << alarm_event_key(alarm) if core_3_3_0_or_newer? && @initial_alarm_events
+              delivery = send_generated_message(alarm, buffer: buffer)
+              @initial_alarm_events << alarm_event_key(alarm) if @initial_alarm_events && delivery.success?
             end
           end
         end

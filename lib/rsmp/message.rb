@@ -119,6 +119,16 @@ module RSMP
       Message.shorten_m_id @attributes['mId']
     end
 
+    # All Core versions use fixed-width UTC timestamps that sort chronologically.
+    def wire_timestamp(key)
+      value = attribute(key)
+      unless value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\z/)
+        raise InvalidMessage, "Invalid timestamp in #{key}"
+      end
+
+      -value
+    end
+
     def attribute(key)
       unless @attributes.key? key # NOTE: that this is not the same as @attributes[key] when
         maybe = @attributes.find { |k, _v| k.downcase == key.downcase }
@@ -282,6 +292,14 @@ module RSMP
   # AggregatedStatus message type.
   class AggregatedStatus < Message
     DEFAULT_ATTRIBUTES = Message::DEFAULT_ATTRIBUTES.merge('type' => 'AggregatedStatus').freeze
+
+    def status_bits(legacy_strings: false)
+      bits = attribute('se')
+      raise InvalidMessage, 'se must contain eight status bits' unless bits.is_a?(Array) && bits.size == 8
+
+      values = legacy_strings ? { 'true' => true, 'false' => false } : { true => true, false => false }
+      bits.map { |bit| values.fetch(bit) { raise InvalidMessage, "Invalid status bit #{bit.inspect}" } }
+    end
   end
 
   # AggregatedStatusRequest message type.
