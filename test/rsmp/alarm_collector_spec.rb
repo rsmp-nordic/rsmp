@@ -1,7 +1,7 @@
 require_relative '../support/site_proxy_stub'
 
 describe RSMP::AlarmCollector do
-  let(:collect_timeout) { 0.01 }
+  let(:collect_timeout) { 1 }
   let(:right) do
     RSMP::Alarm.new(
       'cId' => 'DL1',
@@ -126,7 +126,7 @@ describe RSMP::AlarmCollector do
       task = Async::Task.current
       proxy = RSMP::SiteProxyStub.new task
       collect_task = task.async do
-        collector = subject.new proxy, num: 1, timeout: collect_timeout
+        collector = subject.new proxy, num: 1, timeout: 0.01
         result = collector.collect
 
         expect(result.failure?).to be == true

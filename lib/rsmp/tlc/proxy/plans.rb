@@ -109,9 +109,7 @@ module RSMP
             'v' => command_value('M0002', 'timeplan', plan_nr)
           }]
           confirm_status = [{ 'sCI' => 'S0014', 'n' => 'status', 's' => integer_value(plan_nr) }]
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            wait_for_status("timeplan #{plan_nr}", confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, "timeplan #{plan_nr}", confirm_status, within: within)
         end
 
         # M0016 - Set week table (mapping week days to traffic situations).

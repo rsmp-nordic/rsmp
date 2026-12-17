@@ -5,6 +5,9 @@ module RSMP
   class Queue
     include Receiver
 
+    class WaitTimeout < Async::TimeoutError; end
+    private_constant :WaitTimeout
+
     attr_reader :messages
 
     # Allow queues to be started by a proxy's collect factory, like collectors.
@@ -22,21 +25,23 @@ module RSMP
     end
 
     def wait_for_message(timeout: nil)
-      if @messages.empty?
-        if timeout
-          Async::Task.current.with_timeout(timeout) { @condition.wait }
-        else
-          @condition.wait
-        end
-      end
-      Result.success(@messages.shift)
+      return Result.success(@messages.shift) unless @messages.empty?
+
+      started = Async::Clock.now
+      message = if timeout
+                  Async::Task.current.with_timeout(timeout, WaitTimeout) { next_message }
+                else
+                  next_message
+                end
+      Result.success(message)
     rescue Async::TimeoutError => e
-      Result.failure(
-        :timeout,
-        message: "No message was received within #{timeout}s",
-        source: :timeout,
-        cause: e
-      )
+      reason = if e.is_a?(WaitTimeout)
+                 "No message was received within #{timeout}s"
+               else
+                 elapsed = (Async::Clock.now - started).round(3)
+                 "Caller timed out after waiting #{elapsed}s for a message"
+               end
+      Result.failure(:timeout, message: reason, source: :timeout, cause: e)
     end
 
     def wait_for_message!(...)
@@ -46,6 +51,13 @@ module RSMP
     def handle_message(message)
       @messages << message
       @condition.signal
+    end
+
+    private
+
+    def next_message
+      @condition.wait while @messages.empty?
+      @messages.shift
     end
   end
 end

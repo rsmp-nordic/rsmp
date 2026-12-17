@@ -124,6 +124,18 @@ module RSMP
 
         private
 
+        def send_command_and_confirm(command_list, description, statuses, within:)
+          deadline = Async::Deadline.start(within)
+          send_command_and_collect(command_list, within: within).and_then do |exchange|
+            next Result.success(exchange) if statuses.empty?
+            if deadline&.expired?
+              next Result.failure(:timeout, source: :timeout, message: "Deadline expired confirming #{description}")
+            end
+
+            wait_for_status(description, statuses, timeout: deadline&.remaining).map { exchange }
+          end
+        end
+
         def extract_band_value(collector, plan, band)
           status_items(collector.messages.first.attributes['sS'].first['s']).each do |item|
             some_plan, some_band, value = item.split('-')

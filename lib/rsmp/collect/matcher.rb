@@ -35,6 +35,28 @@ module RSMP
       @got = nil
     end
 
-    def match(item); end
+    def match_code(_item); end
+
+    def match(item)
+      return unless match_code(item)
+
+      match_value?(item)
+    end
+
+    def regex_match?(got, want)
+      return got =~ want if got.is_a?(String)
+      return got.any? { |item| item.is_a?(String) && item =~ want } if got.is_a?(Array)
+
+      false
+    end
+
+    private
+
+    def matches_field?(item, key)
+      return true unless @want.key?(key)
+
+      expected = @want[key]
+      expected.is_a?(Regexp) ? !!regex_match?(item[key], expected) : item[key] == expected
+    end
   end
 end

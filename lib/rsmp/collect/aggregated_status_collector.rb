@@ -3,7 +3,7 @@ module RSMP
   class AggregatedStatusCollector < Collector
     def initialize(proxy, options = {})
       super(proxy, options.merge(
-        filter: RSMP::Filter.new(ingoing: true, outgoing: false, type: 'AggregatedStatus'),
+        filter: RSMP::Filter.new(outgoing: false, type: 'AggregatedStatus', component: options[:component]),
         title: 'aggregated status'
       ))
     end

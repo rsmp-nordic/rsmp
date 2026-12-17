@@ -194,6 +194,23 @@ describe RSMP::TLC::SupervisorInterface do
       end
     end
 
+    it 'shares the timeplan command deadline with the confirmation wait' do
+      setup_proxy
+      connection_proxy.instance_variable_set(:@state, :ready)
+      connection_proxy.instance_variable_set(:@site_settings, { 'security_codes' => { 2 => '0000' } })
+      proxy.define_singleton_method(:send_command_and_collect) do |_, within:|
+        sleep within / 2
+        RSMP::Result.success(:exchange)
+      end
+      proxy.define_singleton_method(:wait_for_status) do |_, _, timeout:|
+        RSMP::Result.failure(:timeout, context: { confirmation_timeout: timeout })
+      end
+
+      result = proxy.set_timeplan(3, within: 0.1)
+      expect(result.failure.code).to be == :timeout
+      expect(result.failure.context.fetch(:confirmation_timeout)).to be < 0.075
+    end
+
     it 'validates proxy is ready before wait_for_status' do
       setup_proxy
       result = proxy.wait_for_status('test status', [{ 'sCI' => 'S0014', 'n' => 'status', 's' => '1' }])

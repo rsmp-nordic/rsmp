@@ -51,6 +51,29 @@ describe RSMP::Queue do
       wait_task.wait
     end
 
+    it 'delivers one message to one waiting consumer and times out the other' do
+      queue = subject.new nil
+      consumers = Array.new(2) { Async { queue.wait_for_message(timeout: collect_timeout) } }
+      message = RSMP::Watchdog.new
+      queue.receive message
+
+      results = consumers.map(&:wait)
+      expect(results.select(&:success?).map(&:value)).to be == [message]
+      expect(results.select(&:failure?).map { |result| result.failure.code }).to be == [:timeout]
+    end
+
+    it 'keeps remaining consumers waiting for the next arrival without a queue timeout' do
+      queue = subject.new nil
+      consumers = Array.new(2) { Async { queue.wait_for_message! } }
+      first = RSMP::Watchdog.new
+      second = RSMP::StatusUpdate.new
+      queue.receive first
+      Async::Task.current.yield
+      queue.receive second
+
+      expect(consumers.to_set(&:wait)).to be == Set[first, second]
+    end
+
     it 'respects filter' do
       queue = subject.new nil, filter: RSMP::Filter.new(type: 'StatusUpdate')
       queue.receive RSMP::Watchdog.new
@@ -64,6 +87,7 @@ describe RSMP::Queue do
       result = queue.wait_for_message(timeout: collect_timeout)
       expect(result.failure?).to be == true
       expect(result.failure.code).to be == :timeout
+      expect(result.failure.message).to be == "No message was received within #{collect_timeout}s"
       expect { queue.wait_for_message!(timeout: collect_timeout) }.to raise_exception(RSMP::OperationError)
     end
 
@@ -73,6 +97,7 @@ describe RSMP::Queue do
       expect(result.failure?).to be == true
       expect(result.failure.code).to be == :timeout
       expect(result.failure.cause).to be_a(Async::TimeoutError)
+      expect(result.failure.message).to be =~ /\ACaller timed out after waiting \d+\.\d+s for a message\z/
 
       begin
         Async::Task.current.with_timeout(collect_timeout) { queue.wait_for_message! }
@@ -81,6 +106,14 @@ describe RSMP::Queue do
       end
       expect(failure.code).to be == :timeout
       expect(failure.cause).to be_a(Async::TimeoutError)
+      expect(failure.message).to be =~ /\ACaller timed out after waiting \d+\.\d+s for a message\z/
+    end
+
+    it 'reports the actual wait when the caller times out before the queue' do
+      queue = subject.new nil
+      result = Async::Task.current.with_timeout(collect_timeout) { queue.wait_for_message(timeout: 60) }
+
+      expect(result.failure.message).to be =~ /\ACaller timed out after waiting \d+\.\d+s for a message\z/
     end
   end
 end
