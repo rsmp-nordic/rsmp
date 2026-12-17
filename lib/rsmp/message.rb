@@ -15,6 +15,21 @@ module RSMP
       SecureRandom.uuid
     end
 
+    def self.valid_m_id?(id)
+      id.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(id)
+    end
+
+    def self.acknowledge_before_version?(attributes, configured_version)
+      return false unless attributes.is_a?(Hash) && valid_m_id?(attributes['mId'])
+      return true if attributes['type'] == 'Version'
+
+      legacy = Schema.normalize_core_version(configured_version)
+      return false unless legacy && Gem::Version.new(legacy) < Gem::Version.new('3.1.4')
+
+      type = attributes['type']
+      attributes['mType'] == 'rSMsg' && type.is_a?(String) && !%w[MessageAck MessageNotAck].include?(type)
+    end
+
     def self.parse_attributes(json)
       raise ArgumentError unless json
 
@@ -95,7 +110,7 @@ module RSMP
     end
 
     def self.shorten_m_id(m_id, length = 4)
-      return nil unless m_id
+      return unless m_id.is_a?(String)
 
       m_id[0..(length - 1)]
     end
@@ -183,11 +198,14 @@ module RSMP
     end
 
     def validate_id?
-      !(@attributes['mId'] =~ /[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}/i).nil?
+      Message.valid_m_id?(@attributes['mId'])
     end
 
-    def valid?
-      true
+    # Without a schema selection, check the envelope against the latest Core.
+    def valid?(schemas = nil)
+      return validate(schemas).valid? if schemas
+
+      Schema.validate_core(attributes, { core: Schema.latest_core_version }, {}).empty?
     end
 
     def generate_json
@@ -349,7 +367,7 @@ module RSMP
     end
 
     def validate_id?
-      true
+      Message.valid_m_id?(@attributes['oMId'])
     end
   end
 

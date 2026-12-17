@@ -45,7 +45,7 @@ The task archives `schema/` from configured version branches in those repos, so 
 ## Editing Guidance
 
 - Follow existing Ruby, `sus`, Thor CLI, and Async patterns.
-- Tests may start local sites and supervisors; they use port `13111` to avoid the default RSMP port `12111`.
+- Tests may start local sites and supervisors; use a bound loopback listener with an OS-assigned port for each socket test.
 - CLI tests call the Thor class directly rather than spawning a separate process.
 - Keep schema converter changes aligned with `RSMP::Schema` loading and validation behavior.
 - If vendored schemas change, run the relevant schema and CLI tests.

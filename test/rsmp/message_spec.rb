@@ -488,11 +488,20 @@ describe RSMP::Message do
       expect(message.validate_type?).to be == false
     end
 
+    it 'validates the Core envelope and accepts an explicit schema selection' do
+      expect(RSMP::Watchdog.new.valid?).to be == false
+      watchdog = RSMP::Watchdog.new('wTs' => RSMP::Clock.to_s)
+      expect(watchdog.valid?).to be == true
+      expect(watchdog.valid?(core: '3.1.2')).to be == true
+      expect(RSMP::MessageAck.build_from(watchdog).validate_id?).to be == true
+      expect(RSMP::MessageAck.new('oMId' => 'bad').validate_id?).to be == false
+    end
+
     it 'validates message id format' do
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',
                          'mId' => 'c014bd2d-5671-4a19-b37e-50deef301b82').validate_id?).to be == true
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',
-                         'mId' => '0c014bd2d-5671-4a19-b37e-50deef301b82').validate_id?).to be == true
+                         'mId' => '0c014bd2d-5671-4a19-b37e-50deef301b82').validate_id?).to be == false
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',
                          'mId' => '.014bd2d-5671-4a19-b37e').validate_id?).to be == false
       expect(subject.new('mType' => 'rSMsg', 'type' => 'Version',

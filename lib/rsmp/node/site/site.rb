@@ -54,6 +54,7 @@ module RSMP
       settings = denormalize_sxls(settings)
       @site_options = options_class.new(settings)
       @site_settings = @site_options.to_h
+      @framing_options = @site_settings.fetch('framing', {}).transform_keys(&:to_sym)
 
       check_sxls
       check_core_versions
@@ -122,6 +123,8 @@ module RSMP
       if server_role?
         listen_for_supervisors(parent: barrier)
       else
+        build_proxies if @proxies.empty?
+        @proxies_condition.signal
         @proxies.each { |proxy| proxy.start(parent: barrier) }
       end
       barrier.wait do |finished|
@@ -183,14 +186,7 @@ module RSMP
     end
 
     def run_status_timer(task, interval)
-      next_time = Time.now.to_f
-      loop do
-        now = Clock.now
-        tick_status_subscriptions now
-        next_time += interval
-        duration = [next_time - Time.now.to_f, 0].max
-        task.sleep duration
-      end
+      each_tick(task, interval) { |now| tick_status_subscriptions(now) }
     end
 
     def tick_status_subscriptions(now)
@@ -234,10 +230,9 @@ module RSMP
     end
 
     def find_supervisor(ip)
-      @proxies.each do |supervisor|
-        return supervisor if ip == :any || supervisor.ip == ip
+      @proxies.find do |supervisor|
+        (ip == :any || supervisor.ip == ip) && (!server_role? || supervisor.connected?)
       end
-      nil
     end
 
     def build_component(id:, type:, settings:)

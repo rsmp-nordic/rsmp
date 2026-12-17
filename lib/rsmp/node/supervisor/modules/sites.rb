@@ -8,17 +8,11 @@ module RSMP
         end
 
         def find_site_from_ip_port(ip, port)
-          @proxies.each do |site|
-            return site if site.ip == ip && site.port == port
-          end
-          nil
+          @proxies.find { |site| site.connected? && site.ip == ip && site.port == port }
         end
 
         def find_site(site_id)
-          @proxies.each do |site|
-            return site if site_id == :any || site.site_id == site_id
-          end
-          nil
+          @proxies.find { |site| site.connected? && (site_id == :any || site.site_id == site_id) }
         end
 
         def wait_for_site(site_id, timeout:)
@@ -43,7 +37,9 @@ module RSMP
         end
 
         def wait_for_site_disconnect(site_id, timeout:)
-          wait_for_condition(@site_id_condition, timeout: timeout) { true unless find_site site_id }
+          return Result.success(true) unless site_connected?(site_id)
+
+          wait_for_condition(@site_id_condition, timeout: timeout) { !site_connected?(site_id) }
         end
 
         def wait_for_site_disconnect!(site_id, timeout:)

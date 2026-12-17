@@ -1,11 +1,29 @@
+require 'timeout'
+
 module RSMP
   # Simple protocol wrapper for reading/writing RSMP framed messages.
   class Protocol
+    class FrameError < ConnectionError; end
+    class FrameTimeout < FrameError; end
+
+    DEFAULT_MAX_PAYLOAD_BYTES = 16 * 1024 * 1024
+    DEFAULT_FRAME_TIMEOUT = 30
+
     # The observer's #observe method receives direction, message type (nil if unidentifiable),
     # JSON payload bytes and framed bytes once per read or successful write.
-    def initialize(stream, traffic_observer: nil)
+    def initialize(stream, traffic_observer: nil, max_payload_bytes: DEFAULT_MAX_PAYLOAD_BYTES,
+                   frame_timeout: DEFAULT_FRAME_TIMEOUT)
+      unless max_payload_bytes.is_a?(Integer) && max_payload_bytes.positive?
+        raise ArgumentError, 'max_payload_bytes must be a positive integer'
+      end
+      unless frame_timeout.is_a?(Numeric) && frame_timeout.finite? && frame_timeout.positive?
+        raise ArgumentError, 'frame_timeout must be positive and finite'
+      end
+
       @traffic_observer = traffic_observer
       @stream = stream
+      @max_payload_bytes = max_payload_bytes
+      @frame_timeout = frame_timeout
       @peeked = nil
     end
 
@@ -35,12 +53,28 @@ module RSMP
     protected
 
     def read
-      line = @stream.gets(RSMP::Proxy::WRAPPING_DELIMITER)
-      return nil unless line
+      delimiter = RSMP::Proxy::WRAPPING_DELIMITER
+      frame = read_first_byte
+      return unless frame
 
-      payload = line.chomp(RSMP::Proxy::WRAPPING_DELIMITER)
-      observe(:received, payload, line)
+      unless frame == delimiter
+        tail = Timeout.timeout(@frame_timeout, FrameTimeout, 'Timed out reading RSMP frame') do
+          @stream.gets(delimiter, @max_payload_bytes)
+        end
+        frame << tail.b if tail
+      end
+      payload = frame.delete_suffix(delimiter).force_encoding(Encoding::UTF_8)
+      raise FrameError, "RSMP payload exceeds #{@max_payload_bytes} bytes" if payload.bytesize > @max_payload_bytes
+      raise FrameError, 'Connection closed before the RSMP frame delimiter' unless frame.end_with?(delimiter)
+
+      observe(:received, payload, frame)
       payload
+    end
+
+    def read_first_byte
+      @stream.readpartial(1).b
+    rescue EOFError
+      nil
     end
 
     def observe(direction, payload, frame)

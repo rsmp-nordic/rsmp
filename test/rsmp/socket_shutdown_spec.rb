@@ -1,9 +1,31 @@
+require_relative '../support/listener_helper'
 describe RSMP::Supervisor do
+  include ListenerHelper
+
+  it 'binds the configured listener address' do
+    bound = Async::Promise.new
+    wrapper = IO::Endpoint::Wrapper.new
+    accept = wrapper.method(:accept)
+    mock(wrapper).replace(:accept) do |socket, **options, &handler|
+      bound.resolve(socket.local_address)
+      accept.call(socket, **options, &handler)
+    end
+    mock(IO::Endpoint::Wrapper).replace(:default) { wrapper }
+    supervisor = RSMP::Supervisor.new(supervisor_settings: { 'ip' => '127.0.0.1', 'port' => 0 },
+                                      log_settings: { 'active' => false })
+    supervisor.start
+    address = bound.wait(timeout: 1)
+    expect(address.ip_address).to be == '127.0.0.1'
+    expect(address.ip_port).to be > 0
+  ensure
+    supervisor&.stop
+  end
+
   def start_socket_supervisor
     supervisor = RSMP::Supervisor.new(
-      supervisor_settings: { 'port' => 13_119, 'ips' => 'all',
+      supervisor_settings: { 'port' => listener_port, 'ips' => 'all',
                              'default' => { 'sxls' => { 'tlc' => '1.2.1' } } },
-      log_settings: { 'active' => false }
+      listen_endpoint: listener, log_settings: { 'active' => false }
     )
     supervisor.start
     supervisor
@@ -31,7 +53,7 @@ describe RSMP::Supervisor do
   %i[stop disconnect].each do |operation|
     it "delivers TCP EOF immediately on #{operation} with an active reader" do
       supervisor = start_socket_supervisor
-      socket = IO::Endpoint.tcp('127.0.0.1', 13_119).connect
+      socket = IO::Endpoint.tcp('127.0.0.1', listener_port).connect
       Async::Task.current.with_timeout(1) { send_socket_version(socket) }
 
       if operation == :stop
@@ -49,8 +71,10 @@ describe RSMP::Supervisor do
 
   it 'delivers TCP EOF when stopped while waiting for the first Version message' do
     supervisor = start_socket_supervisor
-    socket = IO::Endpoint.tcp('127.0.0.1', 13_119).connect
-    Async::Task.current.sleep 0.01
+    accepted = Async::Promise.new
+    mock(supervisor).before(:handle_connection) { accepted.resolve(true) }
+    socket = IO::Endpoint.tcp('127.0.0.1', listener_port).connect
+    accepted.wait(timeout: 5)
     supervisor.stop
     expect_socket_eof(socket)
   ensure

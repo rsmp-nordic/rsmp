@@ -29,11 +29,14 @@ module RSMP
       shape = SXL_ITEM_SHAPES[type]
       return unless shape
 
+      items = @attributes[shape[:list]]
+      return unless items.is_a?(Array) && items.all?(Hash)
+
       resolved = RSMP::Schema.resolve_sxl(@attributes, schemas: schemas)
       return unless resolved
 
       sxl_type, version = resolved
-      Array(@attributes[shape[:list]]).each do |item|
+      items.each do |item|
         transform_sxl_item(item, shape, sxl_type, version, transformer)
       end
     end

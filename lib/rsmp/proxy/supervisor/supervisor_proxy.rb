@@ -4,6 +4,7 @@ require_relative 'modules/sxl_hints'
 module RSMP
   # Proxy used by sites to connect to a remote supervisor.
   class SupervisorProxy < Proxy
+    include Proxy::Modules::PeerConnection
     include Modules::Status
     include Modules::Commands
     include Modules::Alarms
@@ -25,48 +26,6 @@ module RSMP
       @rejected_sxls = []
       @synthetic_id = Supervisor.build_id_from_ip_port @ip, @port
       @message_buffer = []
-    end
-
-    # handle communication
-    # if disconnected, then try to reconnect
-    def run
-      if @protocol
-        run_accepted_connection
-        return
-      end
-
-      loop do
-        connected = connect
-        unless connected.success?
-          publish_connection_attempt_failure(connected.failure)
-          break unless reconnect_delay?
-
-          next
-        end
-        start_reader
-        start_handshake
-        close_from_result(wait_for_reader)
-        break unless reconnect_delay?
-      ensure
-        close(reason: :internal_failure) if $ERROR_INFO
-        close
-      end
-    end
-
-    def run_accepted_connection
-      begin_session
-      self.state = :connected
-      start_reader
-      start_handshake
-      close_from_result(wait_for_reader)
-    ensure
-      close(reason: :internal_failure) if $ERROR_INFO
-      close
-    end
-
-    def close(...)
-      prune_unbuffered_status_subscriptions
-      super
     end
 
     # connect to the supervisor and initiate handshake supervisor
@@ -183,16 +142,6 @@ module RSMP
       end
     end
 
-    def reconnect_delay?
-      return false if @site_settings['intervals']['reconnect'] == :no
-
-      interval = @site_settings['intervals']['reconnect']
-      log "Will try to reconnect again every #{interval} seconds...", level: :info
-      @logger.mute @ip, @port
-      @task.sleep interval
-      true
-    end
-
     def version_accepted(message)
       log "Received Version message, using RSMP #{@core_version}", message: message, level: :log
       start_timer
@@ -233,6 +182,14 @@ module RSMP
 
     def main
       @site.main
+    end
+
+    private
+
+    def release_connection
+      prune_unbuffered_status_subscriptions
+    ensure
+      super
     end
   end
 end

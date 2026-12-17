@@ -2,14 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "framing": { "$ref": "config_common.json#/$defs/framing" },
     "port": { "type": ["integer", "string"] },
     "ip": { "type": "string" },
     "connection_role": { "enum": ["client", "server"] },
     "proxy_type": { "type": "string" },
     "ips": {
       "oneOf": [
-        { "type": "string" },
-        { "type": "array", "items": { "type": "string" } }
+        { "const": "all" },
+        {
+          "type": "array",
+          "items": { "type": "string", "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }] }
+        }
       ]
     },
     "site_id": { "type": "string" },

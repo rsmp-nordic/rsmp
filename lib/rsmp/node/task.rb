@@ -18,6 +18,7 @@ module RSMP
       valid_parent = parent.respond_to?(:async) && (!parent.respond_to?(:running?) || parent.running?)
       raise ArgumentError, 'an active Async parent task is required' unless valid_parent
 
+      @termination_completion = Completion.new if @task && termination_completion.resolved?
       child = parent.async do |task|
         task.annotate "#{self.class.name} main task"
         @task = task
@@ -55,6 +56,17 @@ module RSMP
     end
 
     def stop_subtasks; end
+
+    def each_tick(task, interval)
+      next_tick = Async::Clock.now
+      loop do
+        yield Async::Clock.now
+        next_tick += interval
+        now = Async::Clock.now
+        next_tick = now + interval if next_tick < now
+        task.sleep(next_tick - now)
+      end
+    end
 
     def stop_task
       task = @task

@@ -37,6 +37,9 @@ module RSMP
   class HandshakeError < FatalError
   end
 
+  class HandshakeTimeout < HandshakeError
+  end
+
   class ConnectionError < Error
   end
 

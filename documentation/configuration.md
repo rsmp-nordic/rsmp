@@ -94,6 +94,10 @@ For sites in server role, selections are keyed by the supervisor's source IP bec
 on reconnect. When switching versions, the connection's subscriptions and buffered messages are cleared;
 the supervisor must subscribe again after reconnection.
 
+A site in server role retains buffered events and subscriptions for each supervisor across reconnects.
+It accepts one connection per source IP at a time. Supervisors connecting to the same site listener
+must use distinct source IP addresses.
+
 On a supervisor, a version list means that any listed version is supported. A legacy SXL mismatch is rejected
 with a hint for the first version in that list (or the single configured version). A supported offer is accepted
 even if it is not the first entry. All listed versions must have schemas available locally.
@@ -116,6 +120,33 @@ fallback. A connection can become ready even if no SXL is accepted.
 Set `use_alarms: false` in the supervisor's `default` or per-site configuration to
 disable every Alarm message in both directions on a 3.3.0 connection. The default
 is true.
+
+The `timeouts.ready` setting gives each connection 30 seconds by default to
+reach the ready state. For an incoming supervisor connection, the default site
+settings bound the wait for the first Version frame. Once the site is identified,
+its configured deadline is measured from the original accept time. A timeout
+closes the session and emits a failure with code `handshake_timeout`.
+
+Both nodes accept top-level `framing` settings. By default an incoming JSON payload may contain
+up to 16 MiB, excluding the terminating form-feed byte. Set `framing.max_payload_bytes` to
+accommodate larger component lists or status messages. The `framing.frame_timeout` deadline
+starts with the first byte and defaults to 30 seconds. EOF between frames ends the stream
+normally. An incomplete, oversized, or timed-out frame ends the connection before dispatch.
+
+The default reconnect interval is 10 seconds, the periodic watchdog interval is 60 seconds,
+and the acknowledgement timeout is 30 seconds. By default the gem reports an incoming watchdog
+as missing after 120 seconds. Set shorter intervals and timeouts explicitly for accelerated tests.
+Timing values are positive, finite seconds. The optional `intervals.after_connect` delay also accepts zero.
+
+Set `intervals.reconnect: false` for one connection attempt, `intervals.watchdog: false` to
+disable periodic watchdog sends, or `timeouts.watchdog: false` to disable incoming watchdog monitoring.
+The initial Watchdog exchange is part of the handshake in every version. On a supervisor, place timing
+settings under `default` or the individual site entry.
+
+Before Version exchange, an identifiable invalid Version receives a MessageNotAck when its message
+ID is valid. Other premature frames receive no acknowledgement on connections using Core 3.1.4
+or later, or when the version is still unknown. A connection pinned to 3.1.2 or 3.1.3 retains the
+earlier acknowledgement behavior.
 
 The 3.3.0 handshake ends with ComponentList followed by a site-wide AggregatedStatus.
 Readiness follows acknowledgement of that status; either MessageAck or MessageNotAck
@@ -284,7 +315,7 @@ The following lists the top-level supervisor settings and the keys available for
 Top-level supervisor settings
 
 - `port`: integer|string - TCP port the supervisor listens on (default: `12111`).
-- `ip`: string - address to bind to.
+- `ip` sets the listener address in server role and defaults to `0.0.0.0`.
 - `connection_role`: string - `server` to listen for sites, or `client` to connect to configured site endpoints (default: `server`).
 - `ips`: string or array - `'all'` or a list of allowed IP addresses.
 - `site_id`: string - optional site identifier for the supervisor itself.

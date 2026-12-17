@@ -13,13 +13,14 @@ module RSMP
       initialize_event_source
       @deferred = []
       @clock = Clock.new
+      @listen_endpoint = options[:listen_endpoint]
       @collect = options[:collect]
       @traffic_observer = options[:traffic_observer]
     end
 
     # All connections of this node share its optional frame observer.
     def build_protocol(stream)
-      Protocol.new(stream, traffic_observer: @traffic_observer)
+      Protocol.new(stream, traffic_observer: @traffic_observer, **(@framing_options || {}))
     end
 
     def inspect
