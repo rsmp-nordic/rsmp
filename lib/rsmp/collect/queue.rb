@@ -22,14 +22,12 @@ module RSMP
     end
 
     def wait_for_message(timeout: nil)
-      if @messages.empty?
-        if timeout
-          Async::Task.current.with_timeout(timeout) { @condition.wait }
-        else
-          @condition.wait
-        end
-      end
-      Result.success(@messages.shift)
+      message = if timeout && @messages.empty?
+                  Async::Task.current.with_timeout(timeout) { next_message }
+                else
+                  next_message
+                end
+      Result.success(message)
     rescue Async::TimeoutError => e
       Result.failure(
         :timeout,
@@ -46,6 +44,13 @@ module RSMP
     def handle_message(message)
       @messages << message
       @condition.signal
+    end
+
+    private
+
+    def next_message
+      @condition.wait while @messages.empty?
+      @messages.shift
     end
   end
 end

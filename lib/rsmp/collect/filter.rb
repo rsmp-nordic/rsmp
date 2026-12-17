@@ -30,17 +30,11 @@ module RSMP
     end
 
     def type_matches?(message)
-      return true unless @type
-      return true if message.is_a?(MessageNotAck)
-
-      @type.include?(message.type)
+      @type.nil? || @type.include?(message.type)
     end
 
     def component_matches?(message)
-      return true unless @component
-      return true unless message.attributes['cId']
-
-      message.attributes['cId'] == @component
+      @component.nil? || message.attributes['cId'] == @component
     end
 
     public

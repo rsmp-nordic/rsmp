@@ -72,9 +72,7 @@ module RSMP
 
           command_list = force_input_command_list(input, status, value)
           confirm_status = force_input_confirm_status(input, status, value)
-          send_command_and_collect(command_list, within: within).and_then do |exchange|
-            wait_for_status("force input #{input}", confirm_status, timeout: within).map { exchange }
-          end
+          send_command_and_confirm(command_list, "force input #{input}", confirm_status, within: within)
         end
 
         def force_input!(...)

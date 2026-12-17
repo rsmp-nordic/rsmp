@@ -51,6 +51,29 @@ describe RSMP::Queue do
       wait_task.wait
     end
 
+    it 'delivers one message to one waiting consumer and times out the other' do
+      queue = subject.new nil
+      consumers = Array.new(2) { Async { queue.wait_for_message(timeout: collect_timeout) } }
+      message = RSMP::Watchdog.new
+      queue.receive message
+
+      results = consumers.map(&:wait)
+      expect(results.select(&:success?).map(&:value)).to be == [message]
+      expect(results.select(&:failure?).map { |result| result.failure.code }).to be == [:timeout]
+    end
+
+    it 'keeps remaining consumers waiting for the next arrival without a queue timeout' do
+      queue = subject.new nil
+      consumers = Array.new(2) { Async { queue.wait_for_message! } }
+      first = RSMP::Watchdog.new
+      second = RSMP::StatusUpdate.new
+      queue.receive first
+      Async::Task.current.yield
+      queue.receive second
+
+      expect(consumers.to_set(&:wait)).to be == Set[first, second]
+    end
+
     it 'respects filter' do
       queue = subject.new nil, filter: RSMP::Filter.new(type: 'StatusUpdate')
       queue.receive RSMP::Watchdog.new

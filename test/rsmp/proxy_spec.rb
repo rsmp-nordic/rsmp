@@ -56,7 +56,7 @@ describe RSMP::Proxy do
       message = RSMP::StatusUpdate.new('cId' => 'C1')
       proxy.distribute message
 
-      expect(proxy.collector.wait!).to be == [message]
+      expect(proxy.collector.wait!.map(&:attributes)).to be == [message.attributes]
       expect(proxy.collector.active?).to be == false
     end
 
@@ -96,7 +96,7 @@ describe RSMP::Proxy do
       buffered.direction = :in
       proxy.distribute buffered
 
-      expect(collector.wait!).to be == [buffered]
+      expect(collector.wait!.map(&:attributes)).to be == [buffered.attributes]
       expect(collector.active?).to be == false
     end
   end
@@ -952,6 +952,52 @@ describe RSMP::Proxy do
     end
   end
 
+  with 'incoming wire attributes' do
+    RSMP::Schema.core_versions.each do |version|
+      it "uses the Core #{version} schema verdict for a watchdog without a usable ID" do
+        proxy = build_site_proxy(core_version: version)
+        watchdog = RSMP::Watchdog.new('wTs' => '2024-01-01T10:00:00.000Z').attributes
+        [watchdog.except('mId'), watchdog.merge('mId' => nil), watchdog.merge('mId' => 'bad')].each do |packet|
+          validation = RSMP::Schema.validate(packet, proxy.schemas)
+          expect(validation.invalid?).to be == true
+          result = proxy.process_packet(JSON.generate(packet))
+          expect(result.failure&.code).to be == :invalid_peer_message
+          expect(result.failure.context.fetch(:message).attributes).to be == packet
+        end
+        expect(messages(proxy)).to be == []
+        expect(proxy.instance_variable_get(:@latest_watchdog_received)).to be_nil
+      end
+    end
+
+    it 'rejects an alarm with a missing required field using its original wire ID' do
+      proxy = build_site_proxy(core_version: '3.2.2')
+      packet = RSMP::AlarmSuspended.new(
+        'cId' => 'C1', 'aCId' => 'A0301', 'aTs' => '2024-01-01T10:00:00.000Z',
+        'ack' => 'notAcknowledged', 'aS' => 'inActive', 'cat' => 'D', 'pri' => '2', 'rvs' => []
+      ).attributes
+      expect(RSMP::Schema.validate(packet, proxy.schemas).valid?).to be == true
+      packet.delete('xACId')
+      expect(RSMP::Schema.validate(packet, proxy.schemas).invalid?).to be == true
+      result = proxy.process_packet(JSON.generate(packet))
+      expect(result.failure.code).to be == :invalid_peer_message
+      expect(result.failure.context[:message].attributes).to be == packet
+      expect(messages(proxy).map { |reply| reply.values_at('type', 'oMId') }).to be == [['MessageNotAck', packet['mId']]]
+    end
+
+    it 'handles a correlated negative acknowledgement without the optional reason' do
+      proxy = build_site_proxy(core_version: '3.3.0')
+      id = RSMP::Message.make_m_id
+      collector = RSMP::AckCollector.new(proxy, m_id: id, timeout: 1)
+      collector.start
+      packet = { 'type' => 'MessageNotAck', 'mType' => 'rSMsg', 'oMId' => id }
+      result = proxy.process_packet(JSON.generate(packet))
+
+      expect(result.value!.attributes).to be == packet
+      expect(collector.wait.failure.code).to be == :message_rejected
+      expect(messages(proxy)).to be == []
+    end
+  end
+
   with 'finite request operations' do
     def ready_site_proxy(protocol)
       build_site_proxy(core_version: '3.3.0', protocol: protocol,
@@ -968,6 +1014,129 @@ describe RSMP::Proxy do
 
       expect(result.success?).to be == true
       expect(result.value).to be_a(RSMP::CommandRequest)
+    end
+
+    {
+      request_status_and_collect!: [RSMP::StatusResponse, RSMP::StatusUpdate],
+      subscribe_to_status_and_collect!: [RSMP::StatusUpdate, RSMP::StatusResponse]
+    }.each do |operation, (expected_type, unrelated_type)|
+      it "#{operation} collects only the expected status type from the requested component" do
+        proxy = ready_site_proxy(ProxyHelper::CapturingProtocol.new)
+        list = [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus', 'uRt' => '1' }]
+        exchange = Async do
+          proxy.public_send(operation, list, component: 'C1', within: 1, validate: false)
+        end
+
+        received = [[unrelated_type, 'C1'], [expected_type, 'C2'], [expected_type, 'C1']].map do |type, component|
+          message = type.new('cId' => component, 'sS' => [{ 'sCI' => 'S0001', 'n' => 'signalgroupstatus',
+                                                            's' => 'G', 'q' => 'recent' }])
+          message.direction = :in
+          proxy.distribute(message)
+          message
+        end
+
+        expect(exchange.wait.collection.messages.map(&:attributes)).to be == [received.last.attributes]
+      end
+    end
+
+    it 'keeps identical command exchanges independent across components and rejects an ambiguous second request' do
+      protocol = ProxyHelper::CapturingProtocol.new
+      proxy = ready_site_proxy(protocol)
+      command = [{ 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'status', 'v' => 'NormalControl' }]
+      issue = lambda do |component, within: 1|
+        proxy.send_command_and_collect(command, component: component, within: within, validate: false)
+      end
+
+      first = Async { issue.call('C1') }
+      second = Async { issue.call('C2') }
+      duplicate = issue.call('C1', within: 0.01)
+      expect(duplicate.failure.code).to be == :exchange_in_progress
+      expect(protocol.messages.map { |message| message['cId'] }).to be == %w[C1 C2]
+
+      %w[C2 C1].each do |component|
+        values = command.map { |item| item.except('cO').merge('age' => 'recent') }
+        reply = RSMP::CommandResponse.new('cId' => component, 'rvs' => values)
+        reply.direction = :in
+        proxy.distribute(reply)
+      end
+      expect(first.wait.value!.collection.messages.first.attribute('cId')).to be == 'C1'
+      expect(second.wait.value!.collection.messages.first.attribute('cId')).to be == 'C2'
+      expect(issue.call('C1', within: 0.01).failure.code).to be == :timeout
+    end
+
+    RSMP::Schema.core_versions.each do |version|
+      it "matches the aggregated status reply scope in Core #{version}" do
+        protocol = ProxyHelper::CapturingProtocol.new
+        proxy = build_site_proxy(core_version: version, protocol: protocol)
+        site_wide = proxy.core_3_3_0_or_newer?
+        request = lambda do |component, within: 1|
+          proxy.request_aggregated_status_and_collect(component, within: within, validate: false)
+        end
+        pending = Async { request.call('C1') }
+        duplicate = request.call(site_wide ? 'C2' : 'C1', within: 0.01)
+        expect(duplicate.failure.code).to be == :exchange_in_progress
+        expect(protocol.messages.size).to be == 1
+
+        components = site_wide ? [nil] : %w[C2 C1]
+        replies = components.map do |component|
+          reply = RSMP::AggregatedStatus.new(component ? { 'cId' => component } : {})
+          reply.direction = :in
+          proxy.distribute(reply)
+          reply
+        end
+        expect(pending.wait.value!.collection.messages.map(&:attributes)).to be == [replies.last.attributes]
+      end
+    end
+
+    it 'releases the command reply scope when the caller cancels a wait' do
+      protocol = ProxyHelper::CapturingProtocol.new
+      proxy = ready_site_proxy(protocol)
+      command = [{ 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'status', 'v' => 'NormalControl' }]
+      collect = -> { proxy.send_command_and_collect(command, component: 'C1', within: 0.01, validate: false) }
+      Async { collect.call }.stop
+      expect(collect.call.failure.code).to be == :timeout
+      expect(collect.call.failure.code).to be == :timeout
+      expect(protocol.messages.size).to be == 3
+    end
+
+    it 'can require recent command values without sending the expected age to the peer' do
+      protocol = ProxyHelper::CapturingProtocol.new
+      proxy = ready_site_proxy(protocol)
+      command = [
+        { 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'status', 'v' => 'NormalControl' },
+        { 'cCI' => 'M0001', 'cO' => 'setValue', 'n' => 'securityCode', 'v' => '0000' }
+      ]
+      pending = Async do
+        proxy.send_command_and_collect!(command, component: 'C1', within: 1, require_recent: true)
+      end
+
+      expect(protocol.messages.first.fetch('arg')).to be == command
+      recent = command.map { |item| item.except('cO').merge('age' => 'recent') }
+      unavailable = recent.map { |item| item.merge('v' => nil, 'age' => 'undefined') }
+      rejected = RSMP::CommandResponse.new('cId' => 'C1', 'rvs' => unavailable)
+      accepted = RSMP::CommandResponse.new('cId' => 'C1', 'rvs' => recent)
+      [rejected, accepted].each do |reply|
+        reply.direction = :in
+        proxy.distribute(reply)
+      end
+      expect(pending.wait.messages.map(&:attributes)).to be == [accepted.attributes]
+    end
+
+    it 'bounds a yielding write and removes the collector and pending acknowledgement' do
+      finished = false
+      protocol = ProxyHelper::CapturingProtocol.new do
+        sleep 0.1
+        finished = true
+      end
+      proxy = ready_site_proxy(protocol)
+      proxy.instance_variable_set(:@session_closed, false)
+      result = proxy.request_status_and_collect({ S0014: [:status] }, component: 'C1', within: 0.01, validate: false)
+
+      expect(result.failure.code).to be == :timeout
+      expect(proxy.state).to be == :disconnected
+      expect(finished).to be == false
+      expect(proxy.receivers).to be == []
+      expect(proxy.instance_variable_get(:@awaiting_acknowledgement)).to be == {}
     end
 
     it 'starts collection before sending and returns an immutable Exchange' do

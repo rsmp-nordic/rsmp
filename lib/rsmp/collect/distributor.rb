@@ -9,28 +9,25 @@ module RSMP
 
     def initialize_distributor
       @receivers = []
-      @defer_distribution = false
-      @deferred_messages = []
-    end
-
-    def clear_deferred_distribution
-      @deferred_messages = []
+      @distribution_batches = {}
     end
 
     def with_deferred_distribution
-      was = @defer_distribution
-      @defer_distribution = true
+      fiber = Fiber.current
+      parent = @distribution_batches[fiber]
+      batch = @distribution_batches[fiber] = []
       yield
-      distribute_queued
+      if parent
+        parent.concat(batch)
+      else
+        batch.each { |message| distribute_immediately(message) }
+      end
     ensure
-      @defer_distribution = was
-      @deferred_messages = []
-    end
-
-    def distribute_queued
-      @deferred_messages.each { |message| distribute_immediately message }
-    ensure
-      @deferred_messages = []
+      if parent
+        @distribution_batches[fiber] = parent
+      else
+        @distribution_batches.delete(fiber)
+      end
     end
 
     def add_receiver(receiver)
@@ -48,8 +45,8 @@ module RSMP
     def distribute(message)
       raise ArgumentError unless message
 
-      if @defer_distribution
-        @deferred_messages << message
+      if (batch = @distribution_batches[Fiber.current])
+        batch << message
       else
         distribute_immediately message
       end

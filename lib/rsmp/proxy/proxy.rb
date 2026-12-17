@@ -73,6 +73,7 @@ module RSMP
     end
 
     def clear
+      @pending_reply_keys = []
       @awaiting_acknowledgement = {}
       @latest_watchdog_received = nil
       @watchdog_started = false
