@@ -38,12 +38,8 @@ module RSMP
     def resolve(*roots)
       raise RSMP::SXL::Processing::Error, 'sxl resolve requires at least one root' if roots.empty?
 
-      ensure_manifest_output_available!
-      catalogue = RSMP::SXL::Processing::Catalogue.new(options[:source])
-      requirements = roots.map { |root| root_requirement(root, catalogue) }
-      documents = RSMP::SXL::Processing::Resolver.new(catalogue).resolve(requirements)
-      manifest = RSMP::SXL::Processing::Manifest.create(documents, format: options[:format])
-      write_manifest(manifest)
+      manifest = RSMP::SXL::Processing::Manifest.create(resolve_documents(roots), format: options[:format])
+      RSMP::SXL::Processing::Manifest.write(options[:out], manifest, force: options[:force])
       puts "Wrote #{options[:out]}"
     rescue RSMP::SXL::Processing::Error, SystemCallError => e
       fail_sxl_command(e)
@@ -62,6 +58,12 @@ module RSMP
     end
 
     private
+
+    def resolve_documents(roots)
+      catalogue = RSMP::SXL::Processing::Catalogue.new(options[:source])
+      requirements = roots.map { |root| root_requirement(root, catalogue) }
+      RSMP::SXL::Processing::Resolver.new(catalogue).resolve(requirements)
+    end
 
     def root_requirement(root, catalogue)
       return path_root_requirement(root, catalogue) if File.exist?(root)
@@ -82,22 +84,6 @@ module RSMP
       document = RSMP::SXL::Processing::Document.load(path)
       catalogue.add_document(document)
       [document.name, RSMP::SXL::Processing::VersionRequirement.new(document.version_string)]
-    end
-
-    def ensure_manifest_output_available!
-      output = options[:out]
-      return unless File.exist?(output)
-      raise RSMP::SXL::Processing::Error, "Manifest output #{output} is a directory" if File.directory?(output)
-      return if options[:force]
-
-      raise RSMP::SXL::Processing::Error,
-            "Refusing to overwrite existing manifest #{output}; use --force to replace it"
-    end
-
-    def write_manifest(manifest)
-      output = options[:out]
-      FileUtils.mkdir_p(File.dirname(File.expand_path(output)))
-      File.write(output, RSMP::SXL::Processing::Manifest.dump(manifest))
     end
 
     def fail_sxl_command(error)

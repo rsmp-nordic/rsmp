@@ -49,7 +49,7 @@ module RSMP
         @intersection_source = 'startup'
         @emergency_routes = Set.new
         @last_emergency_route = nil
-        @traffic_situation = 0
+        @traffic_situation = 1
         @traffic_situation_source = 'startup'
         @day_time_table = {}
         @time_int = nil

@@ -238,6 +238,12 @@ The input can use either the top-level `components` or `objects` mapping. Both f
 `components` before processing. The command
 writes the generated status, command, alarm, root schema, definitions, and `sxl_index.json` files to the output directory.
 
+A top-level SXL `prefix` qualifies component types and message codes. For example, with
+`prefix: road/`, a `plan/current` status on `controller` is addressed as `road/plan/current`
+on a `road/controller` component. The generated index records this ownership. Sites and
+supervisors check it when the component type is known. Importing two definitions of the same
+qualified message code fails and reports both declaration locations.
+
 If the input file is missing, the command prints an error and exits with status `1`.
 
 ### `rsmp sxl resolve`

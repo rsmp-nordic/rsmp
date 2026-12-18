@@ -1,11 +1,36 @@
 {
-  "properties" : {
-    "ack" : {
-      "description" : "Acknowledgement",
-      "type" : "string",
-      "enum" : [ "Acknowledged", "notAcknowledged" ]
+  "properties": {
+    "ack": {
+      "description": "Acknowledgement",
+      "type": "string",
+      "enum": [
+        "Acknowledged",
+        "notAcknowledged"
+      ]
     },
-    "aTs" : { "$ref": "definitions.json#/timestamp" }
+    "aTs": {
+      "$ref": "definitions.json#/timestamp"
+    }
   },
-  "required" : [ "mId", "cId", "aCId", "xACId", "aSp", "aTs" ]
+  "required": [
+    "mId",
+    "cId",
+    "aCId",
+    "xACId",
+    "aSp"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "ack"
+        ]
+      },
+      "then": {
+        "required": [
+          "aTs"
+        ]
+      }
+    }
+  ]
 }

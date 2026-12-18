@@ -30,15 +30,7 @@ module RSMP
 
         def command_catalogue_match(sxl, command_code)
           version = RSMP::Schema.sanitize_version(sxl['version'].to_s)
-          catalogue = RSMP::Schema.sxl_catalogue(sxl['name'], version, :commands)
-          prefix = RSMP::Schema.sxl_prefix(sxl['name'], version, lenient: true)
-          lookup_catalogue_command(catalogue, command_code, prefix)
-        end
-
-        def lookup_catalogue_command(catalogue, command_code, prefix)
-          unprefixed = prefix && command_code.start_with?(prefix) ? command_code[prefix.length..] : command_code
-          catalogue[command_code] || catalogue[command_code.to_sym] ||
-            catalogue[unprefixed] || catalogue[unprefixed.to_sym]
+          RSMP::Schema.sxl_catalogue_item(sxl['name'], version, :commands, command_code)
         end
 
         def required_command_argument_names(command_code)

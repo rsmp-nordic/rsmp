@@ -1,3 +1,5 @@
+require_relative 'numeric_string_bounds'
+
 module RSMP
   module Convert
     module Export
@@ -29,7 +31,8 @@ module RSMP
             handle_enum item, out
             handle_pattern item, out
           end
-          wrap_refs out
+          apply_numeric_bounds(item, out)
+          out
         end
 
         # convert an item which is not a string-list, to json schema
@@ -37,9 +40,40 @@ module RSMP
           type = item['type']
           return build_json_array_type(item, out) if type == 'array'
           return build_number_as_string_type(out) if type == 'number_as_string'
+          return build_base64_type(out) if type == 'base64'
           return out['$ref'] = DEFINITION_REFS[type] if DEFINITION_REFS.key?(type)
 
           out['type'] = DIRECT_JSON_TYPES.fetch(type, 'string')
+        end
+
+        def self.build_base64_type(out)
+          out.merge!('type' => 'string', 'contentEncoding' => 'base64',
+                     'not' => { 'type' => 'string', 'pattern' => '[^A-Za-z0-9+/=]' },
+                     'pattern' => '^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$')
+        end
+
+        def self.apply_numeric_bounds(item, out)
+          minimum, maximum = numeric_bounds(item)
+          return unless minimum || maximum
+
+          type = item['type']
+          case type
+          when 'integer', 'number'
+            out.merge!({ 'minimum' => minimum, 'maximum' => maximum }.compact)
+          when 'integer_as_string', 'long_as_string', 'number_as_string',
+               'integer_list', 'integer_list_as_string', 'number_list', 'number_list_as_string'
+            pattern = NumericStringBounds.excluded_pattern(minimum, maximum, list: type.include?('list'),
+                                                                             decimal: type.start_with?('number'))
+            out['not'] = { 'type' => 'string', 'pattern' => pattern }
+          end
+        end
+
+        def self.numeric_bounds(item)
+          return item.values_at('min', 'max') if item.key?('min') || item.key?('max')
+
+          return unless item['range'].is_a?(String)
+
+          /\A\[(-?\d+)-(-?\d+)\]\z/.match(item['range'])&.captures&.map(&:to_i)
         end
 
         def self.build_json_array_type(item, out)
@@ -70,11 +104,6 @@ module RSMP
           item.each_pair do |key, v|
             out['items']['properties'][key] = build_value(v)
           end
-          out
-        end
-
-        # JSON Schema 2020-12 allows combining $ref with other properties directly
-        def self.wrap_refs(out)
           out
         end
 
@@ -143,7 +172,10 @@ module RSMP
 
         # convert yaml pattern to json schema
         def self.handle_pattern(item, out)
-          out['pattern'] = item['pattern'] if item['pattern']
+          return unless item['pattern']
+
+          out['allOf'] = [{ 'pattern' => out.delete('pattern') }] if out['pattern']
+          out['pattern'] = item['pattern']
         end
       end
     end

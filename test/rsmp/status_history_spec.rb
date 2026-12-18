@@ -25,6 +25,28 @@ describe 'Supervisor status history' do
     RSMP::AggregatedStatus.new(attributes)
   end
 
+  it 'accepts a valid plan update without rewriting the remote controller type' do
+    peer = receiver('3.3.0')
+    list = RSMP::ComponentList.new('components' => [{ 'id' => 'C1', 'type' => 'traffic_light_controller' }])
+    expect(peer.process_packet(list.attributes.to_json).success?).to be == true
+
+    update = status(RSMP::StatusUpdate, 30, { 'status' => '3' })
+    expect(peer.process_packet(update.attributes.to_json).success?).to be == true
+    expect(peer.components.fetch('C1').component_type).to be == 'traffic_light_controller'
+    expect(peer.tlc.current_plan).to be == 3
+    expect(messages(peer).last.values_at('type', 'oMId')).to be == ['MessageAck', update.m_id]
+  end
+
+  it 'rejects out-of-range plan values for a listed controller' do
+    peer = receiver('3.3.0')
+    list = RSMP::ComponentList.new('components' => [{ 'id' => 'C1', 'type' => 'main' }])
+    expect(peer.process_packet(list.attributes.to_json).success?).to be == true
+
+    update = status(RSMP::StatusUpdate, 30, { 'status' => '256' })
+    expect(peer.process_packet(update.attributes.to_json).failure?).to be == true
+    expect(messages(peer).last.values_at('type', 'oMId')).to be == ['MessageNotAck', update.m_id]
+  end
+
   it 'reserves the first live repeat for the subscription and prefers live quality at equal timestamps' do
     peer = receiver('3.2.2')
     current = status(RSMP::StatusUpdate, 30, { 'status' => '3' })

@@ -19,237 +19,303 @@
         "A0301",
         "A0302"
       ]
+    }
+  },
+  "allOf" : [
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0001"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
     },
-    "rvs" : {
-      "items" : {
-        "allOf" : [
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0001"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0001.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0002"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0002.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0003"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0003.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0004"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0004.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0005"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0005.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0006"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0006.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0007"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0007.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0008"
-                }
-              }
-            },
-            "then" : {
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0002"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0003"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0004"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0005"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0006"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0007"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0008"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "items" : {
               "$ref" : "A0008.json"
             }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0009"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0009.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0010"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0010.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0101"
-                }
-              }
-            },
-            "then" : {
-              "$ref" : "A0101.json"
-            }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0201"
-                }
-              }
-            },
-            "then" : {
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0009"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0010"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0101"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "maxItems" : 0
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0201"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "items" : {
               "$ref" : "A0201.json"
             }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0202"
-                }
-              }
-            },
-            "then" : {
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0202"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "items" : {
               "$ref" : "A0202.json"
             }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0301"
-                }
-              }
-            },
-            "then" : {
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0301"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "items" : {
               "$ref" : "A0301.json"
             }
-          },
-          {
-            "if" : {
-              "required" : [
-                "aCId"
-              ],
-              "properties" : {
-                "aCId" : {
-                  "const" : "A0302"
-                }
-              }
-            },
-            "then" : {
+          }
+        }
+      }
+    },
+    {
+      "if" : {
+        "required" : [
+          "aCId"
+        ],
+        "properties" : {
+          "aCId" : {
+            "const" : "A0302"
+          }
+        }
+      },
+      "then" : {
+        "properties" : {
+          "rvs" : {
+            "items" : {
               "$ref" : "A0302.json"
             }
           }
-        ]
+        }
       }
     }
-  }
+  ]
 }

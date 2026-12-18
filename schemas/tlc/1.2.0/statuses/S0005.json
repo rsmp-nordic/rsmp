@@ -55,7 +55,11 @@
                 "properties" : {
                   "intersection" : {
                     "description" : "Intersection id",
-                    "$ref" : "../defs/definitions.json#/integer"
+                    "$ref" : "../defs/definitions.json#/integer",
+                    "not" : {
+                      "type" : "string",
+                      "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[3-9][0-9]{2}|2[6-9][0-9]{1}|25[6-9]|[1-9][0-9]{3,}))$"
+                    }
                   },
                   "startup" : {
                     "description" : "Start up mode",

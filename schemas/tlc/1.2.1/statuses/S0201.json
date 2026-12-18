@@ -44,7 +44,11 @@
           "properties" : {
             "s" : {
               "description" : "Number of vehicles on a given detector logic (since last update)",
-              "$ref" : "../defs/definitions.json#/integer"
+              "$ref" : "../defs/definitions.json#/integer",
+              "not" : {
+                "type" : "string",
+                "pattern" : "^(?:-0*(?:[1-9]|[1-9][0-9]{1,})|0*(?:[7-9][0-9]{4}|6[6-9][0-9]{3}|65[6-9][0-9]{2}|655[4-9][0-9]{1}|6553[6-9]|[1-9][0-9]{5,}))$"
+              }
             }
           }
         }
