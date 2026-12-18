@@ -13,6 +13,7 @@ module RSMP
       handle_supervisor_settings(options[:supervisor_settings] || {})
       super
       @proxies = []
+      @startup = Completion.new
       @ready_condition = Async::Notification.new
       @site_id_condition = Async::Notification.new
     end
@@ -29,31 +30,35 @@ module RSMP
       !client_role?
     end
 
-    # listen for connections
+    def start(...)
+      @startup = Completion.new if @task && !@task.running?
+      super
+    end
+
+    def wait_for_startup(timeout: nil)
+      @startup.wait(timeout: timeout)
+    end
+
     def run
       return connect_to_sites if client_role?
 
       prepare_listener
-      barrier = Async::Barrier.new(parent: @task)
-      @accept_task = barrier.async do |task|
+      listener = @task.async do |task|
         task.annotate 'supervisor accept loop'
-        @endpoint.accept do |socket|
-          handle_connection(socket)
-        end
-        task.wait_all
+        listen(task)
       end
-
-      @ready_condition.signal
-      barrier.wait
+      listener.wait
+    rescue StandardError => e
+      @startup.crash(e) unless @startup.resolved?
+      raise
     ensure
-      barrier.cancel if barrier && !barrier.empty?
+      listener.cancel if listener&.running?
+      @endpoint = nil
+      @startup.fail(:cancelled, source: :local, message: 'Supervisor stopped during startup') unless @startup.resolved?
     end
 
     def prepare_listener
-      log "Starting supervisor on port #{@supervisor_settings['port']}",
-          level: :info,
-          timestamp: @clock.now
-
+      log "Starting supervisor on port #{@supervisor_settings['port']}", level: :info, timestamp: @clock.now
       @endpoint = @listen_endpoint || IO::Endpoint.tcp(@supervisor_settings['ip'], @supervisor_settings['port'])
     end
 
@@ -62,9 +67,9 @@ module RSMP
           level: :info,
           timestamp: @clock.now
       build_outbound_proxies
-      @ready_condition.signal
       barrier = Async::Barrier.new(parent: @task)
       @proxies.each { |proxy| proxy.start(parent: barrier) }
+      startup_complete
       barrier.wait
     ensure
       barrier.cancel if barrier && !barrier.empty?
@@ -95,10 +100,6 @@ module RSMP
     def stop
       log "Stopping supervisor #{@supervisor_settings['site_id']}", level: :info
 
-      @accept_task&.cancel if @accept_task&.running?
-      @accept_task = nil
-
-      @endpoint = nil
       super
     end
 
@@ -108,6 +109,28 @@ module RSMP
 
     def self.build_id_from_ip_port(ip, port)
       Digest::MD5.hexdigest("#{ip}:#{port}")[0..8]
+    end
+
+    private
+
+    def listen(task)
+      @endpoint.accept { |socket| handle_connection(socket) }
+    rescue SystemCallError, SocketError => e
+      ip, port = @supervisor_settings.values_at('ip', 'port')
+      reason = e.is_a?(Errno::EADDRINUSE) ? 'Address already in use.' : e.message
+      @startup.fail(
+        :listen_failed,
+        source: :local, cause: e, context: { ip: ip, port: port },
+        message: "Cannot start supervisor on #{ip}:#{port}. #{reason}"
+      )
+    else
+      startup_complete
+      task.wait_all
+    end
+
+    def startup_complete
+      @startup.succeed
+      @ready_condition.signal
     end
   end
 end

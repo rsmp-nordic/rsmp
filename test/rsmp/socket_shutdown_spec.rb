@@ -21,6 +21,46 @@ describe RSMP::Supervisor do
     supervisor&.stop
   end
 
+  it 'reports an occupied port before waiting for a site and can restart on the released port' do
+    port = listener_port
+    supervisor = RSMP::Supervisor.new(supervisor_settings: { 'ip' => '127.0.0.1', 'port' => port },
+                                      log_settings: { 'active' => false })
+    supervisor.start
+    failure = supervisor.wait_for_startup(timeout: 2).failure
+    expect(failure.code).to be == :listen_failed
+    expect(failure.cause).to be_a(Errno::EADDRINUSE)
+    expect(failure.message).to be == "Cannot start supervisor on 127.0.0.1:#{port}. Address already in use."
+    expect(supervisor.wait.failure).to be == failure
+
+    listener.close
+    supervisor.start
+    expect(supervisor.wait_for_startup(timeout: 2)).to be(:success?)
+    socket = IO::Endpoint.tcp('127.0.0.1', port).connect
+    expect(supervisor.wait_for_startup(timeout: 2)).to be(:success?)
+  ensure
+    socket&.close
+    supervisor&.stop
+  end
+
+  it 'waits for the listener to finish binding' do
+    gate = Async::Promise.new
+    mock(listener).before(:accept) { gate.wait }
+    supervisor = start_socket_supervisor
+    expect(supervisor.wait_for_startup(timeout: 0.01).failure.code).to be == :timeout
+    gate.resolve(true)
+    expect(supervisor.wait_for_startup(timeout: 2)).to be(:success?)
+  ensure
+    supervisor&.stop
+  end
+
+  it 'releases startup waiters when stopped before binding' do
+    gate = Async::Promise.new
+    mock(listener).before(:accept) { gate.wait }
+    supervisor = start_socket_supervisor
+    supervisor.stop
+    expect(supervisor.wait_for_startup(timeout: 2).failure.code).to be == :cancelled
+  end
+
   def start_socket_supervisor
     supervisor = RSMP::Supervisor.new(
       supervisor_settings: { 'port' => listener_port, 'ips' => 'all',

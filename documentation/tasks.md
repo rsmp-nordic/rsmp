@@ -28,6 +28,22 @@ exception, `wait` raises that same exception with its original backtrace.
 Cancellation is handled by Async and is not translated into an operational
 failure.
 
+A supervisor exposes a separate startup result. In server mode it succeeds
+once the listener is bound. In client mode it succeeds once the outbound
+proxies have started. Peer negotiation is a separate step.
+
+```ruby
+supervisor.start
+startup = supervisor.wait_for_startup(timeout: 5)
+startup.value!
+peer = supervisor.wait_for_site! :any, timeout: 30
+```
+
+A listener error returns a failure with code `:listen_failed`, the local
+address and port in `context`, and the original exception in `cause`.
+A timeout only ends the caller's wait. A new start after shutdown has its
+own startup result.
+
 ## Structured task trees
 
 Every long-lived child has an explicit owner:

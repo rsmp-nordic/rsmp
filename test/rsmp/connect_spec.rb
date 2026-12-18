@@ -420,6 +420,7 @@ describe 'Connecting' do
       node = RSMP::Supervisor.new(supervisor_settings: settings, log_settings: config[:log_settings])
       supervisors << node
       node.start
+      expect(node.wait_for_startup(timeout: config[:timeout])).to be(:success?)
       peer = site.wait_for_supervisor!(ip, peer_key: key, timeout: config[:timeout])
       peer.wait_for_state!(:ready, timeout: config[:timeout])
       expect(peer.supervisor_id).to be == "CONTROL-#{key}"

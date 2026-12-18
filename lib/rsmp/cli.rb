@@ -312,6 +312,9 @@ module RSMP
         task.annotate 'cli'
         supervisor = RSMP::Supervisor.new(supervisor_settings: settings, logger: logger)
         supervisor.start
+        startup = supervisor.wait_for_startup
+        raise Thor::Error, startup.failure.message if startup.failure?
+
         supervisor.wait
       end
     ensure

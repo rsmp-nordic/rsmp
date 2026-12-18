@@ -772,6 +772,7 @@ Initial release.
 - Add an optional per-node observer for plain RSMP message types and frame sizes.
 
 ## Unreleased
+- Report supervisor listener startup failures before waiting for a site.
 - Encode the TLC S0098 configuration as Base64.
 - Report an inactive S0006 emergency stage as unknown before TLC 1.1.0 and zero from 1.1.0.
 - Start the TLC simulator in traffic situation 1 for S0015.

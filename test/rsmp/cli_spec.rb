@@ -1,4 +1,5 @@
 require 'rsmp/cli'
+require_relative '../support/listener_helper'
 require 'open3'
 require 'stringio'
 require 'tmpdir'
@@ -80,6 +81,28 @@ describe RSMP::CLI do
         expect(status.exitstatus).to be == 1
         expect(error).to be(:include?, reason)
       end
+    end
+  end
+
+  with 'supervisor startup' do
+    include ListenerHelper
+
+    it 'exits unsuccessfully if the configured port is busy' do
+      error = StringIO.new
+      previous_out = $stdout
+      previous_err = $stderr
+      $stdout = StringIO.new
+      $stderr = error
+      status = begin
+        RSMP::CLI.start(['supervisor', '--ip', '127.0.0.1', '--port', listener_port.to_s])
+      rescue SystemExit => e
+        e.status
+      end
+      expect(status).to be == 1
+      expect(error.string).to be(:include?, "Cannot start supervisor on 127.0.0.1:#{listener_port}")
+    ensure
+      $stdout = previous_out
+      $stderr = previous_err
     end
   end
 
