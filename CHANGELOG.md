@@ -775,3 +775,4 @@ Initial release.
 - Encode the TLC S0098 configuration as Base64.
 - Report an inactive S0006 emergency stage as unknown before TLC 1.1.0 and zero from 1.1.0.
 - Start the TLC simulator in traffic situation 1 for S0015.
+- Accept site reports without matching advertised component types against SXL object names.
