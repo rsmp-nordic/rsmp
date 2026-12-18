@@ -1,3 +1,5 @@
+require 'base64'
+
 module RSMP
   module TLC
     module Modules
@@ -140,7 +142,7 @@ module RSMP
           json = JSON.generate(settings)
           case status_name
           when 'config'
-            TrafficControllerSite.make_status json
+            TrafficControllerSite.make_status Base64.strict_encode64(json)
           when 'timestamp'
             now = clock.to_s
             TrafficControllerSite.make_status now
