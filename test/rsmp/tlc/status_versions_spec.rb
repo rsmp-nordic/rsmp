@@ -35,6 +35,27 @@ describe 'Negotiated TLC status values' do
     expect(peer.process_packet(request.attributes.to_json).success?).to be == true
   end
 
+  RSMP::Schema.versions(:tlc).each do |tlc|
+    legacy = Gem::Version.new(tlc) < Gem::Version.new('1.1.0')
+    core = legacy ? '3.1.2' : '3.3.0'
+
+    it "reports an inactive emergency stage within the TLC #{tlc} range" do
+      peer = build_peer(core, tlc)
+      items = %w[status emergencystage].map { |name| { 'sCI' => 'S0006', 'n' => name } }
+      process(peer, RSMP::StatusRequest, items)
+
+      values = messages(peer).last.fetch('sS').map { |item| item.values_at('s', 'q') }
+      expect(values).to be == [%w[False recent], legacy ? ['', 'unknown'] : %w[0 recent]]
+    end
+
+    it "starts in traffic situation 1 for TLC #{tlc}" do
+      peer = build_peer(core, tlc)
+      process(peer, RSMP::StatusRequest, [{ 'sCI' => 'S0015', 'n' => 'status' }])
+
+      expect(messages(peer).last.fetch('sS').first.values_at('s', 'q')).to be == %w[1 recent]
+    end
+  end
+
   %w[1.0.15 1.1.0 1.2.0 1.2.1 1.3.0].each do |tlc|
     it "returns the S0098 configuration as strict Base64 for TLC #{tlc}" do
       peer = build_peer('3.3.0', tlc)

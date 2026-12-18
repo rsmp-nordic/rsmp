@@ -196,17 +196,19 @@ module RSMP
 
         # S0006 - Emergency route status (deprecated, use S0035)
         def handle_s0006(_status_code, status_name = nil, options = {})
-          if RSMP::Proxy.version_meets_requirement? options[:sxl_version],
-                                                    '>=1.2.0'
-            log 'S0006 is depreciated, use S0035 instead.',
-                level: :warning
+          version = options[:sxl_version] || @node.sxls.find { |sxl| sxl['name'] == 'tlc' }&.fetch('version')
+          if RSMP::Proxy.version_meets_requirement?(version, '>=1.2.0')
+            log 'S0006 is deprecated, use S0035 instead.', level: :warning
           end
-          status = @emergency_routes.any?
+
           case status_name
           when 'status'
-            TrafficControllerSite.make_status status
+            TrafficControllerSite.make_status @emergency_routes.any?
           when 'emergencystage'
-            TrafficControllerSite.make_status status ? @last_emergency_route : 0
+            return TrafficControllerSite.make_status(@last_emergency_route) if @emergency_routes.any?
+            return TrafficControllerSite.make_status(0) if RSMP::Proxy.version_meets_requirement?(version, '>=1.1.0')
+
+            TrafficControllerSite.make_status(nil, 'unknown')
           end
         end
 
