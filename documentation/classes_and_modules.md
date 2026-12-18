@@ -60,3 +60,9 @@ A SiteProxy has one or more components, representing the components in the remot
 A connection to a remote Site. Handles RSMP messaging specific to a site, including sending aggregated status, handling status requests, status subscription and command requests.
 
 Status and command requests are delegated to the appropriate components.
+
+On Core 3.3 and later, a site calls `validate_command(code, arguments)` before sending
+`MessageAck`. A custom component can reject invalid arguments here by raising
+`RSMP::MessageRejected`. Validation must leave the component state unchanged.
+After acknowledgement the site calls `handle_command`. If execution times out or raises
+an RSMP peer message error, the command response reports unknown values.

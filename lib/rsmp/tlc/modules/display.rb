@@ -42,9 +42,9 @@ module RSMP
 
         def mode_indicators
           {
-            0 => ['N', @function_position == 'NormalControl'],
-            1 => ['Y', @function_position == 'YellowFlash'],
-            2 => ['D', @function_position == 'Dark'],
+            0 => ['N', @functional_position == 'NormalControl'],
+            1 => ['Y', @functional_position == 'YellowFlash'],
+            2 => ['D', @functional_position == 'Dark'],
             3 => ['B', @booting],
             4 => ['S', @startup_sequence.active?],
             5 => ['M', @manual_control],

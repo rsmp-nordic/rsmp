@@ -54,6 +54,20 @@ describe RSMP::TLC::SupervisorInterface do
       expect(proxy.timeouts).to be == expected
     end
 
+    it 'uses the effective per-site timeout for plan reads and reports an unavailable plan' do
+      supervisor_settings['sites']['TLC001']['timeouts'] = { 'status_response' => 7, 'command' => 12 }
+      interface = proxy
+      expect(interface.timeouts.values_at('status_response', 'command')).to be == [7, 12]
+      deadlines = []
+      message = RSMP::StatusResponse.new('sS' => [{ 'sCI' => 'S0014', 'n' => 'status', 's' => nil, 'q' => 'unknown' }])
+      mock(interface).replace(:request_status_and_collect) do |_, within:|
+        deadlines << within
+        RSMP::Result.success(RSMP::Exchange.new(request: nil, collection: RSMP::Collection.new(messages: [message])))
+      end
+      expect(interface.read_current_plan.failure.code).to be == :status_unavailable
+      expect(deadlines).to be == [7]
+    end
+
     it 'is attached to a SiteProxy connection' do
       expect(connection_proxy).to be_a(RSMP::SiteProxy)
       expect(proxy).to be_a(RSMP::TLC::SupervisorInterface)
@@ -84,6 +98,24 @@ describe RSMP::TLC::SupervisorInterface do
       expect(proxy.timeplan).to be == 3
       expect(proxy.current_plan).to be == 3
       expect(proxy.plan_source).to be == 'forced'
+    end
+
+    it 'caches only recent plan values from the main component in updates and responses' do
+      setup_proxy
+      message = RSMP::StatusResponse.new('cId' => 'TLC001', 'sTs' => RSMP::Clock.to_s,
+                                         'sS' => [{ 'sCI' => 'S0014', 'n' => 'status', 's' => 4, 'q' => 'recent' }])
+      proxy.process_message(message)
+      expect(proxy.current_plan).to be == 4
+      item = message.attributes.fetch('sS').first
+      [['old', 2], ['unknown', nil], ['undefined', nil]].each do |quality, value|
+        item.merge!('q' => quality, 's' => value)
+        proxy.process_message(message)
+        expect(proxy.current_plan).to be == 4
+      end
+      item.merge!('q' => 'recent', 's' => 9)
+      message.attributes['cId'] = 'another'
+      proxy.process_message(message)
+      expect(proxy.current_plan).to be == 4
     end
 
     it 'caches functional_position from S0007 status updates' do

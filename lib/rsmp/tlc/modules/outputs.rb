@@ -7,6 +7,7 @@ module RSMP
         # M0020 - Force output
         def handle_m0020(arg, _options = {})
           @node.verify_security_code 2, arg['securityCode']
+          raise UnknownCommand, 'Output forcing is unavailable'
         end
 
         # S0004 - Output status
@@ -21,7 +22,7 @@ module RSMP
         def handle_s0030(_status_code, status_name = nil, _options = {})
           case status_name
           when 'status'
-            TrafficControllerSite.make_status ''
+            [nil, 'unknown']
           end
         end
       end

@@ -15,6 +15,7 @@ module RSMP
           return delivery if delivery.failure?
 
           check_ingoing_acknowledged original
+          delivery
         end
 
         def dont_acknowledge(original, prefix = nil, reason = nil, force: true)

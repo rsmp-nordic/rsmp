@@ -88,4 +88,16 @@ describe 'Negotiated TLC status values' do
       end
     end
   end
+
+  RSMP::Schema.versions(:tlc).each do |tlc|
+    it "reports inactive emergency stages within the TLC #{tlc} range" do
+      legacy = Gem::Version.new(tlc) < Gem::Version.new('1.1.0')
+      core = legacy ? '3.1.2' : '3.3.0'
+      peer = build_peer(core, tlc)
+      items = %w[status emergencystage].map { |name| { 'sCI' => 'S0006', 'n' => name } }
+      process(peer, RSMP::StatusRequest, items)
+      values = messages(peer).last.fetch('sS').map { |item| item.values_at('s', 'q') }
+      expect(values).to be == [%w[False recent], legacy ? ['', 'unknown'] : %w[0 recent]]
+    end
+  end
 end
