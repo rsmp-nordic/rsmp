@@ -92,6 +92,10 @@ A missed incoming watchdog produces one `:missing_watchdog` event for the silent
 The session stays open. Receipt of a Watchdog or the start of a new session rearms detection.
 An unacknowledged outgoing message can still end the session through the acknowledgement timeout.
 
+An alarm report with an earlier timestamp than the current state of the same component
+and alarm code produces a `:historical_alarm` event. Its `message` contains the report.
+Ordinary message receivers also receive the alarm. The component retains its latest state.
+
 ## Restart and shutdown
 
 `stop` cancels the owned main task and its descendants. A TLC restart request is

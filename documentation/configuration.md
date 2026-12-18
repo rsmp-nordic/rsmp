@@ -153,13 +153,18 @@ Readiness follows acknowledgement of that status; either MessageAck or MessageNo
 completes this step. The initial status is mandatory even with `send_after_connect: false`.
 
 AggregatedStatus has no `cId`, `fP` or `fS`. All false bits mean normal operation;
-bits 2, 6 and 8 are always false in site messages. Site-wide conditions include all
-components and active alarm priorities, including SXLs rejected on a connection.
+bits 2, 6 and 8 are always false in site messages. Bits 3, 4 and 5 indicate an active alarm
+of priority 1, 2 and 3 respectively anywhere on the site, including SXLs rejected on the
+connection. Legacy component fault flags apply only to component-level aggregates.
 Read received bits through `SiteProxy#site_aggregated_status` and override
 `Supervisor#site_aggregated_status_changed(site_proxy)` for notifications.
 For 3.3.0, call `request_aggregated_status` or `request_aggregated_status_and_collect`
 without a component. A supplied component argument is ignored on the wire. Legacy
 requests remain component-addressed.
+
+During replay, collectors receive historical messages in arrival order. The supervisor caches the
+newest aggregate by its `aSTS` and the newest status by `sTs` for each component, code and attribute.
+At equal status timestamps, a live value takes precedence over one marked `old`.
 
 Use `add_component`, `remove_component` and `ComponentBase#update_metadata` to update
 the inventory. Ready 3.3.0 connections receive a complete ComponentList after a change;
@@ -260,7 +265,29 @@ message_buffer:
 
 Use `statuses: false` or an empty list to avoid buffering status updates. Subscriptions for statuses that are not buffered are removed when the connection is lost.
 
-The current implementation uses an in-memory buffer per supervisor connection. Buffered messages survive reconnects while the process keeps running, but are lost if the process exits, crashes, or the host loses power. The RSMP core specification requires the outgoing communication buffer to survive communication failure and power outage, so this is not yet a complete persistent buffer implementation.
+By default each supervisor’s queue lives in memory. It survives a connection outage and is discarded
+when the site stops. To keep messages across process restarts, enable persistence in the site configuration:
+
+```yaml
+message_buffer:
+  persistent: true
+```
+
+With persistence enabled, each supervisor’s queue uses a separate SQLite file. Set
+`message_buffer.directory` to choose the directory. It defaults to `RSMP_BUFFER_DIRECTORY` if set,
+then to `$XDG_STATE_HOME/rsmp/buffers` or `~/.local/state/rsmp/buffers`. Give parallel simulations
+of the same equipment separate directories.
+
+A queue belongs to the site ID and supervisor endpoint. In server role the source IP identifies
+the supervisor across changes of source port. A site takes exclusive ownership of an existing
+queue when it opens it and releases it on stop or process exit.
+
+On reconnect the site sends the
+current state required by the negotiated Core version, then replays queued events in FIFO order.
+It removes each eligible event after its socket write succeeds. An interrupted write leaves the
+event available for replay with its original ID and timestamp. With persistence enabled, each event
+is committed to disk before the site reports it buffered. A crash between writing to the socket
+and committing removal can cause the supervisor to receive the same event twice.
 
 ## Example: supervisor YAML
 

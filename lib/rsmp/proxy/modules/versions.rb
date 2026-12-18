@@ -35,6 +35,12 @@ module RSMP
           version_meets_requirement?(core_version, '>=3.3.0')
         end
 
+        def use_soc?
+          return false unless core_version
+
+          version_meets_requirement?(core_version, '>=3.1.5')
+        end
+
         def configured_sxls
           (@site_settings['sxls'] || []).map { |item| item.transform_keys(&:to_s) }
         end

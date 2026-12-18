@@ -61,19 +61,6 @@ describe RSMP::Site do
 
   with 'connection handshake' do
     it 'completes' do
-      # mock SecureRandom.uuid() so we get known message ids
-      uuids = %w[
-        1b206e56-31be-4739-9164-3a24d47b0aa2
-        fd92d6f6-f0c3-4a91-a582-6fff4e5bb63b
-        1e363b78-a67a-40f0-a2b1-acb231656594
-        51931724-b143-45a3-aa43-171f79ebb337
-        d5ccbf4b-e951-4476-bf23-8aa8f6835fb5
-        3942bc2b-c0dc-45be-b3bf-b25e3afa300f
-        0459805f-73aa-41b1-beed-11852f62756d
-        16ec49e4-6ac1-4da6-827c-2a6562b91731
-      ].each
-      mock(SecureRandom).replace(:uuid) { uuids.next }
-
       site = subject.new(
         site_settings: site_settings,
         log_settings: log_settings
@@ -161,6 +148,28 @@ describe RSMP::Site do
   end
 
   with '#send_alarm' do
+    it 'keeps typed return values and pending acknowledgements independent across legacy SXLs' do
+      site = build_site(core_version: '3.2.2', 'sxls' => { 'tlc' => '1.2.1' })
+      peers = %w[1.0.7 1.2.1].map do |version|
+        build_supervisor_proxy(site, core_version: '3.2.2', accepted_sxls: [{ 'name' => 'tlc', 'version' => version }])
+      end
+      site.proxies.concat(peers)
+      state = site.main.get_alarm_state('A0301', rvs: [{ 'n' => 'manual', 'v' => true }])
+      alarm = RSMP::AlarmIssue.new(state.to_hash)
+      site.send_alarm(alarm)
+      sent = peers.map do |peer|
+        frame = messages(peer).last
+        expect(frame.dig('rvs', 0, 'v')).to be == 'True'
+        peer.find_original_for_message(RSMP::MessageAck.new('oMId' => frame.fetch('mId')))
+      end
+      expect(sent.map(&:m_id).uniq.size).to be == 2
+      expect(sent.first.json).to be == JSON.generate(messages(peers.first).last)
+      sent.last.attributes['rvs'].first['v'] = 'False'
+      expect(sent.first.attributes.dig('rvs', 0, 'v')).to be == 'True'
+      expect(alarm.attributes.dig('rvs', 0, 'v')).to be == true
+      expect(alarm.json).to be_nil
+    end
+
     it 'does not send unsolicited alarms to supervisors that opted out' do
       site = subject.new(
         site_settings: site_settings,

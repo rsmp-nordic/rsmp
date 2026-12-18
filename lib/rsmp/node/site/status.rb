@@ -19,7 +19,7 @@ module RSMP
     def site_aggregated_status
       bits = Array.new(8, false)
       @components.each_value do |component|
-        [0, 2, 3, 4, 6].each { |index| bits[index] ||= component.aggregated_status_bools[index] }
+        [0, 6].each { |index| bits[index] ||= component.aggregated_status_bools[index] }
         component.alarms.each_value do |alarm|
           bits[alarm.priority + 1] = true if alarm.active && (1..3).cover?(alarm.priority)
         end

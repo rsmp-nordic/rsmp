@@ -25,7 +25,7 @@ module RSMP
       @accepted_sxls = @sxls.dup
       @rejected_sxls = []
       @synthetic_id = Supervisor.build_id_from_ip_port @ip, @port
-      @message_buffer = []
+      initialize_message_buffer
     end
 
     # connect to the supervisor and initiate handshake supervisor
@@ -45,6 +45,8 @@ module RSMP
     def stop_task
       super
       @last_status_sent = nil
+    ensure
+      @message_buffer.close
     end
 
     def connect_tcp
@@ -82,16 +84,18 @@ module RSMP
       sxl_summary = accepted_sxls.map { |item| "#{item['name']} #{item['version']}" }.join(', ')
       log "Connection to supervisor established, using core #{@core_version}, SXLs [#{sxl_summary}]",
           level: :info
-      super
-      start_watchdog
-      @initial_alarm_events = [] if core_3_3_0_or_newer?
-      if core_3_3_0_or_newer? || @site_settings['send_after_connect']
-        send_all_aggregated_status unless core_3_3_0_or_newer?
-        send_active_alarms if use_alarms?
+      flush_message_buffer do
+        super
+        start_watchdog
+        @initial_alarm_events = [] if core_3_3_0_or_newer?
+        if core_3_3_0_or_newer? || @site_settings['send_after_connect']
+          send_all_aggregated_status(buffer: false) unless core_3_3_0_or_newer?
+          send_active_alarms(buffer: false) if use_alarms?
+        end
       end
-      flush_message_buffer
-      @initial_alarm_events = nil
       synchronize_site_state if core_3_3_0_or_newer?
+    ensure
+      @initial_alarm_events = nil
     end
 
     def process_message(message)
@@ -123,9 +127,9 @@ module RSMP
       when StatusRequest
         process_status_request message
       when StatusSubscribe
-        process_status_subcribe message
+        process_status_subscribe message
       when StatusUnsubscribe
-        process_status_unsubcribe message
+        process_status_unsubscribe message
       when Alarm, AlarmAcknowledged, AlarmSuspend, AlarmResume, AlarmRequest
         process_alarm message
       end

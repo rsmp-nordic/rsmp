@@ -13,6 +13,7 @@ module RSMP
                      :send_message_and_collect!,
                      :validate_ready,
                      :validate_ready!,
+                     :use_soc?,
                      :log
 
       attr_reader :proxy, :name, :version
@@ -41,12 +42,6 @@ module RSMP
 
       def core_version
         proxy.core_version
-      end
-
-      def use_soc?
-        return false unless core_version
-
-        RSMP::Proxy.version_meets_requirement?(core_version, '>=3.1.5')
       end
 
       def validate_message!(_message); end
