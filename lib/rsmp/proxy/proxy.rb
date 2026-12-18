@@ -79,7 +79,8 @@ module RSMP
       @watchdog_missing = false
       @watchdog_started = false
       @version_determined = false
-      @initial_version_request_id = nil
+      @initial_version_request = nil
+      @offered_core_versions = nil
       @ingoing_acknowledged = {}
       @outgoing_acknowledged = {}
       @latest_watchdog_send_at = nil

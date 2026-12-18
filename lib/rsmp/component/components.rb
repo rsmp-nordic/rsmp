@@ -13,6 +13,7 @@ module RSMP
     def setup_components(settings)
       return unless settings
 
+      check_component_ids(settings)
       check_main_component settings unless core_3_3_components?
       settings.each_pair do |type, components_by_type|
         next unless components_by_type
@@ -31,7 +32,13 @@ module RSMP
     end
 
     def core_3_3_components?
-      @site_settings && @site_settings['core_version'] == '3.3.0'
+      %w[3.3.0 latest].include?(@site_settings&.fetch('core_version', nil))
+    end
+
+    def check_component_ids(settings)
+      ids = settings.values.compact.flat_map(&:keys)
+      duplicates = ids.tally.select { |_id, count| count > 1 }.keys
+      raise ConfigurationError, "Duplicate component IDs: #{duplicates.join(', ')}" unless duplicates.empty?
     end
 
     def check_main_component(settings)
@@ -50,8 +57,7 @@ module RSMP
     def component_list_changed; end
 
     def remove_component(id)
-      raise ConfigurationError, 'Cannot remove the legacy main component' if @main&.c_id == id &&
-                                                                             @site_settings['core_version'] != '3.3.0'
+      raise ConfigurationError, 'Cannot remove the legacy main component' if @main&.c_id == id && !core_3_3_components?
 
       if core_3_3_components? && @components.size == 1 && @components.key?(id)
         raise ConfigurationError, 'Core 3.3 ComponentList must not be empty'
@@ -64,9 +70,7 @@ module RSMP
     end
 
     def natural_sort_key(value)
-      value.to_s.split(/(\d+)/).map do |part|
-        part.match?(/\A\d+\z/) ? [0, part.to_i, part.length] : [1, part]
-      end
+      NaturalSort.key(value.to_s)
     end
 
     def component_list

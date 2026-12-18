@@ -21,7 +21,7 @@
     {
       "if": {
         "required": ["core_version"],
-        "properties": { "core_version": { "const": "3.3.0" } }
+        "properties": { "core_version": { "enum": ["3.3.0", "latest"] } }
       },
       "else": {
         "properties": {

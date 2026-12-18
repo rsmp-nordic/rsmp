@@ -5,6 +5,7 @@ module RSMP
       module MessageBuffer
         def initialize_message_buffer
           endpoint = @site.server_role? ? [@ip] : [@ip, @port]
+          endpoint = [{ 'peer' => @peer_key }] if @peer_key
           @message_buffer = OutgoingBuffer.new(directory: message_buffer_directory, peer: [@site.site_id, *endpoint],
                                                limit: message_buffer_max_messages)
           @replay_finished = Async::Notification.new

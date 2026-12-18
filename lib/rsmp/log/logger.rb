@@ -90,13 +90,19 @@ module RSMP
     end
 
     def setup_output_destination
+      close
       @stream = if @settings['stream']
                   @settings['stream']
                 elsif @settings['path']
-                  File.open(@settings['path'], 'a') # appending
+                  @owned_stream = File.open(@settings['path'], 'a')
                 else
                   $stdout
                 end
+    end
+
+    def close
+      @owned_stream&.close
+      @owned_stream = nil
     end
 
     def mute(ip, port)

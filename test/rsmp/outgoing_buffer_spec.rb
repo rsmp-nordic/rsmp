@@ -42,7 +42,8 @@ describe RSMP::OutgoingBuffer do
   it 'recovers committed events after abrupt process exit and removes replayed events durably' do
     Dir.mktmpdir do |directory|
       script = <<~RUBY
-        settings = { 'core_version' => '3.3.0', 'message_buffer' => { 'persistent' => true, 'directory' => ARGV[0] } }
+        settings = { 'core_version' => '3.3.0', 'components' => { 'main' => { 'C1' => {} } },
+                     'message_buffer' => { 'persistent' => true, 'directory' => ARGV[0] } }
         site = RSMP::Site.new(site_settings: settings, log_settings: { 'active' => false })
         ids = Array.new(3) { site.proxies.first.send_site_aggregated_status.value!.message.m_id }
         STDOUT.write(JSON.generate(ids))
@@ -126,6 +127,22 @@ describe RSMP::OutgoingBuffer do
       first&.stop
       second&.stop
       unrelated&.stop
+    end
+  end
+
+  it 'reopens the queue for the same logical supervisor after a port change' do
+    Dir.mktmpdir do |directory|
+      first = persistent_connection(directory, port: 46_001, role: 'server', peer_key: 'A')
+      ids = queue(first, 1)
+      first.stop
+      other = persistent_connection(directory, port: 46_001, role: 'server', peer_key: 'B')
+      expect(other.message_buffer).to be == []
+      returned = persistent_connection(directory, port: 46_002, role: 'server', peer_key: 'A')
+      expect(returned.message_buffer.map(&:m_id)).to be == ids
+    ensure
+      first&.stop
+      other&.stop
+      returned&.stop
     end
   end
 

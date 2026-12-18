@@ -21,11 +21,11 @@ and `required_supervisor_settings.json` schemas then check required settings aft
 supervisor site inheritance are resolved:
 
 - Every configured signal plan must have a `cycle_time`.
-- Before Core 3.3.0, exactly one `main` component is required. Sites supply a default main component
-  when omitted; supervisor site settings can inherit it from `default`. From Core 3.3.0, a main
-  component is not used. With `core_version: "3.3.0"`, no default components are added, even if
-  `components` is omitted. Configurations that allow older Core versions (including an omitted
-  `core_version` or `"all"`) retain the default main component.
+- Sites configured with `core_version: "3.3.0"` or `latest` must define at least one component.
+  A generic site can use any component group. The TLC simulator requires a main component.
+  Older Core versions and sites offering all versions default to one main component, `C1`.
+  Component IDs must be unique across groups.
+  Sites that offer Core 3.3.0 check their inventory against the ComponentList schema during startup.
 - A site in `server` role must have a `port`, either explicitly or from its first supervisor endpoint.
   With `supervisors: []`, the port must be explicit.
 
@@ -39,6 +39,9 @@ Earlier Core versions retain their historical wire formats for compatibility. In
 
 Configured SXL versions must use `MAJOR.MINOR.PATCH`, for example `sxls: { tlc: '1.2.0' }`.
 Each SXL name maps to a version string or a non-empty, ordered list of distinct version strings.
+The scalar setting `latest` resolves to the newest installed release for that SXL. Core 3.3 requests
+offer the highest compatible version of each SXL regardless of the order of the list. A mixed Core
+offer uses the same primary SXL if the peer negotiates a legacy Core version.
 Abbreviated versions such as `1.2` and versions with suffixes are rejected in configuration and CLI overrides.
 For connections using a Core version before 3.3.0, equipment may still send legacy SXL strings such as `1.2`.
 The supervisor compares their three-part equivalents against the configured version and uses the original string in its response.
@@ -89,14 +92,23 @@ Missing, malformed or unlisted hints leave it unchanged. Unknown message IDs, re
 and rejections after Version acceptance cannot change the selection. Creating a new site instance or
 restarting the process restores the first configured version.
 
-Selections are kept separately for each supervisor address and port, without modifying the configuration.
-For sites in server role, selections are keyed by the supervisor's source IP because its source port changes
-on reconnect. When switching versions, the connection's subscriptions and buffered messages are cleared;
-the supervisor must subscribe again after reconnection.
+A client site retains hints per configured supervisor host and port. A listening site has no
+supervisor identity in a legacy rejection. It keeps the configured version on anonymous reverse
+connections. A listener that can identify its peers before negotiation may override
+`Site#supervisor_peer_key(socket)` to return a stable, distinct string for each logical supervisor.
+Connections with a key retain hints, subscriptions and queued messages across source-port changes.
+Different keys can connect simultaneously from one address. When a hint changes the SXL version,
+the site clears that peer’s subscriptions and buffered messages.
 
-A site in server role retains buffered events and subscriptions for each supervisor across reconnects.
-It accepts one connection per source IP at a time. Supervisors connecting to the same site listener
-must use distinct source IP addresses.
+With the default listener, a source IP owns one reverse connection and its outage queue.
+Use distinct source IPs for separate supervisors or supply logical peer keys. Use the optional
+`peer_key:` or `port:` filter with `find_supervisor` and `wait_for_supervisor` for a specific peer.
+
+After a Core 3.3 exchange, `SupervisorProxy#supervisor_id` exposes the informational
+`supervisorId` reported on that session. Legacy Version requests can report multiple
+site IDs. `SiteProxy#site_ids` preserves their order, and the legacy response echoes the list.
+The supervisor uses the first reported ID for incoming connection lookup and configuration.
+The connection has one shared component inventory and subscription state.
 
 On a supervisor, a version list means that any listed version is supported. A legacy SXL mismatch is rejected
 with a hint for the first version in that list (or the single configured version). A supported offer is accepted
@@ -116,6 +128,17 @@ when Core 3.3.0 is selected. Earlier Core versions retain their existing behavio
 SXL responses use `ok`, `unsupported`, `mismatch` and `expected`. Only `ok` enables
 an SXL, at the exact offered version. `supported` is diagnostic and does not trigger
 fallback. A connection can become ready even if no SXL is accepted.
+
+Read `site.core_version` for the configured selection (including a historical spelling such as `3.2`), or `proxy.core_version` for the normalized version negotiated on that connection. A site with automatic selection and no configured value returns `nil` before and after connecting.
+
+For Core 3.2.x, site `supervisors` entries accept `role: primary` or `role: secondary`. Only the primary receives alarms. All peers can use commands and status subscriptions independently. With no explicit primary, the first endpoint without a role becomes primary. Core 3.3 uses the negotiated `useAlarms` setting.
+
+Set `sync_clock_from_watchdog: true` on a site to set its simulated clock from each legacy primary-supervisor watchdog, including the first at establishment. The default is disabled. Secondary supervisors and Core 3.3 connections leave the simulated clock alone. Connection deadlines use monotonic time.
+
+Every accepted SXL must support the selected Core version according to its `minimum_core_version`.
+With a pinned Core and no explicit SXL setting, the default is the newest compatible bundled TLC.
+For legacy version lists, the site starts with the first compatible configured version. A supervisor
+rejects an incompatible legacy offer and includes a hint only when it has a compatible alternative.
 
 Set `use_alarms: false` in the supervisor's `default` or per-site configuration to
 disable every Alarm message in both directions on a 3.3.0 connection. The default
@@ -169,7 +192,9 @@ At equal status timestamps, a live value takes precedence over one marked `old`.
 Use `add_component`, `remove_component` and `ComponentBase#update_metadata` to update
 the inventory. Ready 3.3.0 connections receive a complete ComponentList after a change;
 disconnected connections receive the current list in their next handshake. The
-supervisor preserves received ordering and retains unchanged component objects.
+supervisor uses the received order for indexed data and logs a warning if IDs are outside natural
+order. It retains unchanged component objects and rejects reports for IDs absent from the current list.
+On older Core connections, status and alarm reports can introduce previously unknown components.
 Component names are optional on the wire but must be nonempty strings when supplied.
 The supervisor uses the component ID when a list entry omits its name, including
 when a later list removes a previously supplied name.
@@ -247,6 +272,9 @@ connection_role: server
 ip: 0.0.0.0
 port: 12111
 core_version: "3.3.0"
+components:
+  main:
+    C1: {}
 sxls:
   tlc: "1.3.0"
 ```
@@ -285,8 +313,8 @@ With persistence enabled, each supervisor’s queue uses a separate SQLite file.
 then to `$XDG_STATE_HOME/rsmp/buffers` or `~/.local/state/rsmp/buffers`. Give parallel simulations
 of the same equipment separate directories.
 
-A queue belongs to the site ID and supervisor endpoint. In server role the source IP identifies
-the supervisor across changes of source port. A site takes exclusive ownership of an existing
+A queue belongs to the site ID and supervisor endpoint. In server role a supplied logical peer key identifies
+the queue across changes of source port. Anonymous reverse connections use the source IP. A site takes exclusive ownership of an existing
 queue when it opens it and releases it on stop or process exit.
 
 On reconnect the site sends the
@@ -324,7 +352,7 @@ sites:
         TC:
 ```
 
-Per-site configuration follows the supervisor-side site schema (`lib/rsmp/options/schemas/supervisor_site.json`). Each site entry can define an `sxls` map, or inherit it from `default`. The SXL name `core` is reserved for the RSMP core schema and cannot be used as an SXL key.
+Per-site configuration follows the supervisor-side site schema (`lib/rsmp/options/schemas/supervisor_site.json`). Each named site inherits the top-level `default` settings, including SXL versions and outbound endpoints. A site can replace the `sxls` map or the endpoint list. For unlisted site IDs, `sites.default` overrides the top-level defaults. The SXL name `core` is reserved for the RSMP core schema and cannot be used as an SXL key.
 
 For supervisors, `server` is the default and listens on `ip`/`port`. A supervisor in `client` role connects out to the endpoints listed under each configured site. The outbound endpoint list uses the existing `supervisors` key in the per-site settings:
 

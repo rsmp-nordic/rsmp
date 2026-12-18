@@ -8,20 +8,13 @@ module RSMP
         RSMP::TLC::TrafficControllerSite::Options
       end
 
-      def initialize(options = {})
-        # setup options before calling super initializer,
-        # since build of components depend on options
-        @sxl = 'traffic_light_controller'
-        @security_codes = normalize_security_codes(options.dig(:site_settings, 'security_codes'))
-        @interval = options[:site_settings].dig('intervals', 'timer') || 1
-        @startup_sequence = options[:site_settings]['startup_sequence'] || 'efg'
-        build_plans options[:site_settings]['signal_plans']
-
-        super
-
-        return if main
-
-        raise ConfigurationError, 'TLC must have a main component'
+      def setup_components(settings)
+        check_main_component(settings)
+        @security_codes = normalize_security_codes(@site_settings['security_codes'])
+        @interval = @site_settings.dig('intervals', 'timer') || 1
+        @startup_sequence = @site_settings.fetch('startup_sequence', 'efg')
+        build_plans(@site_settings['signal_plans'])
+        super(settings.slice('main').merge(settings))
       end
 
       def site_type_name
@@ -44,13 +37,9 @@ module RSMP
         return unless signal_plans
 
         signal_plans.each_pair do |id, settings|
-          states = nil
-          cycle_time = settings['cycle_time']
-          states = settings['states'] if settings
-          dynamic_bands = settings['dynamic_bands'] if settings
-
           @signal_plans[id.to_i] =
-            SignalPlan.new(number: id.to_i, cycle_time: cycle_time, states: states, dynamic_bands: dynamic_bands)
+            SignalPlan.new(number: id.to_i, cycle_time: settings.fetch('cycle_time'),
+                           states: settings['states'], dynamic_bands: settings['dynamic_bands'])
         end
       end
 
@@ -79,6 +68,8 @@ module RSMP
           logic = DetectorLogic.new node: self, id: id, type: type, name: settings['name']
           main.add_detector_logic logic
           logic
+        else
+          raise ConfigurationError, "Unknown TLC component group #{type.inspect} for #{id}"
         end
       end
 

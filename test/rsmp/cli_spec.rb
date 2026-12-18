@@ -1,4 +1,6 @@
 require 'rsmp/cli'
+require_relative '../support/listener_helper'
+require 'open3'
 require 'stringio'
 require 'tmpdir'
 
@@ -68,6 +70,40 @@ describe RSMP::CLI do
 
   def default_site_port
     RSMP::TLC::TrafficControllerSite::Options.new.to_h.dig('supervisors', 0, 'port')
+  end
+
+  it 'exits unsuccessfully for configuration errors before and during node startup' do
+    with_temp_config('invalid-group.yaml', "components:\n  main:\n    C1: {}\n  mystery:\n    D1: {}\n") do |path|
+      missing = File.join(File.dirname(path), 'missing.yaml')
+      cases = [['site', missing, 'not found'], ['supervisor', missing, 'not found'], ['site', path, 'Unknown TLC component group']]
+      cases.each do |role, config, reason|
+        _, error, status = Open3.capture3(RbConfig.ruby, 'exe/rsmp', role, '--config', config)
+        expect(status.exitstatus).to be == 1
+        expect(error).to be(:include?, reason)
+      end
+    end
+  end
+
+  with 'supervisor startup' do
+    include ListenerHelper
+
+    it 'exits unsuccessfully if the configured port is busy' do
+      error = StringIO.new
+      previous_out = $stdout
+      previous_err = $stderr
+      $stdout = StringIO.new
+      $stderr = error
+      status = begin
+        RSMP::CLI.start(['supervisor', '--ip', '127.0.0.1', '--port', listener_port.to_s])
+      rescue SystemExit => e
+        e.status
+      end
+      expect(status).to be == 1
+      expect(error.string).to be(:include?, "Cannot start supervisor on 127.0.0.1:#{listener_port}")
+    ensure
+      $stdout = previous_out
+      $stderr = previous_err
+    end
   end
 
   it 'displays help' do
@@ -157,8 +193,8 @@ describe RSMP::CLI do
       result = invoke_cli('site', '-s', '127.0.0.2:')
 
       expect(result.status).to be == 1
-      expect(result.output).to be(:include?, 'Invalid supervisor "127.0.0.2:"')
-      expect(result.output).to be(:include?, 'non-empty port')
+      expect(result.error).to be(:include?, 'Invalid supervisor "127.0.0.2:"')
+      expect(result.error).to be(:include?, 'non-empty port')
       expect(result.site_run).to be_nil
     end
 
@@ -182,6 +218,15 @@ describe RSMP::CLI do
       }
     end
 
+    it 'requires configured components when --core selects 3.3.0' do
+      with_temp_config('site.yaml', "site_id: RN+SI0932\n") do |path|
+        result = invoke_cli('site', '-c', path, '--core', '3.3.0')
+
+        expect(result.status).to be == 1
+        expect(result.error).to be(:include?, 'at least one site component')
+      end
+    end
+
     it 'loads config files' do
       with_temp_config('site.yaml', "site_id: RN+SI0932\n") do |path|
         result = invoke_cli('site', '-c', path)
@@ -194,16 +239,16 @@ describe RSMP::CLI do
       with_temp_config('site_invalid.yaml', "supervisors: invalid\n") do |path|
         result = invoke_cli('site', '-c', path)
 
-        expect(result.output).to be(:include?, 'Invalid configuration')
-        expect(result.output).to be(:include?, '/supervisors')
-        expect(result.output).to be(:include?, 'expected array, got string')
+        expect(result.error).to be(:include?, 'Invalid configuration')
+        expect(result.error).to be(:include?, '/supervisors')
+        expect(result.error).to be(:include?, 'expected array, got string')
       end
     end
 
     it 'reports missing config files' do
       result = invoke_cli('site', '-c', 'bad/path/site.yaml')
 
-      expect(result.output).to be(:include?, 'Error: Config bad/path/site.yaml not found')
+      expect(result.error).to be(:include?, 'Error: Config bad/path/site.yaml not found')
     end
 
     it 'rejects unknown core versions' do
@@ -298,9 +343,9 @@ describe RSMP::CLI do
       with_temp_config('supervisor_invalid.yaml', "default: invalid\n") do |path|
         result = invoke_cli('supervisor', '-c', path)
 
-        expect(result.output).to be(:include?, 'Invalid configuration')
-        expect(result.output).to be(:include?, '/default')
-        expect(result.output).to be(:include?, 'expected object, got string')
+        expect(result.error).to be(:include?, 'Invalid configuration')
+        expect(result.error).to be(:include?, '/default')
+        expect(result.error).to be(:include?, 'expected object, got string')
       end
     end
 
@@ -578,7 +623,7 @@ describe RSMP::CLI do
       result = invoke_cli('config', 'check', 'missing.yaml')
 
       expect(result.status).to be == 1
-      expect(result.output).to be(:include?, 'Error: not found')
+      expect(result.output).to be(:include?, 'missing.yaml not found')
     end
 
     it 'reports directory paths' do
@@ -586,7 +631,7 @@ describe RSMP::CLI do
         result = invoke_cli('config', 'check', dir)
 
         expect(result.status).to be == 1
-        expect(result.output).to be(:include?, 'Error: is not a file')
+        expect(result.output).to be(:include?, "#{dir} is not a file")
       end
     end
 
@@ -595,7 +640,7 @@ describe RSMP::CLI do
         result = invoke_cli('config', 'check', path)
 
         expect(result.status).to be == 1
-        expect(result.output).to be(:include?, 'Error: must be a YAML file')
+        expect(result.output).to be(:include?, "#{path} must be a YAML file")
       end
     end
 
